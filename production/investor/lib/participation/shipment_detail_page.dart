@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/keyboard_focus_region.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -128,7 +129,8 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
               ),
             ],
           ),
-          body: InvestorContent(
+          // Two focus regions, or Tab jumps between the page and the buttons.
+          body: KeyboardFocusRegion(child: InvestorContent(
             storageKey: const ValueKey('SHP-03'),
             layout: InvestorPageLayout.detail,
             child: InvestorReadView(
@@ -147,10 +149,10 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                 ],
               ),
             ),
-          ),
+          )),
           bottomNavigationBar: ready == null || short
               ? null
-              : SafeArea(
+              : KeyboardFocusRegion(child: SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -167,7 +169,7 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                       ),
                     ),
                   ),
-                ),
+                )),
         );
       },
     );

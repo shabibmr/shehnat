@@ -11,7 +11,7 @@ final class _FilterCubit extends Cubit<ListingGroup> {
   void select(ListingGroup value) => emit(value);
 }
 
-class HoldingFilter extends StatelessWidget {
+class HoldingFilter extends StatefulWidget {
   const HoldingFilter({super.key, required this.portfolio, required this.tile,
     this.initialGroup = ListingGroup.all, this.onSelected});
   final ListingGroup initialGroup;
@@ -20,10 +20,33 @@ class HoldingFilter extends StatelessWidget {
   final Widget Function(Holding) tile;
 
   @override
+  State<HoldingFilter> createState() => _HoldingFilterState();
+}
+
+class _HoldingFilterState extends State<HoldingFilter> {
+  late final _filter = _FilterCubit(widget.initialGroup);
+
+  // A new address changes the group in place, so the chip keeps keyboard focus.
+  @override
+  void didUpdateWidget(HoldingFilter old) {
+    super.didUpdateWidget(old);
+    if (old.initialGroup != widget.initialGroup) {
+      _filter.select(widget.initialGroup);
+    }
+  }
+
+  @override
+  void dispose() {
+    _filter.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final portfolio = widget.portfolio;
     final copy = InvestorStrings.of(context);
-    return BlocProvider(
-      create: (_) => _FilterCubit(initialGroup),
+    return BlocProvider.value(
+      value: _filter,
       child: BlocBuilder<_FilterCubit, ListingGroup>(
         builder: (context, group) {
           final visible = portfolio.items
@@ -53,7 +76,7 @@ class HoldingFilter extends StatelessWidget {
                       selected: group == option,
                       onSelected: (_) {
                         context.read<_FilterCubit>().select(option);
-                        onSelected?.call(option);
+                        widget.onSelected?.call(option);
                       },
                     ),
                 ],
@@ -78,7 +101,7 @@ class HoldingFilter extends StatelessWidget {
                     children: [
                       for (final holding in visible)
                         SizedBox(key: ValueKey((holding.id, holding.versionId)),
-                          width: width, child: tile(holding)),
+                          width: width, child: widget.tile(holding)),
                     ]);
                 }),
               ],

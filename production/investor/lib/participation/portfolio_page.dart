@@ -72,7 +72,7 @@ class PortfolioPage extends StatelessWidget {
                   )
                 else
                   HoldingFilter(
-                    key: ValueKey((c.read<FinancialScope>(), initialGroup)),
+                    key: ValueKey(c.read<FinancialScope>()),
                     portfolio: json,
                     initialGroup: initialGroup,
                     onSelected: (group) => c.go(

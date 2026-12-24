@@ -47,6 +47,14 @@ Every signed-in route was opened and tabbed through at both widths. Every contro
 
 `test/keyboard_focus_test.dart` covers six routes at both widths. In desktop Chrome, 720 Tab and Shift+Tab stops on Home, Explore, Wallet and Profile at both widths all landed on screen. Fault 7's extra stop is still there, but the ring now shows it around the menu. The route table below was not rerun.
 
+### Update, 24 December 2026: faults 3, 4 and 5 fixed
+
+- **Fault 3:** Opportunity Details keeps the page and its fixed buttons as two separate Tab groups (`lib/widgets/keyboard_focus_region.dart`).
+- **Fault 4:** a Portfolio filter keeps focus on the chosen chip. Elsewhere, when the focused control disappears nothing is focused, so Enter cannot press something unasked, and the next Tab or Shift+Tab carries on from that place.
+- **Fault 5:** on the web, Tab past the last control of a page hands focus back to the browser. Dialogs still keep focus inside.
+
+`test/keyboard_focus_test.dart` covers each. In a demo web build at 1024 px, Home only: Tab and Shift+Tab reached a test button placed outside the app. Faults 3 and 4 were checked in widget tests, not in a real browser; the notification, withdrawal and proof-upload cases of fault 4 use the same code but have no test of their own.
+
 ### Faults, most serious first
 
 These are observations, not fixes. "Likely file" is the best lead from reading the code; paths are under `production/investor/` unless shown otherwise.
