@@ -169,6 +169,19 @@ Rect? _sampledRect(WidgetTester tester, String block) {
   return rect;
 }
 
+/// The colour [element]'s words are painted in, including selectable text.
+Color? _paintedColour(Element element) {
+  if (element.widget case final EditableText text) return text.style.color;
+  RenderParagraph? paragraph;
+  void visit(RenderObject object) {
+    if (object is RenderParagraph) paragraph ??= object;
+    if (paragraph == null) object.visitChildren(visit);
+  }
+
+  visit(element.renderObject!);
+  return paragraph?.text.style?.color;
+}
+
 /// Whether the text named by a sampler failure is a false alarm of that kind.
 /// The same words may be painted elsewhere in other colours, so only the
 /// sampled copy is judged; if its place is unknown, every copy must pass.
@@ -196,14 +209,12 @@ bool _falseAlarm(WidgetTester tester, String block, String label) {
   });
   if (colours.length != 2 || found.isEmpty) return false;
   return found.every((element) {
-    final paragraph = element.renderObject;
-    if (paragraph is! RenderParagraph) return false;
     // Faded text really is painted in a blended colour.
-    for (RenderObject? o = paragraph; o != null; o = o.parent) {
+    for (RenderObject? o = element.renderObject; o != null; o = o.parent) {
       if (o is RenderOpacity && o.opacity < 1) return false;
       if (o is RenderAnimatedOpacityMixin && o.opacity.value < 1) return false;
     }
-    final colour = paragraph.text.style?.color;
+    final colour = _paintedColour(element);
     return colour != null &&
         colour.a == 1 &&
         _onlySoftEdges(colour, colours[0], colours[1]);
@@ -260,7 +271,13 @@ Set<String> _checkFieldColours(WidgetTester tester, String reason) {
   return checked;
 }
 
-Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
+/// Adds contrast failures to [lowContrast] instead of stopping, so one run
+/// reports them all. Everything else fails at once.
+Future<void> _expectGuidelines(
+  WidgetTester tester,
+  String reason,
+  List<String> lowContrast,
+) async {
   // The sampler can read anti-aliased pixels as the text colour on very short
   // words (the hosted Linux runner does so on the control chips). Artwork
   // captions and control chips are checked by their real colours instead.
@@ -294,7 +311,10 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
       .split(RegExp(r'(?=SemanticsNode#)'))
       .where((block) => block.contains('contrast ratio'))
       .where((block) {
-        final label = RegExp('label: "([^"]*)"').firstMatch(block)?[1];
+        // Selectable text has a value and no label.
+        final label = RegExp(
+          '(?:label|value): "([^"]*)"',
+        ).firstMatch(block)?[1];
         // Only a chip is selectable, so preview text with the same words
         // is still sampled.
         final chip =
@@ -308,7 +328,7 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
             !field &&
             !(label != null && _falseAlarm(tester, block, label));
       });
-  expect(low, isEmpty, reason: reason);
+  lowContrast.addAll(low.map((block) => '$reason: $block'));
   for (final name in captions) {
     for (final element in find.text(name).evaluate()) {
       final paragraph = element.renderObject! as RenderParagraph;
@@ -410,6 +430,29 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a sampled failure on selectable text is judged too', (
+    tester,
+  ) async {
+    // Sampled on the hosted Linux runner.
+    const colours =
+        'light - Color(alpha: 1.0000, red: 0.9686, green: 0.9725, '
+        'blue: 0.9608), dark - Color(alpha: 1.0000, red: 0.9412, '
+        'green: 0.9490, blue: 0.9333)';
+    Future<bool> judge(Widget text) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: text)));
+      return _falseAlarm(tester, colours, 'ref');
+    }
+
+    const ink = TextStyle(color: Color(0xFF202923));
+    const pale = TextStyle(color: Color(0xFFF0F2EE));
+    expect(await judge(const SelectableText('ref', style: ink)), isTrue);
+    expect(await judge(const SelectableText('ref', style: pale)), isFalse);
+    const area = SelectionArea(child: Text('ref', style: ink));
+    expect(await judge(area), isTrue);
+    const paleArea = SelectionArea(child: Text('ref', style: pale));
+    expect(await judge(paleArea), isFalse);
+  });
+
   for (final size in _sizes) {
     testWidgets('layout matrix ${size.width.round()}x${size.height.round()}', (
       tester,
@@ -454,6 +497,7 @@ void main() {
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
+      final lowContrast = <String>[];
       // Tall enough that every control of a section is on screen.
       final cubit = await _open(tester, const Size(390, 3600));
       for (final language in _languages) {
@@ -474,11 +518,13 @@ void main() {
               await _expectGuidelines(
                 tester,
                 '${section.name}/${state.name} $scale ${language.rtl}',
+                lowContrast,
               );
             }
           }
         }
       }
+      expect(lowContrast, isEmpty);
       semantics.dispose();
     });
   }
@@ -487,6 +533,7 @@ void main() {
     testWidgets('confirmation dialog follows gallery settings at '
         '${size.width.round()}x${size.height.round()}', (tester) async {
       final semantics = tester.ensureSemantics();
+      final lowContrast = <String>[];
       final cubit = await _open(tester, size);
       for (final dark in [false, true]) {
         for (final language in _languages) {
@@ -511,13 +558,14 @@ void main() {
               language.rtl ? TextDirection.rtl : TextDirection.ltr,
             );
             expect(tester.takeException(), isNull);
-            await _expectGuidelines(tester, 'dialog $scale $dark');
+            await _expectGuidelines(tester, 'dialog $scale $dark', lowContrast);
             await tester.sendKeyEvent(LogicalKeyboardKey.escape);
             await tester.pumpAndSettle();
             expect(find.byType(AlertDialog), findsNothing);
           }
         }
       }
+      expect(lowContrast, isEmpty);
       semantics.dispose();
     });
   }
