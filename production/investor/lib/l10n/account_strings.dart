@@ -183,8 +183,7 @@ mixin AccountStrings {
       'Identity verification completed.';
   String get noSubmissionActionIsAvailable =>
       'No submission action is available.';
-  String get completeAllRequiredFieldsWithin =>
-      'Complete all required fields within their length limits.';
+  String checkTheseFields(String fields) => 'Check these fields: $fields.';
   String get useAnInternationalMobileNumber =>
       'Use an international mobile number.';
   String get enterAValidDateOf =>

@@ -26,18 +26,24 @@ final class KycDraft {
   const KycDraft(this.fields, this.nationality, this.residence, this.idType);
   final Map<String, String> fields;
   final String? nationality, residence, idType;
-  static const limits = {'firstName':100,'lastName':100,'mobile':16,'dateOfBirth':10,
+  static const limits = {'firstName':100,'lastName':100,'dateOfBirth':10,'mobile':16,
     'line1':250,'city':100,'line2':250,'region':100,'postalCode':20,
     'occupation':200,'sourceOfFunds':200,'idNumber':200,'idExpiryDate':10};
   String value(String key) => (fields[key] ?? '').trim();
 
   String? validate(KycSnapshot snapshot, DateTime today) {
-    for (final entry in limits.entries) {
-      final v = value(entry.key);
-      if (v.length > entry.value || (v.isEmpty && !const {'line2','region','postalCode'}.contains(entry.key))) {
-        return const InvestorStrings().completeAllRequiredFieldsWithin;
-      }
-    }
+    const copy = InvestorStrings();
+    final labels = {'firstName':copy.firstName,'lastName':copy.lastName,'dateOfBirth':copy.dateOfBirth,
+      'mobile':copy.mobileNumber,'line1':copy.addressLine,'line2':copy.addressLine2,'city':copy.city,
+      'region':copy.region,'postalCode':copy.postalCode,'occupation':copy.occupation,
+      'sourceOfFunds':copy.sourceOfFunds,'idNumber':copy.identificationNumber,'idExpiryDate':copy.idExpiryDate};
+    final wrong = [
+      for (final entry in limits.entries)
+        if (value(entry.key).length > entry.value ||
+            (value(entry.key).isEmpty && !const {'line2','region','postalCode'}.contains(entry.key)))
+          labels[entry.key]!,
+    ];
+    if (wrong.isNotEmpty) return copy.checkTheseFields(wrong.join(', '));
     if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(value('mobile'))) return const InvestorStrings().useAnInternationalMobileNumber;
     final raw = value('dateOfBirth');
     final date = DateTime.tryParse(raw);

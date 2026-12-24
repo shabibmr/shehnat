@@ -26,6 +26,15 @@ void main(){
   expect(()=>draft().payload(snapshot(),evidence,{'old','privacy'}),throwsStateError);
   expect(()=>draft().payload(snapshot(ready:false),evidence,{'terms','privacy'}),throwsStateError);
  });
+ test('a missing or overlong field is named',(){
+  final fields=draft().fields;
+  String? check(Map<String,String> changed)=>
+    KycDraft({...fields,...changed},'ae','ae','passport').validate(snapshot(),DateTime(2026,12,10));
+  expect(check({'city':' '}),'Check these fields: City.');
+  expect(check({'mobile':'','firstName':'','dateOfBirth':''}),
+    'Check these fields: First name, Date of birth, Mobile number.');
+  expect(check({'line2':'x'*251}),'Check these fields: Address line 2.');
+ });
  test('invalid date and phone are rejected',(){
   expect(draft(dob:'2020-01-01').validate(snapshot(),DateTime(2026,12,10)),isNotNull);
   expect(draft(dob:'1990-02-31').validate(snapshot(),DateTime(2026,12,10)),isNotNull);
