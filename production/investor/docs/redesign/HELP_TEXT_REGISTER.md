@@ -1,6 +1,6 @@
 # Help, risk and Sharia text
 
-Inventory for IR-14.01. Text lives in `lib/l10n/` unless noted. **No item below has a recorded owner or compliance approval of its wording** (IR-14.05). Nothing here should be published as approved until that is recorded.
+Inventory for IR-14.01. Text lives in `lib/l10n/` unless noted. **The owner approved the four `help*` texts on 24 December 2026. No other item has a recorded approval, and none has compliance approval** (IR-14.05). Nothing here should be published as approved until that is recorded.
 
 | Text key | Kind | Where it shows | Source file | Approval state |
 | --- | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Inventory for IR-14.01. Text lives in `lib/l10n/` unless noted. **No item below 
 | `welcomeTerms`, `registrationLegalContext` | Legal pointer | Welcome, registration | `account_strings.dart` | Not recorded |
 | Terms of service and privacy notice | Legal | Documents, verification | Served by the backend, not held in the app | Publication and approval open (GAP-017, DEP-17) |
 | Investment-specific disclosures | Legal | Not available | None | Not published (GAP-025) |
-| `helpAvailableTitle`, `helpAvailableBody` | Help | Wallet | `help_strings.dart` | **Draft, needs approval** |
-| `helpParticipationTitle`, `helpParticipationBody` | Help | Invest, amount step | `help_strings.dart` | **Draft, needs approval** |
-| `helpShipmentTitle`, `helpShipmentBody` | Help | Investment details | `help_strings.dart` | **Draft, needs approval** |
-| `helpRealisedTitle`, `helpRealisedBody` | Help | Investment details | `help_strings.dart` | **Draft, needs approval** |
+| `helpAvailableTitle`, `helpAvailableBody` | Help | Wallet | `help_strings.dart` | Owner approved 24 December 2026; compliance review open |
+| `helpParticipationTitle`, `helpParticipationBody` | Help | Invest, amount step | `help_strings.dart` | Owner approved 24 December 2026; compliance review open |
+| `helpShipmentTitle`, `helpShipmentBody` | Help | Investment details | `help_strings.dart` | Owner approved 24 December 2026; compliance review open |
+| `helpRealisedTitle`, `helpRealisedBody` | Help | Investment details | `help_strings.dart` | Owner approved 24 December 2026; compliance review open |
