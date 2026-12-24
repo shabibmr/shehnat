@@ -24,6 +24,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
+import 'package:shehnat_investor/features/participation/presentation/investment_outcomes.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_bloc.dart';
 import 'package:shehnat_investor/features/participation/domain/investment_projection.dart';
 import 'package:shehnat_investor/features/participation/presentation/bloc/participation_event.dart';
@@ -190,6 +191,10 @@ class _InvestState extends State<_InvestForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            ShehnatSectionHeader(
+              title: InvestorStrings.of(context).investStepRecorded,
+            ),
+            sectionGap,
             ShehnatReceiptCard(
               title: InvestorStrings.of(c).confirmedContribution,
               amount: ShehnatDisplayValue(
@@ -271,6 +276,8 @@ class _InvestState extends State<_InvestForm> {
             }
             final pending = state.pending ?? data.pending,
                 reviewAmount = pending?.amountCents ?? state.reviewAmount;
+            // A request being sent is not yet an unresolved one.
+            final resolving = pending != null && !busy;
             final access = c.watch<AccessBloc>().state;
             final pinned = pending == null ? state.review : pending.review;
             final termsChanged =
@@ -303,26 +310,36 @@ class _InvestState extends State<_InvestForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ShehnatHeading(data.detail.listing.name),
-                const SizedBox(height: 16),
-                ShehnatPanel(
-                  child: ShehnatMetricGroup(
-                    minimumCellWidth: 136,
-                    maxColumns: 2,
-                    items: [
-                      ShehnatDisplayValue(
-                        InvestorStrings.of(context).availableWalletBalance,
-                        usdFromCents(data.wallet.walletBalanceCents),
-                        numeric: true,
-                      ),
-                      ShehnatDisplayValue(
-                        InvestorStrings.of(context).remainingFunding,
-                        usdFromCents(data.detail.remainingCents),
-                        numeric: true,
-                      ),
-                    ],
-                  ),
-                ),
                 sectionGap,
+                ShehnatSectionHeader(
+                  title: resolving
+                      ? InvestorStrings.of(context).investResolveSaved
+                      : reviewAmount == null
+                      ? InvestorStrings.of(context).investStepAmount
+                      : InvestorStrings.of(context).investStepReview,
+                ),
+                const SizedBox(height: 16),
+                if (reviewAmount == null) ...[
+                  ShehnatPanel(
+                    child: ShehnatMetricGroup(
+                      minimumCellWidth: 136,
+                      maxColumns: 2,
+                      items: [
+                        ShehnatDisplayValue(
+                          InvestorStrings.of(context).availableWalletBalance,
+                          usdFromCents(data.wallet.walletBalanceCents),
+                          numeric: true,
+                        ),
+                        ShehnatDisplayValue(
+                          InvestorStrings.of(context).remainingFunding,
+                          usdFromCents(data.detail.remainingCents),
+                          numeric: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  sectionGap,
+                ],
                 if (!ownedAccess || !data.eligible)
                   ShehnatCallout(
                     lead: InvestorStrings.of(context).verificationRequired,
@@ -343,7 +360,7 @@ class _InvestState extends State<_InvestForm> {
                   ),
                   const SizedBox(height: 16),
                 ],
-                if (pending != null) ...[
+                if (resolving) ...[
                   ShehnatCallout(
                     lead: InvestorStrings.of(context).unconfirmedSubmission,
                     message: InvestorStrings.of(context)
@@ -417,7 +434,7 @@ class _InvestState extends State<_InvestForm> {
                       message: InvestorStrings.of(context)
                           .editTheAmountAndReview,
                     ),
-                  if (pending != null)
+                  if (resolving)
                     ShehnatCallout(
                       lead: InvestorStrings.of(context).savedRequest,
                       message: pinned == null
@@ -514,18 +531,32 @@ class _InvestState extends State<_InvestForm> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      pending == null
-                          ? 'I have reviewed the terms and understand that capital is at risk.'
-                          : 'I want to resolve the saved request using its original amount and terms.',
-                    ),
-                    value: accepted && !termsChanged,
-                    onChanged: busy || termsChanged
-                        ? null
-                        : (v) => _bloc.add(RiskAcknowledged(v ?? false)),
+                  InvestmentOutcomes(
+                    investorProfitPct: showReviewedTerms
+                        ? data.detail.listing.investorProfitPct
+                        : null,
                   ),
+                  const SizedBox(height: 16),
+                  if (busy) ...[
+                    InvestorNotice(
+                      lead: InvestorStrings.of(context).investProcessing,
+                      message: InvestorStrings.of(context)
+                          .investProcessingDetail,
+                    ),
+                    const SizedBox(height: 16),
+                  ] else
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        pending == null
+                            ? 'I have reviewed the terms and understand that capital is at risk.'
+                            : 'I want to resolve the saved request using its original amount and terms.',
+                      ),
+                      value: accepted && !termsChanged,
+                      onChanged: termsChanged
+                          ? null
+                          : (v) => _bloc.add(RiskAcknowledged(v ?? false)),
+                    ),
                   if (error != null) ...[
                     ShehnatCallout(
                       lead: InvestorStrings.of(context).notConfirmed,
@@ -540,7 +571,9 @@ class _InvestState extends State<_InvestForm> {
                     bloc: widget.scope.quantities(widget.listingId),
                     builder: (context, quantities) => ShehnatButton(
                       illustration: ShehnatArt.portfolio,
-                      label: pending == null
+                      label: busy
+                          ? InvestorStrings.of(context).investProcessing
+                          : pending == null
                           ? InvestorStrings.of(context).confirmContribution
                           : InvestorStrings.of(context).retrySameContribution,
                       loading: busy,

@@ -85,19 +85,17 @@ class PortfolioPage extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            ShehnatMetricGroup(
-                              minimumCellWidth: 136,
-                              maxColumns: 1,
-                              items: [
-                                ShehnatDisplayValue(
-                                  InvestorStrings.of(c).infoNetCapital,
-                                  usdFromCents(h.netContributedCents),
-                                  numeric: true,
-                                  total: true,
-                                ),
-                              ],
+                            Text(InvestorStrings.of(c).listingStatus(h.status)),
+                            // Stage 5 is a sale or a write-off. The list cannot
+                            // tell which; the holding page can.
+                            Text(
+                              InvestorStrings.of(c).shipmentStage(
+                                h.stage == 5
+                                    ? InvestorStrings.of(c).soldOrWrittenOff
+                                    : InvestorStrings.of(c).homeStage(h.stage),
+                              ),
                             ),
-                            const Divider(),
+                            const SizedBox(height: 12),
                             ShehnatMetricGroup(
                               minimumCellWidth: 136,
                               maxColumns: 2,
@@ -106,12 +104,15 @@ class PortfolioPage extends StatelessWidget {
                                   InvestorStrings.of(c).infoContributed,
                                   usdFromCents(h.contributedCents),
                                   numeric: true,
+                                  total: true,
                                 ),
-                                ShehnatDisplayValue(
-                                  InvestorStrings.of(c).recordedRefunds,
-                                  usdFromCents(h.refundedCents),
-                                  numeric: true,
-                                ),
+                                if (h.refundedCents != '0')
+                                  ShehnatDisplayValue(
+                                    InvestorStrings.of(c).recordedRefunds,
+                                    usdFromCents(h.refundedCents),
+                                    numeric: true,
+                                    total: true,
+                                  ),
                                 if (h.dealAmountCents case final amount?)
                                   ShehnatDisplayValue(
                                     InvestorStrings.of(c).dealAmount,
@@ -124,17 +125,6 @@ class PortfolioPage extends StatelessWidget {
                               for (final card in json.items)
                                 (listingId: card.id, versionId: card.versionId),
                             ], json.items.indexOf(h)),
-                            const SizedBox(height: 8),
-                            Text(InvestorStrings.of(c).listingStatus(h.status)),
-                            // Stage 5 is a sale or a write-off. The list cannot
-                            // tell which; the holding page can.
-                            Text(
-                              InvestorStrings.of(c).shipmentStage(
-                                h.stage == 5
-                                    ? InvestorStrings.of(c).soldOrWrittenOff
-                                    : InvestorStrings.of(c).homeStage(h.stage),
-                              ),
-                            ),
                             const SizedBox(height: 16),
                             ShehnatButton(
                               label: InvestorStrings.of(c).viewContribution,

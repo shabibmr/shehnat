@@ -1,0 +1,267 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/participation/submission.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+
+import 'participation_fixtures.dart';
+import 'participation_test.dart' show capture, click, reveal, review, start;
+
+const _invest = '/shipments/$fixtureListingId/invest';
+
+Future<void> _enter(WidgetTester tester, String amount) async {
+  await tester.enterText(find.byType(TextFormField), amount);
+  await click(tester, 'Review contribution');
+}
+
+void main() {
+  testWidgets('one step shows at a time, with loss beside profit before confirming', (tester) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go(_invest);
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 3 · Choose your amount'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+    await capture(tester, 'invest-1-amount');
+
+    await _enter(tester, '50.00');
+    expect(find.text('Step 1 of 3 · Choose your amount'), findsNothing);
+    expect(find.text('Step 2 of 3 · Review and confirm'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    await capture(tester, 'invest-2-review');
+    await reveal(tester, find.byType(Checkbox));
+    expect(find.text('If the trade makes a profit'), findsOneWidget);
+    expect(find.text('If the trade makes a loss'), findsOneWidget);
+    final outcomes = tester
+        .widgetList<ShehnatCallout>(find.byType(ShehnatCallout))
+        .where((c) => c.lead?.startsWith('If the trade') ?? false);
+    expect(outcomes.map((c) => c.tone).toSet(), hasLength(1));
+    expect(f.postedKeys, isEmpty);
+    await capture(tester, 'invest-2-consent');
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await click(tester, 'Confirm contribution');
+    expect(find.text('Step 3 of 3 · Recorded'), findsOneWidget);
+    await capture(tester, 'invest-3-recorded');
+  });
+
+  testWidgets('low balance, minimum and remainder limits stop the first step', (tester) async {
+    final f = InvestorFixture()
+      ..participationWalletOverrides = {'walletBalanceCents': '4999'};
+    final router = await start(tester, f);
+    router.go(_invest);
+    await tester.pumpAndSettle();
+    for (final (amount, message) in [
+      ('50.00', 'The amount exceeds your available wallet balance.'),
+      ('9.99', 'Meet the minimum participation amount, or fund the exact remaining balance.'),
+    ]) {
+      await _enter(tester, amount);
+      expect(find.text(message), findsOneWidget, reason: amount);
+      expect(find.byType(Checkbox), findsNothing);
+    }
+    // A third decimal is refused, never rounded.
+    await _enter(tester, '49.985');
+    expect(find.byType(Checkbox), findsNothing);
+    await _enter(tester, '49.99');
+    await reveal(tester, find.byType(Checkbox));
+    expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets('a delayed response shows only processing and cannot be sent twice', (tester) async {
+    final f = InvestorFixture()..contributionResponse = Completer<void>();
+    final router = await start(tester, f);
+    await review(tester, router);
+    final confirm = find.text('Confirm contribution');
+    await reveal(tester, confirm);
+    final at = tester.getCenter(confirm);
+    await tester.tapAt(at);
+    await tester.tapAt(at);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.textContaining('Sending your contribution'), findsWidgets);
+    for (final text in [
+      'Unconfirmed submission',
+      'Confirm contribution',
+      'Retry same contribution',
+      'Contribution confirmed',
+      'Edit amount',
+    ]) {
+      expect(find.text(text), findsNothing, reason: text);
+    }
+    expect(find.byType(Checkbox), findsNothing);
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(f.postedKeys, hasLength(1));
+    expect(f.store.entries.values.single.key, f.postedKeys.single);
+
+    f.contributionResponse!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Step 3 of 3 · Recorded'), findsOneWidget);
+    expect(f.postedKeys, hasLength(1));
+    expect(f.writes, 1);
+    expect(f.store.entries, isEmpty);
+  });
+
+  testWidgets('changed terms clear consent even if the first terms return', (tester) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    await review(tester, router);
+    final scope = tester.element(find.byType(Checkbox)).read<FinancialScope>();
+    Future<void> refresh() async {
+      scope.participation(fixtureListingId).add(const ReadRequested(silent: true));
+      await tester.pumpAndSettle();
+    }
+
+    f.approvedVersion = 'version-2';
+    await refresh();
+    f.approvedVersion = 'version-1';
+    await refresh();
+    await reveal(tester, find.byType(Checkbox));
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    await click(tester, 'Confirm contribution');
+    expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets('a saved legacy request keeps its amount and key and stays closed', (tester) async {
+    final f = InvestorFixture(enabled: false)..approvedVersion = 'version-2';
+    await f.store.write(
+      'account-1',
+      fixtureListingId,
+      const PendingContribution(amountCents: '5001', key: 'fixture-legacy'),
+    );
+    final router = await start(tester, f);
+    router.go(_invest);
+    await tester.pumpAndSettle();
+    expect(find.text('Resolve your saved request'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    await reveal(tester, find.text(r'$50.01'));
+    await reveal(tester, find.byType(Checkbox));
+    // The saved terms are unknown, so no share is quoted from today's terms.
+    expect(find.textContaining('60.00% of the net profit'), findsNothing);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await click(tester, 'Retry same contribution');
+    expect(find.text('Edit amount'), findsNothing);
+    expect(f.postedKeys, isEmpty);
+    expect(f.store.entries.values.single.key, 'fixture-legacy');
+  });
+
+  testWidgets('signing out during a request shows no receipt and keeps the intent', (tester) async {
+    final f = InvestorFixture()..contributionResponse = Completer<void>();
+    final router = await start(tester, f);
+    await review(tester, router);
+    final auth = tester.element(find.byType(Checkbox)).read<AuthBloc>();
+    await reveal(tester, find.text('Confirm contribution'));
+    await tester.tap(find.text('Confirm contribution'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(f.postedKeys, hasLength(1));
+    auth.add(const AuthSignOutRequested());
+    await tester.pumpAndSettle();
+    f.contributionResponse!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Step 3 of 3 · Recorded'), findsNothing);
+    expect(find.text('Contribution confirmed'), findsNothing);
+    expect(f.store.entries.keys.single, 'account-1:$fixtureListingId');
+    expect(f.store.entries.values.single.key, f.postedKeys.single);
+  });
+
+  testWidgets('a holding shows settled loss once, apart from money invested', (tester) async {
+    final f = InvestorFixture()..statementJourney = true;
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await capture(tester, 'holding-top');
+    await reveal(tester, find.text('Settled to you'));
+    expect(find.text(r'$48.99'), findsOneWidget);
+    expect(find.text(r'-$1.01'), findsOneWidget);
+    expect(find.text('Loss'), findsOneWidget);
+    expect(find.text('Pending settlement'), findsNothing);
+    await capture(tester, 'holding-settled');
+  });
+
+  testWidgets('an unsettled holding is pending with no amount', (tester) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Pending settlement'));
+    expect(find.text('Recorded payout'), findsNothing);
+  });
+
+  testWidgets('an unavailable holding shows no figures and offers a retry', (tester) async {
+    final f = InvestorFixture()
+      ..intercept = (r) async => r.url.path.startsWith('/api/v1/me/portfolio/')
+          ? http.Response(jsonEncode({'code': 'unavailable'}), 503)
+          : null;
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    expect(find.text('Total contributed'), findsNothing);
+    expect(find.text('Settled to you'), findsNothing);
+    expect(find.textContaining(r'$50.00'), findsNothing);
+    expect(find.textContaining(RegExp('Retry|Try again')), findsWidgets);
+  });
+
+  testWidgets('a recovery received after a shortfall stays a shipment record', (tester) async {
+    final f = InvestorFixture()
+      ..progressScheduleFields = {
+        'stage': 5,
+        'shipments': [
+          {
+            'number': 1,
+            'name': 'Consignment 1',
+            'plannedStartDays': 0,
+            'stage': 5,
+            'milestones': [
+              {'stage': 5, 'recordedAt': '2026-12-05T10:00:00Z'},
+            ],
+            'collection': {
+              'collectionStatus': 'closed_with_shortfall',
+              'collectionClosed': true,
+              'expectedSaleCents': '120000',
+              'invoiceAmountCents': '120000',
+              'receivedCents': '110001',
+              'approvedShortfallCents': '9999',
+              'outstandingCents': '0',
+            },
+          },
+        ],
+      };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    // Money collected for the shipment is not the investor's settlement.
+    expect(find.text('Pending settlement'), findsOneWidget);
+    await reveal(tester, find.text('Only recorded milestones are shown. This is not a live location.'));
+    await reveal(tester, find.text(r'$1,100.01'));
+    await reveal(tester, find.text(r'$99.99'));
+    expect(find.text('Recorded payout'), findsNothing);
+  });
+
+  for (final width in [320.0, 768.0, 1200.0]) {
+    testWidgets('review step fits $width wide at double text size', (tester) async {
+      final f = InvestorFixture();
+      final router = await start(tester, f);
+      router.go(_invest);
+      await tester.pumpAndSettle();
+      await _enter(tester, '50.00');
+      tester.view.physicalSize = Size(width, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      await reveal(tester, find.byType(Checkbox));
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

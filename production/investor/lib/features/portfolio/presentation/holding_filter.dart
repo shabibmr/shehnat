@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
@@ -30,6 +29,15 @@ class HoldingFilter extends StatelessWidget {
           final visible = portfolio.items
               .where((h) => group.includes(h.status))
               .toList();
+          final summary = portfolio.summary;
+          // The server counts cancelled and other listings together, so those
+          // two filters have no total of their own.
+          final total = switch (group) {
+            ListingGroup.all => summary?.holdingCount,
+            ListingGroup.active => summary?.statusCounts?.live,
+            ListingGroup.completed => summary?.statusCounts?.completed,
+            ListingGroup.cancelled || ListingGroup.other => null,
+          };
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -50,10 +58,17 @@ class HoldingFilter extends StatelessWidget {
                     ),
                 ],
               ),
+              if (portfolio.hasMore) ...[
+                const SizedBox(height: ShehnatSpace.space1),
+                ShehnatCallout(message: copy.partialHoldings(
+                  portfolio.items.length, summary?.holdingCount)),
+              ],
+              const SizedBox(height: ShehnatSpace.space1),
+              Text(total == null
+                ? copy.holdingsInFilter(visible.length)
+                : copy.holdingsShownOfTotal(visible.length, total)),
               if (visible.isEmpty) ShehnatEmptyState(title: copy.noMatchingHoldings, illustration: ShehnatArt.portfolio),
               if (visible.isNotEmpty) ...[
-                ShehnatSectionHeader(title: copy.infoVisibleHoldings),
-                Text(copy.infoVisibleCount(visible.length, portfolio.items.length)),
                 const SizedBox(height: ShehnatSpace.space1),
                 LayoutBuilder(builder: (context, box) {
                   final columns = box.maxWidth >= 860 &&

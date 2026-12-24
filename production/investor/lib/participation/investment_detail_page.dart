@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/portfolio/presentation/holding_settlement.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -62,6 +64,8 @@ class InvestmentDetailPage extends StatelessWidget {
         scope
             .quantities(listingId, versionId: holding.value.holding.versionId)
             .add(const ReadRequested());
+        scope.postedReturns.add(const ReadRequested());
+        scope.postedReturnsSummary.add(const ReadRequested());
       }
     },
     child: Column(
@@ -84,16 +88,11 @@ class InvestmentDetailPage extends StatelessWidget {
                 ShehnatSummaryCard(
                   title: InvestorStrings.of(c).yourContributionRecords,
                   primary: ShehnatDisplayValue(
-                    InvestorStrings.of(c).infoNetCapital,
-                    usdFromCents(h.netContributedCents),
+                    InvestorStrings.of(c).totalContributed,
+                    usdFromCents(h.contributedCents),
                     numeric: true,
                   ),
                   metrics: [
-                    ShehnatDisplayValue(
-                      InvestorStrings.of(c).totalContributed,
-                      usdFromCents(h.contributedCents),
-                      numeric: true,
-                    ),
                     ShehnatDisplayValue(
                       InvestorStrings.of(c).recordedRefunds,
                       usdFromCents(h.refundedCents),
@@ -101,9 +100,26 @@ class InvestmentDetailPage extends StatelessWidget {
                     ),
                   ],
                   metadata: [
-                    InvestorStrings.of(c).yourRecordedContributions,
                     '${InvestorStrings.of(c).lastContribution}: ${formatInstantText(c, h.lastContributionAt)}',
                   ],
+                ),
+                sectionGap,
+                InvestorCompactPanel(
+                  title: InvestorStrings.of(c).holdingSettlementTitle,
+                  child: InvestorReadView(
+                    quietForKyc: true,
+                    bloc: c.watch<FinancialScope>().postedReturnsSummary,
+                    builder: (summary) => InvestorReadView(
+                      quietForKyc: true,
+                      bloc: c.watch<FinancialScope>().postedReturns,
+                      hasMore: (value) => value.hasMore,
+                      builder: (returns) => HoldingSettlement(
+                        holding: h,
+                        summary: summary,
+                        returns: returns,
+                      ),
+                    ),
+                  ),
                 ),
                 sectionGap,
                 _HoldingStage(
@@ -174,7 +190,10 @@ class InvestmentDetailPage extends StatelessWidget {
                   ),
                   InvestorArtPanel(
                     title: InvestorStrings.of(c).shipmentSchedule,
-                    illustration: ShehnatArt.shipment,
+                    artwork: const InvestorHeroArt(
+                      InvestorIllustration.tracking,
+                      size: 84,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -252,7 +271,11 @@ class InvestmentDetailPage extends StatelessWidget {
                     ShehnatEmptyState(
                       illustration: ShehnatArt.shipment,
                       title: InvestorStrings.of(c).noShipmentProgressRecorded,
-                    ),
+                    )
+                  else ...[
+                    Text(InvestorStrings.of(c).milestonesRecordedOnly),
+                    sectionGap,
+                  ],
                   for (final shipment in progress.shipments)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
