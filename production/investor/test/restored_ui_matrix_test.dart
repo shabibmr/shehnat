@@ -13,6 +13,10 @@ void main() {
     (Size(1024, 768), false, TextDirection.rtl, 1.0),
     (Size(1440, 900), true, TextDirection.ltr, 2.0),
     (Size(1440, 900), true, TextDirection.rtl, 1.0),
+    // A phone held sideways: too short for pinned actions on Details.
+    (Size(640, 320), false, TextDirection.ltr, 1.0),
+    (Size(640, 320), false, TextDirection.ltr, 2.0),
+    (Size(844, 390), true, TextDirection.ltr, 2.0),
   ];
   for (final (size, mint, direction, scale) in cases) {
     testWidgets('restored route matrix $size mint=$mint $direction text x$scale',

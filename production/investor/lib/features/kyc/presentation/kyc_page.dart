@@ -184,6 +184,7 @@ class _KycFormState extends State<_KycForm> {
             items:{'passport':InvestorStrings.of(context).passport,'national_id':InvestorStrings.of(context).nationalId,'drivers_licence':InvestorStrings.of(context).drivingLicence,'residence_permit':InvestorStrings.of(context).residencePermit}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
           SizedBox(height:12),_field('idNumber',InvestorStrings.of(context).identificationNumber,editable),
+          _field('idExpiryDate',InvestorStrings.of(context).idExpiryDateYyyyMm,editable),
           for(final entry in {'photo_id':InvestorStrings.of(context).photoIdentification,'proof_of_address':InvestorStrings.of(context).proofOfAddress}.entries)...[
             if(state.evidence[entry.key]!=null)Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
             for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
@@ -211,7 +212,8 @@ class _KycFormState extends State<_KycForm> {
           for(final entry in {
             'firstName':InvestorStrings.of(context).firstName,'lastName':InvestorStrings.of(context).lastName,'dateOfBirth':InvestorStrings.of(context).dateOfBirth,'mobile':InvestorStrings.of(context).mobileNumber,
             'line1':InvestorStrings.of(context).addressLine,'line2':InvestorStrings.of(context).addressLine2,'city':InvestorStrings.of(context).city,'region':InvestorStrings.of(context).region,
-            'postalCode':InvestorStrings.of(context).postalCode,'occupation':InvestorStrings.of(context).occupation,'sourceOfFunds':InvestorStrings.of(context).sourceOfFunds,'idNumber':InvestorStrings.of(context).identificationNumber
+            'postalCode':InvestorStrings.of(context).postalCode,'occupation':InvestorStrings.of(context).occupation,'sourceOfFunds':InvestorStrings.of(context).sourceOfFunds,'idNumber':InvestorStrings.of(context).identificationNumber,
+            'idExpiryDate':InvestorStrings.of(context).idExpiryDate
           }.entries)
             ShehnatDisplayValue(entry.value, review.value(entry.key).isEmpty
               ? InvestorStrings.of(context).infoNotProvided : review.value(entry.key)),

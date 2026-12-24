@@ -7,6 +7,7 @@ class InvestorLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final label = more ? copy.loadingMore : copy.loading;
+    final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       liveRegion: true,
       label: label,
@@ -14,9 +15,9 @@ class InvestorLoading extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const LinearProgressIndicator(),
-          if (showLabel) ...[
-            const SizedBox(height: ShehnatSpace.space2),
+          if (!still) const LinearProgressIndicator(),
+          if (showLabel || still) ...[
+            if (!still) const SizedBox(height: ShehnatSpace.space2),
             Text(more ? label : '$label…', textAlign: TextAlign.center),
           ],
         ],

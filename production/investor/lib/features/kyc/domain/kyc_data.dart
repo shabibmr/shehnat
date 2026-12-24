@@ -28,7 +28,7 @@ final class KycDraft {
   final String? nationality, residence, idType;
   static const limits = {'firstName':100,'lastName':100,'mobile':16,'dateOfBirth':10,
     'line1':250,'city':100,'line2':250,'region':100,'postalCode':20,
-    'occupation':200,'sourceOfFunds':200,'idNumber':200};
+    'occupation':200,'sourceOfFunds':200,'idNumber':200,'idExpiryDate':10};
   String value(String key) => (fields[key] ?? '').trim();
 
   String? validate(KycSnapshot snapshot, DateTime today) {
@@ -49,6 +49,15 @@ final class KycDraft {
     final ids = snapshot.countries.map((c) => c.id).toSet();
     if (!ids.contains(nationality) || !ids.contains(residence)) return const InvestorStrings().selectNationalityAndResidence;
     if (!const {'passport','national_id','drivers_licence','residence_permit'}.contains(idType)) return const InvestorStrings().selectAnIdentityDocumentType;
+    final expiryText = value('idExpiryDate');
+    final expiry = DateTime.tryParse(expiryText);
+    if (expiry == null || expiry.toIso8601String().substring(0,10) != expiryText) {
+      return const InvestorStrings().enterTheIdExpiryDate;
+    }
+    // An ID stays valid through its expiry date.
+    if (expiry.isBefore(DateTime(today.year,today.month,today.day))) {
+      return const InvestorStrings().thisIdHasExpired;
+    }
     return null;
   }
 
@@ -68,7 +77,7 @@ final class KycDraft {
       throw StateError('Two distinct scanned documents are required');
     }
     return {
-      for(final key in ['firstName','lastName','mobile','dateOfBirth','occupation','sourceOfFunds','idNumber']) key:value(key),
+      for(final key in ['firstName','lastName','mobile','dateOfBirth','occupation','sourceOfFunds','idNumber','idExpiryDate']) key:value(key),
       'nationalityId':nationality,'residenceId':residence,'idType':idType,
       'address':{for(final key in ['line1','city','line2','region','postalCode']) if(value(key).isNotEmpty) key:value(key)},
       'version':app.version,'legalDocumentIds':ids.toList(),

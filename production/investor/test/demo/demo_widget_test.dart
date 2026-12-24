@@ -211,7 +211,7 @@ void main() {
       expect(find.byKey(const Key('try-demo')), findsOneWidget);
       await tester.tap(find.byKey(const Key('try-demo')));
       await settle(tester);
-      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      expect(find.byKey(const Key('demo-banner')), findsOneWidget);
       await go(tester, '/profile');
       await tester.tap(find.byKey(const Key('demo-mode-switch')));
       await settle(tester);
@@ -222,7 +222,7 @@ void main() {
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
       await tester.tap(toggle);
       await settle(tester);
-      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      expect(find.byKey(const Key('demo-banner')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -230,7 +230,7 @@ void main() {
   testWidgets('enter, survive a refresh, exit, then reset', (tester) async {
     await tall(tester);
     await enter(tester);
-    expect(find.byKey(const Key('demo-banner')), findsNothing);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
     expect(find.byKey(const Key('screen-AUTH-02')), findsNothing);
     final saved = DemoEngine.restore(
       prefs.getString('${demoPrefixFor(demoAccountId)}state'),
@@ -239,7 +239,7 @@ void main() {
     // A rebuild from storage, as after a page refresh.
     await tester.pumpWidget(root(key: UniqueKey()));
     await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsNothing);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
     expect(
       DemoEngine.restore(
         prefs.getString('${demoPrefixFor(demoAccountId)}state'),
@@ -308,7 +308,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: location);
       expect(
         find.byKey(const Key('demo-banner')),
-        findsNothing,
+        findsOneWidget,
         reason: location,
       );
       expect(

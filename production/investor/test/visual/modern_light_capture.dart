@@ -202,7 +202,7 @@ void main() {
       await capture('27-first-home-demo-invitation');
       await capturePageScroll('27-first-home-demo-invitation');
       await tapVisible(find.byKey(const Key('try-demo')));
-      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      expect(find.byKey(const Key('demo-banner')), findsOneWidget);
       final state = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
       final id = state.deals.last['id'] as String;
       final screens = <String, String>{
@@ -227,7 +227,7 @@ void main() {
       };
       for (final screen in screens.entries) {
         await go(screen.value);
-        expect(find.byKey(const Key('demo-banner')), findsNothing);
+        expect(find.byKey(const Key('demo-banner')), findsOneWidget);
         await capture(screen.key);
         await capturePageScroll(screen.key);
       }

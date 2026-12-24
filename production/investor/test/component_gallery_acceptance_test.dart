@@ -13,7 +13,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
 
 import '../tool/component_gallery.dart';
 
@@ -33,11 +32,6 @@ const _languages = [
   (arabic: false, rtl: true),
   (arabic: true, rtl: true),
 ];
-
-/// Amount text in these shared-package widgets still breaks mid-number at
-/// narrow widths or large text. `shehnat_ui` owns the fix; remove the entries
-/// when it lands.
-const _knownAmountSplits = [ShehnatKpiCard, ShehnatMoneyRow];
 
 Future<void> _loadFonts() async {
   Future<void> load(String family, String asset) =>
@@ -104,13 +98,7 @@ List<String> _textFaults(WidgetTester tester) {
             )
             .map((box) => box.top.round())
             .toSet();
-        final element = (object.debugCreator! as DebugCreator).element;
-        final knownAmount =
-            word[0]!.startsWith(r'$') &&
-            element.debugGetDiagnosticChain().any(
-              (e) => _knownAmountSplits.contains(e.widget.runtimeType),
-            );
-        if (lines.length > 1 && !knownAmount) faults.add('split "${word[0]}"');
+        if (lines.length > 1) faults.add('split "${word[0]}"');
       }
     }
     object.visitChildren(visit);
@@ -183,8 +171,6 @@ Set<String> _checkFieldColours(WidgetTester tester, String reason) {
   return checked;
 }
 
-/// Selectable record references are long-press only and as tall as their text.
-/// They come from `shehnat_ui`; every other undersized target fails.
 Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
   // The sampler can read anti-aliased pixels as the text colour on very short
   // words (the hosted Linux runner does so on the control chips). Artwork
@@ -248,8 +234,7 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
   final targets = await androidTapTargetGuideline.evaluate(tester);
   final undersized = (targets.reason ?? '')
       .split('\n')
-      .where((line) => line.contains('expected tap target size'))
-      .where((line) => !line.contains('isReadOnly'));
+      .where((line) => line.contains('expected tap target size'));
   expect(undersized, isEmpty, reason: reason);
 }
 

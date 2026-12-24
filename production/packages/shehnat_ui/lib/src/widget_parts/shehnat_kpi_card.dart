@@ -58,7 +58,7 @@ class ShehnatKpiCard extends StatelessWidget {
               textDirection: TextDirection.ltr,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
+                ShehnatFitText(
                   _displayMoney(currency, value),
                   textDirection: TextDirection.ltr,
                   style: Theme.of(c).textTheme.displaySmall?.copyWith(

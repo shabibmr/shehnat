@@ -132,6 +132,15 @@ final class KycBloc extends Bloc<KycEvent,KycState> {
     } catch(error) {
       if(!isCurrent()||emit.isDone) return;
       final code=error is ApiException?error.code:'';
+      // The server saved nothing, so the date can be corrected and resent
+      // with the same files and consents.
+      final expiryRefused=event is KycSubmit&&error is ApiException&&
+        const {(422,'id_expired'),(400,'invalid_id_expiry_date')}.contains((error.status,error.code));
+      if(expiryRefused) {
+        emit(KycState(snapshot:before.snapshot,evidence:before.evidence,accepted:before.accepted,
+          error:code=='id_expired'?const InvestorStrings().thisIdHasExpired:const InvestorStrings().enterTheIdExpiryDate));
+        return;
+      }
       final reload=event is KycLoad||event is KycSubmit||event is KycCreate||event is KycUpload||before.requiresReload;
       emit(KycState(snapshot:before.snapshot,evidence:before.evidence,
         accepted:reload?const {}:before.accepted,requiresReload:reload,confirmed:before.confirmed,

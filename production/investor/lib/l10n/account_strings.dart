@@ -193,6 +193,12 @@ mixin AccountStrings {
       'Select nationality and residence.';
   String get lastName => 'Last name';
   String get dateOfBirth => 'Date of birth';
+  String get idExpiryDate => 'ID expiry date';
+  String get idExpiryDateYyyyMm => 'ID expiry date (YYYY-MM-DD)';
+  String get enterTheIdExpiryDate =>
+      'Enter the ID expiry date as YYYY-MM-DD.';
+  String get thisIdHasExpired =>
+      'This ID has expired. Use an ID that is still valid.';
   String get mobileNumber => 'Mobile number';
   String get addressLine => 'Address line 1';
   String get addressLine2 => 'Address line 2';

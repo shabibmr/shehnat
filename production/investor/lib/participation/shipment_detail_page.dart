@@ -104,6 +104,9 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
             auth.isCurrentSession(session.account) &&
             access is AccessReady && access.account.id == session.account.accountId &&
             access.canInvest;
+        // On a short screen, such as a phone held sideways, pinned actions
+        // leave no room for the details, so they scroll with the page.
+        final short = MediaQuery.sizeOf(c).height < 500;
         return Scaffold(
           key: const Key('screen-SHP-03'),
           appBar: AppBar(
@@ -134,6 +137,7 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _OpportunityOverview(d),
+                  if (short) ...[sectionGap, _actions(c, d, canInvest)],
                   if (ShipmentDetailPage._open(d) && !canInvest) ...[
                     sectionGap,
                     InvestorNotice(message: copy.investmentReviewOnlyHint),
@@ -144,7 +148,7 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
               ),
             ),
           ),
-          bottomNavigationBar: ready == null
+          bottomNavigationBar: ready == null || short
               ? null
               : SafeArea(
                   child: Padding(
@@ -158,48 +162,7 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                         constraints: const BoxConstraints(maxWidth: 480),
                         child: SizedBox(
                           width: double.infinity,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (ShipmentDetailPage._open(ready)) ...[
-                                ShehnatButton(
-                                  key: const Key('open-investment-calculator'),
-                                  label: copy.calculatePossibleReturn,
-                                  onPressed: _openCalculator,
-                                  variant: ShehnatButtonVariant.secondary,
-                                ),
-                                const SizedBox(height: ShehnatSpace.space1),
-                              ] else
-                                Text(ShipmentDetailPage._fundingReason(ready, copy),
-                                    textAlign: TextAlign.center),
-                              ShehnatButton(
-                            label: canInvest || !ShipmentDetailPage._open(ready)
-                                ? copy.invest : copy.investmentReviewOnly,
-                            onPressed: ShipmentDetailPage._open(ready)
-                                ? () {
-                                    final funding = c
-                                        .read<FinancialScope>()
-                                        .fundingAllocation(listingId)
-                                        .state;
-                                    final draft =
-                                        funding
-                                            is ReadReady<
-                                              CurrentFundingAllocation
-                                            >
-                                        ? c
-                                              .read<InvestmentCalculatorCubit>()
-                                              .draftFor(ready, funding.value)
-                                        : null;
-                                    c.push(
-                                      '/shipments/$listingId/invest',
-                                      extra: draft,
-                                    );
-                                  }
-                                : null,
-                              ),
-                            ],
-                          ),
+                          child: _actions(c, ready, canInvest),
                         ),
                       ),
                     ),
@@ -207,6 +170,52 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                 ),
         );
       },
+    );
+  }
+
+  Widget _actions(BuildContext c, ListingDetail ready, bool canInvest) {
+    final copy = InvestorStrings.of(c);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+      if (ShipmentDetailPage._open(ready)) ...[
+        ShehnatButton(
+          key: const Key('open-investment-calculator'),
+          label: copy.calculatePossibleReturn,
+          onPressed: _openCalculator,
+          variant: ShehnatButtonVariant.secondary,
+        ),
+        const SizedBox(height: ShehnatSpace.space1),
+      ] else
+        Text(ShipmentDetailPage._fundingReason(ready, copy),
+            textAlign: TextAlign.center),
+      ShehnatButton(
+    label: canInvest || !ShipmentDetailPage._open(ready)
+        ? copy.invest : copy.investmentReviewOnly,
+    onPressed: ShipmentDetailPage._open(ready)
+        ? () {
+            final funding = c
+                .read<FinancialScope>()
+                .fundingAllocation(listingId)
+                .state;
+            final draft =
+                funding
+                    is ReadReady<
+                      CurrentFundingAllocation
+                    >
+                ? c
+                      .read<InvestmentCalculatorCubit>()
+                      .draftFor(ready, funding.value)
+                : null;
+            c.push(
+              '/shipments/$listingId/invest',
+              extra: draft,
+            );
+          }
+        : null,
+      ),
+      ],
     );
   }
 

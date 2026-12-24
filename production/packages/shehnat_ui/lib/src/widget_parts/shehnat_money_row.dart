@@ -27,7 +27,7 @@ class ShehnatMoneyRow extends StatelessWidget {
           ),
       ],
     );
-    final value = Text(
+    final value = ShehnatFitText(
       '${kind == ShehnatMoneyKind.deduction ? '− ' : ''}${_displayMoney(currency, amount)}',
       style: _numberStyle(c),
       textDirection: TextDirection.ltr,
