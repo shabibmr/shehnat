@@ -376,3 +376,10 @@ The canonical production declaration inventory and component ownership remain un
 - Existing `InvestorDecorativeMotion`: two real pilot constructor sites in `features/home/presentation/home_overview.dart` (wallet artwork) and `participation/shipment_detail_page.dart` (commodity artwork). Existing gallery motion sample switches to the synthetic confirmed preview only in its synthetic success state. No success effect on an unconfirmed real command. This delta supplements the earlier exact-source audit; it does not relabel that audit as current-head verification.
 - Route catalogue: explicit destination mapping and the existing live documents route, with no navigation/authorization behavior change.
 - Regression sources changed only; no new runtime, analyzer or visual result. IR-02.11, IR-02.13, CO-2, C2 and later stream gates remain open.
+
+### Pilot component adoption delta after 740ace1a
+
+- Home: reuse existing ShehnatButton signature/secondary variants (no new class), retaining the feature-owned wallet hero and scoped signature theme; no command logic change.
+- Opportunity Details: replace one-off decorated overview surface with existing InvestorCompactPanel, same heading, financial numbers, disclosures and artwork. Review/recovery remains a route, not a financial action.
+- InvestorDecorativeMotion now suppresses replay following disabled motion, inactive ticker, or app background. Public constructor/export unchanged; only the private state class added. Gallery continues using explicitly keyed synthetic replay.
+- Investor-only accessible theme overrides; shared package and Deal Broker unchanged. This is scoped source adoption, not a frozen catalogue or owner acceptance. Formal component counts and visual checks remain part of the consolidated checkpoint.

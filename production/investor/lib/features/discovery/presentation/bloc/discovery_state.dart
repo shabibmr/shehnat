@@ -9,11 +9,12 @@ final class DiscoveryState {
     this.failed = false,
     this.loadingMore = false,
     this.pageFailed = false,
+    this.refreshFailed = false,
     this.forbidden = false,
   });
 
   final DiscoveryFilters filters;
   final DiscoveryOptions? options;
   final DiscoveryData? data;
-  final bool loading, failed, loadingMore, pageFailed, forbidden;
+  final bool loading, failed, loadingMore, pageFailed, refreshFailed, forbidden;
 }

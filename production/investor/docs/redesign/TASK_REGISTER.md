@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 54 Pending · 18 In progress · 19 Implemented · 3 Verified (scoped) · 0 Accepted.
+**Current status count:** 54 Pending · 13 In progress · 24 Implemented · 3 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -52,6 +52,18 @@ Starting head `e438e5474350685118820ec2f67e6a3a649a291c`. Comparison from `472b7
 - IR-07.05: Details bottom bar includes the existing calculator shortcut and explicitly displays unavailable funding when not open; existing investment route, calculator draft and review safeguards are unchanged. The shortcut is a scroll action, not a financial command.
 
 Added or extended regression source; no discretionary analysis, tests, builds or captures executed or claimed. Automatic mandatory CI remains unchanged. All acceptance checkboxes, C1B catalogue/owner gates and C2 pilot approval remain open. No later stream started.
+
+### Foundation and existing pilot implementation batch (24 December 2026)
+
+Starting exact head `740ace1ab540f6c5ad7e916c67011fa92327a4eb`. Five task source candidates completed; runtime and owner acceptance remain separate.
+
+- IR-02.01: Investor-only Light and Mint token variants correct known low-contrast muted/status text and Mint strong boundaries. Base palette contrast calculations on the subtle surface: Light muted 4.18, positive 4.42, attention 3.73; corrected to 5.15, 5.89, 5.48 respectively. Mint muted 4.02, positive 4.47, attention 4.30, negative 3.72; corrected colours target at least 4.5, boundary 2.83 corrected to 3.47. Added a regression source covering background/surface/subtle plus signature/action pairs and input/outline scheme. This is token-level calculation, not rendered WCAG acceptance. No shared package or Deal Broker behavior changed.
+- IR-02.02: actual Details overview adopts canonical InvestorCompactPanel and Home wallet controls adopt ShehnatButton signature/secondary variants with scoped signature colors; existing shared metric, typography, notice and spacing patterns retained. Feature-specific hero and financial layout retained, not duplicated as new components.
+- IR-17.01: finite entrance and confirmation effects now suppress replay on background, disabled motion, or inactive ticker; keyed new art/gallery replay is distinct. Existing synthetic confirmed preview stays synthetic; no success animation linked to unvalidated financial outcomes. Actual downstream confirmation adoption remains gated.
+- IR-07.01: discovery refresh fences outstanding pagination and prevents stale paging; transient refresh failure explicitly retains and labels old results, invalidating failures (403/401/revocation/contract mismatch) clear them; current search text preserved in combined predicates. Same data producers and filter API.
+- IR-07.06: existing Details shows server-recorded closed/full/expired/cancelled/sold reason and separates review/recovery from the new-investment CTA when account eligibility is not verified. Existing route and financial command checks remain unchanged. Regression sources cover closed states, forbidden silent refresh, stale paging and explicit retry. Passing tests, all other state combinations and owner pilot approval are still required.
+
+No discretionary analyzer, test, build or gallery capture result claimed. 94 rows and all 118 historical IDs retained; IR-02.11/.12/.13, C0 reconciliation, CO-2 and C2 remain open. No broader migration or later stream started. Existing mandatory CI and owner gates unchanged.
 
 ## Component-first development gates
 
@@ -111,8 +123,8 @@ These already exist. They are not things to build: each screen task must leave t
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | In progress | IR-02.01 | Check the existing colour tokens for contrast | `theme/shehnat_theme.dart` | GAP-090 | Contrast is recorded for each supported appearance and any failure is fixed |
-| [ ] | In progress | IR-02.02 | Set the shared patterns for spacing, headings, cards, buttons, amounts and status | `widgets/shared.dart`, `widgets/investor_layout.dart`, `widgets/investor_financial.dart` | — | Home and Details use them with no one-off copies |
+| [ ] | Implemented | IR-02.01 | Check the existing colour tokens for contrast | `theme/shehnat_theme.dart` | GAP-090 | Contrast is recorded for each supported appearance and any failure is fixed |
+| [ ] | Implemented | IR-02.02 | Set the shared patterns for spacing, headings, cards, buttons, amounts and status | `widgets/shared.dart`, `widgets/investor_layout.dart`, `widgets/investor_financial.dart` | — | Home and Details use them with no one-off copies |
 | [ ] | Implemented | IR-02.03 | Export the five remaining illustrations with clean edges; #214 already has ship, coffee, rice and wallet | `assets/redesign/` | — | All nine exist as separate files with source recorded and edges checked at 1×, 2× and 3× |
 | [ ] | Implemented | IR-02.04 | Set where each illustration may appear | `widgets/investor_hero_art.dart` | — | No picture implies growth, a guarantee or a confirmed result; unknown goods use the neutral ship |
 | [ ] | Implemented | IR-02.05 | Build the shared illustration, empty, loading and status widgets | `widgets/investor_feedback.dart`, `widgets/investor_hero_art.dart`† | GAP-094 | Each has a size limit and a widget test |
@@ -129,7 +141,7 @@ These already exist. They are not things to build: each screen task must leave t
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | In progress | IR-17.01 | Build one short entrance and one success effect, with no looping | `widgets/investor_hero_art.dart`† | — | They follow the timings in the plan and never delay a control or a risk notice |
+| [ ] | Implemented | IR-17.01 | Build one short entrance and one success effect, with no looping | `widgets/investor_hero_art.dart`† | — | They follow the timings in the plan and never delay a control or a risk notice |
 | [ ] | Implemented | IR-17.02 | Honour the device's reduced-motion setting in decorative effects | Same | GAP-088 | A widget test shows the still version when the setting is on |
 | [ ] | Implemented | IR-17.03 | Keep artwork small | `assets/redesign/`† | — | File sizes are recorded and images decode at the size shown |
 
@@ -161,11 +173,11 @@ Current work: #215 integrated; card and detail candidates use common components,
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | In progress | IR-07.01 | Search and filter opportunities with the filters the server supports | `features/discovery/`, `participation/shipments_page.dart`† | SHP-01, SHP-02 | Search, category, origin and destination work together and page correctly |
+| [ ] | Implemented | IR-07.01 | Search and filter opportunities with the filters the server supports | `features/discovery/`, `participation/shipments_page.dart`† | SHP-01, SHP-02 | Search, category, origin and destination work together and page correctly |
 | [ ] | Implemented | IR-07.02 | Simplify the opportunity card | `widgets/opportunity_card.dart`, `widgets/card_quantities.dart` | SHP-01 | Name, route, status, minimum, cycle and funding are readable at a glance |
 | [ ] | Implemented | IR-07.03 | Build the illustrated Details page with description, progress, terms and disclosures | `participation/shipment_detail_page.dart`† | SHP-03–10 · GAP-025–029 | It matches the specification; information that is not available says so |
 | [ ] | Implemented | IR-07.05 | Show one main action and add "Calculate my possible return", which opens the calculator already on the page | `participation/shipment_detail_page.dart`†, `features/participation/presentation/investment_calculator.dart` | SHP-03, SHP-08 · GAP-031 | Both buttons sit in the bottom bar when investing is allowed; when it is blocked, the reason is shown |
-| [ ] | In progress | IR-07.06 | Test expired, full, cancelled, sold, restricted, unavailable and stale listings | `test/discovery_widget_test.dart`, `test/participation_test.dart` | SHP-01–10 | Each state has a passing test |
+| [ ] | Implemented | IR-07.06 | Test expired, full, cancelled, sold, restricted, unavailable and stale listings | `test/discovery_widget_test.dart`, `test/participation_test.dart` | SHP-01–10 | Each state has a passing test |
 
 **After C1B gallery approval/freeze, owner review of the real Home, Explore and Details screens happens here. No stream starts before it.** IR-01.09 (sync with `main`) comes straight after.
 

@@ -27,7 +27,17 @@ mixin ExploreStrings {
   String get understandTheRisk => 'Understand the risk';
   String get expectedFiguresAreProjectionsNot =>
       'Expected figures are projections, not guaranteed outcomes. Capital is at risk. Fees and profit or loss allocation follow the listing’s approved financial rules.';
+  String get discoveryRefreshFailed =>
+      'Refresh failed. Previously loaded opportunities may be out of date.';
   String get invest => 'Invest';
+  String get fundingFull => 'Funding is full.';
+  String get fundingExpired => 'The funding period has expired.';
+  String get fundingCancelled => 'This opportunity was cancelled.';
+  String get fundingSold => 'Goods have been sold; funding is closed.';
+  String get fundingClosed => 'Funding is closed.';
+  String get investmentReviewOnly => 'Review or recover investment';
+  String get investmentReviewOnlyHint =>
+      'New contributions require verified account eligibility. Existing review and recovery remain available.';
   String get category => 'Category';
   String get originCountry => 'Origin country';
   String get destinationCountry => 'Destination country';

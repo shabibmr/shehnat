@@ -184,6 +184,10 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
           inkMuted: t.signatureMuted,
           surface: t.signatureBg,
           line: t.signatureLine,
+          lineStrong: t.signatureLine,
+          primary: t.signatureAccent,
+          onPrimary: t.onSignatureAccent,
+          primaryHover: t.signatureAccent,
         ),
       ],
     );
@@ -282,33 +286,19 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                     Row(
                       children: [
                         Expanded(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: t.signatureAccent,
-                              foregroundColor: t.onSignatureAccent,
-                              minimumSize: const Size(48, 48),
-                            ),
+                          child: ShehnatButton(
+                            label: copy.addFunds,
+                            variant: ShehnatButtonVariant.signature,
                             onPressed: () => context.push('/wallet/add'),
-                            child: ShehnatFitText(
-                              copy.addFunds,
-                              textAlign: TextAlign.center,
-                            ),
                           ),
                         ),
                         if (!w.withdrawalRestricted) ...[
                           const SizedBox(width: ShehnatSpace.space2),
                           Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: t.signatureInk,
-                                side: BorderSide(color: t.signatureInk),
-                                minimumSize: const Size(48, 48),
-                              ),
+                            child: ShehnatButton(
+                              label: copy.withdraw,
+                              variant: ShehnatButtonVariant.secondary,
                               onPressed: () => context.push('/wallet/withdraw'),
-                              child: ShehnatFitText(
-                                copy.withdraw,
-                                textAlign: TextAlign.center,
-                              ),
                             ),
                           ),
                         ],

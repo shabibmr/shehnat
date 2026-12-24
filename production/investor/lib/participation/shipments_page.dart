@@ -33,13 +33,17 @@ class ShipmentsPage extends StatelessWidget {
   const ShipmentsPage({super.key});
   @override
   Widget build(BuildContext c) {
-    final auth = c.watch<AuthBloc>().state;
-    if (auth is! AuthAuthenticated) return const SizedBox.shrink();
+    final authBloc = c.watch<AuthBloc>();
+    final auth = authBloc.state;
+    if (auth is! AuthAuthenticated || !authBloc.isCurrentSession(auth.account)) {
+      return const SizedBox.shrink();
+    }
     final api = c.watch<InvestorApi>();
     final account = auth.account;
     final bloc = c.read<AuthBloc>();
     final session = c.read<SessionRepository?>();
     final scope = c.watch<FinancialScope>();
+    if (scope.isClosed) return const SizedBox.shrink();
     return BlocProvider<DiscoveryBloc>.value(
       key: ObjectKey(scope),
       value: scope.discovery(
@@ -47,7 +51,9 @@ class ShipmentsPage extends StatelessWidget {
           DiscoveryRepository(api),
           isCurrent: () {
             final now = bloc.state;
-            return now is AuthAuthenticated &&
+            return !scope.isClosed &&
+                now is AuthAuthenticated &&
+                bloc.isCurrentSession(account) &&
                 identical(now.account, account) &&
                 (session is! ObservableGoogleSessionRepository ||
                     session.currentIdentity == account.providerUid);
@@ -102,7 +108,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
             clear
                 ? allOpportunities
                 : (
-                    query: query ?? current.query,
+                    query: query ?? _search.text,
                     category: category == ''
                         ? null
                         : category ?? current.category,
@@ -229,6 +235,17 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                 onPressed: () => bloc.add(const DiscoveryRefreshRequested()),
               ),
             ],
+            if (state.refreshFailed) ...[
+              InvestorNotice(
+                message: InvestorStrings.of(context).discoveryRefreshFailed,
+                tone: ShehnatCalloutTone.attention,
+              ),
+              ShehnatButton(
+                label: InvestorStrings.of(context).retry,
+                onPressed: () => bloc.add(const DiscoveryRefreshRequested()),
+                variant: ShehnatButtonVariant.secondary,
+              ),
+            ],
             if (data != null) ...[
               Text(
                 InvestorStrings.of(context)
@@ -291,12 +308,12 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                 ),
               if (state.loadingMore)
                 const InvestorLoading(more: true, showLabel: false),
-              if (data.hasMore)
+              if (data.hasMore && !state.refreshFailed)
                 ShehnatButton(
                   label: state.pageFailed
                       ? InvestorStrings.of(context).retryMoreOpportunities
                       : InvestorStrings.of(context).loadMoreOpportunities,
-                  onPressed: state.loadingMore
+                  onPressed: state.loadingMore || state.loading
                       ? null
                       : () => bloc.add(const DiscoveryMoreRequested()),
                   variant: ShehnatButtonVariant.secondary,

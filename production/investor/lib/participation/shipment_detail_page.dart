@@ -1,4 +1,8 @@
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/widgets/investor_decorative_motion.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -43,6 +47,16 @@ class ShipmentDetailPage extends StatelessWidget {
   static bool _open(ListingDetail d) =>
       d.status == 'live' && BigInt.parse(d.remainingCents) > BigInt.zero;
 
+  static String _fundingReason(ListingDetail d, InvestorStrings copy) =>
+      switch (d.status) {
+        'live' when BigInt.parse(d.remainingCents) == BigInt.zero => copy.fundingFull,
+        'expired' => copy.fundingExpired,
+        'cancelled' => copy.fundingCancelled,
+        'sold' => copy.fundingSold,
+        'completed' || 'funded' => copy.fundingClosed,
+        _ => copy.fundingUnavailable,
+      };
+
   @override
   Widget build(BuildContext c) {
     final scope = c.watch<FinancialScope>();
@@ -83,6 +97,13 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
       bloc: listing,
       builder: (c, state) {
         final ready = state is ReadReady<ListingDetail> ? state.value : null;
+        final auth = c.watch<AuthBloc>();
+        final session = auth.state;
+        final access = c.watch<AccessBloc>().state;
+        final canInvest = session is AuthAuthenticated &&
+            auth.isCurrentSession(session.account) &&
+            access is AccessReady && access.account.id == session.account.accountId &&
+            access.canInvest;
         return Scaffold(
           key: const Key('screen-SHP-03'),
           appBar: AppBar(
@@ -113,6 +134,10 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _OpportunityOverview(d),
+                  if (ShipmentDetailPage._open(d) && !canInvest) ...[
+                    sectionGap,
+                    InvestorNotice(message: copy.investmentReviewOnlyHint),
+                  ],
                   sectionGap,
                   _details(c, d),
                 ],
@@ -146,9 +171,11 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                                 ),
                                 const SizedBox(height: ShehnatSpace.space1),
                               ] else
-                                Text(copy.fundingUnavailable, textAlign: TextAlign.center),
+                                Text(ShipmentDetailPage._fundingReason(ready, copy),
+                                    textAlign: TextAlign.center),
                               ShehnatButton(
-                            label: copy.invest,
+                            label: canInvest || !ShipmentDetailPage._open(ready)
+                                ? copy.invest : copy.investmentReviewOnly,
                             onPressed: ShipmentDetailPage._open(ready)
                                 ? () {
                                     final funding = c
@@ -314,17 +341,9 @@ class _OpportunityOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final text = Theme.of(context).textTheme;
-    final tokens = ShehnatTokens.of(context);
-    return DecoratedBox(
+    return InvestorCompactPanel(
       key: const Key('opportunity-overview'),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(ShehnatRadius.panel),
-        border: Border.all(color: tokens.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(ShehnatSpace.space2),
-        child: Column(
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
@@ -346,7 +365,7 @@ class _OpportunityOverview extends StatelessWidget {
             Text(
               ShipmentDetailPage._open(d)
                   ? copy.homeStage(0)
-                  : copy.fundingUnavailable,
+                  : ShipmentDetailPage._fundingReason(d, copy),
               style: text.labelLarge,
             ),
             const SizedBox(height: ShehnatSpace.space2),
@@ -400,7 +419,6 @@ class _OpportunityOverview extends StatelessWidget {
               ],
             ),
           ],
-        ),
       ),
     );
   }

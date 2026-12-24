@@ -110,6 +110,10 @@ void main() {
     cubit.change(reduced: true);
     await tester.pump();
     expect(find.byKey(const ValueKey('decorative-confirmation')), findsNothing);
+    cubit.change(reduced: false);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('decorative-confirmation')), findsNothing,
+        reason: 'Changing reduced motion back must not replay a finished effect');
     cubit.change(sampleState: GalleryState.error, reduced: false);
     await tester.pump();
     expect(find.byKey(const ValueKey('decorative-confirmation')), findsNothing);

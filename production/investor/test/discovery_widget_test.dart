@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -32,6 +35,28 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (status, remaining, reason) in [
+    ('live', '0', 'Funding is full.'),
+    ('expired', '80000', 'The funding period has expired.'),
+    ('cancelled', '80000', 'This opportunity was cancelled.'),
+    ('sold', '80000', 'Goods have been sold; funding is closed.'),
+  ]) {
+    testWidgets('closed listing $status/$remaining exposes reason without action', (tester) async {
+      final f = InvestorFixture()
+        ..participationListingOverrides = {
+          'status': status,
+          'remaining_cents': remaining,
+          if (remaining == '0') 'raised_cents': '100000',
+        };
+      final router = await start(tester, f);
+      router.go('/shipments/$fixtureListingId');
+      await tester.pumpAndSettle();
+      expect(find.text(reason), findsWidgets);
+      expect(find.byKey(const Key('open-investment-calculator')), findsNothing);
+      expect(f.writes, 0);
+    });
+  }
+
   testWidgets(
     'discovery searches beyond the first page without manually loading it',
     (tester) async {
@@ -52,6 +77,49 @@ void main() {
       expect(fixture.discoveryQueries.last, {'q': 'Second'});
     },
   );
+  testWidgets('silent discovery refresh invalidates forbidden cached reads', (tester) async {
+    final f = InvestorFixture()..discoveryHasMore = true;
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    final control = find.byKey(const Key('discovery-filters'));
+    final bloc = tester.element(control).read<DiscoveryBloc>();
+    expect(bloc.state.data, isNotNull);
+    f.intercept = (request) async => request.url.path == '/api/v1/listings'
+        ? http.Response('{"code":"forbidden"}', 403)
+        : null;
+    bloc.add(const DiscoveryRefreshRequested(silent: true));
+    await tester.pumpAndSettle();
+    expect(bloc.state.data, isNull);
+    expect(bloc.state.forbidden, isTrue);
+    expect(bloc.state.loadingMore, isFalse);
+    expect(find.text('Agricultural goods'), findsNothing);
+    expect(f.writes, 0);
+  });
+
+  testWidgets('transient silent refresh exposes retry and blocks stale paging', (tester) async {
+    final f = InvestorFixture()..discoveryHasMore = true;
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    final bloc = tester.element(find.byKey(const Key('discovery-filters'))).read<DiscoveryBloc>();
+    f.listingsFailure = true;
+    bloc.add(const DiscoveryRefreshRequested(silent: true));
+    await tester.pumpAndSettle();
+    expect(bloc.state.refreshFailed, isTrue);
+    expect(bloc.state.data, isNotNull);
+    final reads = f.listingReads;
+    bloc.add(const DiscoveryMoreRequested());
+    await tester.pumpAndSettle();
+    expect(f.listingReads, reads);
+    f.listingsFailure = false;
+    bloc.add(const DiscoveryRefreshRequested());
+    await tester.pumpAndSettle();
+    expect(bloc.state.refreshFailed, isFalse);
+    expect(bloc.state.data, isNotNull);
+    expect(f.writes, 0);
+  });
+
   testWidgets('dashboard shows exact loaded totals and partial-page warning', (
     tester,
   ) async {
