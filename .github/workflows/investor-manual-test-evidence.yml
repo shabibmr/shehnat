@@ -167,8 +167,11 @@ jobs:
           python3 scripts/build_investor.py testing android
           test -s build/app/outputs/flutter-apk/app-release.apk
   ios:
-    runs-on: macos-latest
+    # Owner instruction 2026-12-24: build iOS on the self-hosted Mac mini.
+    runs-on: [self-hosted, macOS, ARM64, shehnat-mac-mini]
     timeout-minutes: 60
+    env:
+      LANG: en_US.UTF-8 # CocoaPods needs it on the runner
     defaults:
       run:
         working-directory: production/investor
@@ -181,6 +184,8 @@ jobs:
         with:
           flutter-version: '3.50.2'
           channel: stable
+          architecture: arm64
+          cache: false
       - run: flutter pub get --enforce-lockfile
       - name: Reject missing iOS build options
         run: |
