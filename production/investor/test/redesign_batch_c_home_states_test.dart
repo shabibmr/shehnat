@@ -21,6 +21,7 @@ import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
 
 import 'demo/demo_support.dart';
+import 'investor_states.dart';
 import 'participation_fixtures.dart';
 
 enum _HomeCase { empty, active, partial, failed, restricted, loading }
@@ -71,7 +72,7 @@ class _Projection {
         'id': 'party-1',
         'display_name': 'Amina',
         'first_name': 'Amina',
-        'status': 'suspended',
+        ...blockedPartyStates['restricted account']!,
         'kyc_status': 'approved',
         'version': 1,
         'equity_eligible': false,

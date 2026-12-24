@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 13 Pending · 11 In progress · 59 Implemented · 11 Verified (scoped) · 0 Accepted.
+**Current status count:** 6 Pending · 14 In progress · 63 Implemented · 11 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -12,6 +12,23 @@
 - Screen IDs come from [LOGICAL_SCREEN_RECONCILIATION.md](../LOGICAL_SCREEN_RECONCILIATION.md), finding IDs from [FINDINGS_REGISTER.md](../FINDINGS_REGISTER.md). Naming a finding means the task touches it, not that the redesign closes it.
 - Status is separate from the acceptance checkbox: **Pending** = no current redesign implementation evidenced; **In progress** = partial work or outstanding task-specific proof; **Implemented** = source/candidate is present, not all verification conditions established; **Verified** = named implementation scope has explicit exact-source evidence; **Accepted** = all task-specific Done when conditions, applicable screen/keep-working gates, and required owner decisions/acceptance pass. A Verified scope does not imply a route, package, platform, or release is accepted.
 - To close a task, record the commit, test names and result, and screenshot where a screen changed. Tick it only when "Done when" is true **and** the screen gate and relevant checklist rows pass. All 94 checkboxes remain unchecked.
+
+## Ten follow-on tasks (24 December 2026, `redesign/next-10`)
+
+Branched from `redesign/finish` at `41872ad5`. Tests and documents only; no app code changed. Flutter 3.50.2, local: analysis clean, 1,039 tests passed. No hosted run. Nothing is accepted.
+
+| Task | Done | Still open |
+| --- | --- | --- |
+| IR-09.06 | `test/holding_states_test.dart`: active, profit, loss, cancelled with refund, unavailable, not found and refused on the investment page | Late recovery: the server has no investor record (GAP-038) |
+| IR-15.05 | Holding, failed-read and blocked-account states in `test/investor_states.dart`, used by newer tests | Older tests still build their own data |
+| IR-17.06 | `test/network_resilience_test.dart`: offline first load, slow network, no answer and repeated retry on five screens, no command sent | Real slow networks and devices |
+| IR-16.06 | `test/route_keyboard_sweep_test.dart`: 14 routes at two widths | VoiceOver, TalkBack, browser keyboard, focus order ([record](../ACCESSIBILITY_ACCEPTANCE.md)) |
+| IR-17.04 | First frame compared with the untouched build: no visible difference | Screen-by-screen scrolling and transitions |
+| IR-01.10 | 27 findings rechecked in the [findings register](../FINDINGS_REGISTER.md); performance instruction added to the decision register | Documentation recheck, not a code audit |
+| IR-18.01 | Screens, findings, task IDs, old IDs and 18 parents reconciled ([record](../LOGICAL_SCREEN_RECONCILIATION.md)) | Screen dispositions there predate the redesign |
+| IR-18.03 | Demo-data browser check at phone width ([record](../RELEASE_ACCEPTANCE.md)) | Other browsers, real devices, real sign-in |
+| IR-18.06 | [Hand-over and rollback plan](../RELEASE_ACCEPTANCE.md) | Owner decision |
+| CO-3 | Combined suite run and this register updated | Merge into `redesign/finish` once the other work there settles |
 
 ## Integrated checkpoint (24 December 2026, latest)
 
@@ -210,7 +227,7 @@ These already exist. They are not things to build: each screen task must leave t
 | [ ] | Implemented | IR-01.07 | **New.** Split `pages.dart` (2,640 lines, seven screens) into one file per screen with no behaviour change | `participation/pages.dart` → `home_page.dart`†, `shipments_page.dart`†, `shipment_detail_page.dart`†, `invest_page.dart`†, `portfolio_page.dart`†, `investment_detail_page.dart`†, `wallet_page.dart`†, `journey_page.dart`† (shared parts) | — | `pages.dart` only re-exports; the diff is moves only; the full suite passes before and after |
 | [ ] | Implemented | IR-01.08 | **New.** Split the shared text file by feature, keeping one `InvestorStrings` entry point | `l10n/investor_strings.dart` | DEF-15, GAP-091 | Each stream edits only its own text file; a test fails if two files define the same name |
 | [ ] | Pending | IR-01.09 | **New.** Bring `main` into `manual-test`, then into the integration branch, after the pilot review and before the four streams | 30 conflicting files at the last check, 18 of them Investor app or test files | GAP-082, GAP-083 | Conflicts are resolved file by file, the full suite passes, and the demo decision reads "after sign-in, reset by button" everywhere |
-| [ ] | Pending | IR-01.10 | **New.** Recheck the 27 "Blocked" findings that cite a POL decision, now that POL-01 to POL-18 are decided | `docs/FINDINGS_REGISTER.md`, `docs/POLICY_DECISIONS.md` | GAP-001–006, 012–014, 016, 017, 025, 032, 038, 040, 055, 057, 063, 069, 070, 074–077, 079, DEP-17, DEP-20 | Each has its true state (open, deferred by decision, or still blocked and by what); the Phase 2 performance instruction is written into the decision register |
+| [ ] | Implemented | IR-01.10 | **New.** Recheck the 27 "Blocked" findings that cite a POL decision, now that POL-01 to POL-18 are decided | `docs/FINDINGS_REGISTER.md`, `docs/POLICY_DECISIONS.md` | GAP-001–006, 012–014, 016, 017, 025, 032, 038, 040, 055, 057, 063, 069, 070, 074–077, 079, DEP-17, DEP-20 | Each has its true state (open, deferred by decision, or still blocked and by what); the Phase 2 performance instruction is written into the decision register |
 
 ### IR-02 — Design system and artwork · Foundation
 
@@ -373,20 +390,20 @@ Current work: #215 integrated; card and detail candidates use common components,
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-16.06 | Go through the finished app with VoiceOver, TalkBack and keyboard only | `test/route_accessibility_sweep_test.dart`, `docs/ACCESSIBILITY_ACCEPTANCE.md` | GAP-087–090 | Results are recorded per device and serious faults are fixed |
-| [ ] | Pending | IR-17.04 | Look for visible slowdowns only. Measuring and setting performance targets is Phase 2 by owner instruction | — | DEF-09 | No screen is visibly slower than the "before" build |
-| [ ] | Pending | IR-17.06 | Retest offline, slow network, repeated taps and first load | `test/startup_test.dart`, `test/read_bloc_test.dart` | GAP-094 | Each case recovers without a duplicate command |
+| [ ] | In progress | IR-16.06 | Go through the finished app with VoiceOver, TalkBack and keyboard only | `test/route_accessibility_sweep_test.dart`, `docs/ACCESSIBILITY_ACCEPTANCE.md` | GAP-087–090 | Results are recorded per device and serious faults are fixed |
+| [ ] | In progress | IR-17.04 | Look for visible slowdowns only. Measuring and setting performance targets is Phase 2 by owner instruction | — | DEF-09 | No screen is visibly slower than the "before" build |
+| [ ] | Implemented | IR-17.06 | Retest offline, slow network, repeated taps and first load | `test/startup_test.dart`, `test/read_bloc_test.dart` | GAP-094 | Each case recovers without a duplicate command |
 
 ### IR-18 — Acceptance · Integration
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-18.01 | Reconcile every task and old ID with the 71 screens, 18 parents and 134 findings | `docs/LOGICAL_SCREEN_RECONCILIATION.md`, `docs/FINDINGS_REGISTER.md`, `production/investor/TASKS.md` | All · GAP-086 | Nothing is unaccounted for |
+| [ ] | Implemented | IR-18.01 | Reconcile every task and old ID with the 71 screens, 18 parents and 134 findings | `docs/LOGICAL_SCREEN_RECONCILIATION.md`, `docs/FINDINGS_REGISTER.md`, `production/investor/TASKS.md` | All · GAP-086 | Nothing is unaccounted for |
 | [ ] | Pending | IR-18.02 | Sync with `main` again and run full CI on the exact head | — | DEF-06, DEP-02 | Analysis, tests and the Web, Android and iOS builds pass on that commit |
-| [ ] | Pending | IR-18.03 | Collect browser and real-device evidence | `docs/RELEASE_ACCEPTANCE.md` | DEF-07, DEP-01, DEP-15 | Evidence names the commit and device |
+| [ ] | In progress | IR-18.03 | Collect browser and real-device evidence | `docs/RELEASE_ACCEPTANCE.md` | DEF-07, DEP-01, DEP-15 | Evidence names the commit and device |
 | [ ] | Pending | IR-18.04 | Get product, design, compliance and accessibility sign-off | `docs/RELEASE_ACCEPTANCE.md` | DEP-19 | Each has a name, a date and any exception |
 | [ ] | Pending | IR-18.05 | Run staging acceptance, only after the owner approves it | — | DEP-05–09 | Only the approved scenarios ran and the money gates stayed closed |
-| [ ] | Pending | IR-18.06 | Publish the hand-over with open blockers and a rollback plan | `docs/RELEASE_ACCEPTANCE.md` | DEP-10–14, DEP-16, DEP-18, DEP-20 | The owner can decide on merge and release separately |
+| [ ] | Implemented | IR-18.06 | Publish the hand-over with open blockers and a rollback plan | `docs/RELEASE_ACCEPTANCE.md` | DEP-10–14, DEP-16, DEP-18, DEP-20 | The owner can decide on merge and release separately |
 
 ### Coordination · Integration
 

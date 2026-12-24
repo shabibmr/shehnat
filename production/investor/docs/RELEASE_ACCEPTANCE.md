@@ -169,3 +169,37 @@ B06-22 sequential engineering closure (supported durable recovery scope): exact 
 ### A03 B06-23 engineering disposition — browser blocked
 
 B06-23 supported engineering disposition: exact synchronized implementation HEAD 98e349f2014b002c655d4d244a900cdd2feada9f, main de7e4a5f5d3b4db04c23413bf33d9fd214f55728. Investor 49197426845/job 151346831277 passed strict analysis (zero issues), 307/307 ordinary Flutter tests and actual Web compilation. Web final gate 151347896358 explicitly DEFERRED. Native policy passed, Android/iOS skipped; gate 151346730063 explicitly DEFERRED. Deal Broker 49197426897/job 151346953382 passed strict analysis, 161/161 and actual Web build. New participation-level Chrome contention/replay regression authored and statically analyzed, but not executed: existing production-investor workflow runs Chrome only on workflow_dispatch or per_pr browser mode; current consolidated deferral applies. No dispatch capability in connected tools. B06-23 test-authoring/static engineering scope closed; actual focused Chrome regression and mandatory consolidated browser acceptance explicitly BLOCKED pending real execution. Keep canonical B06-23 checkbox open, do not count as fully engineering complete or claim browser pass. Seven supported engineering scopes remain complete; B06-23 disposed as blocked, B06-24 next, not started. Retain IBD-22, B06-16 snapshot dependency, DEF-14, DEP-01, all findings, residuals, original branches, equity/portfolio main changes, A01 independence, financial safeguards, final integrated acceptance and staging UAT. No production command changes, deployment, merge, live migration or gate activation.
+
+## Investor redesign browser check, 24 December 2026 (IR-18.03, IR-17.04; partial)
+
+Source: branch `redesign/next-10` on `41872ad5` (app code unchanged by that branch). Release web builds with Flutter 3.50.2 from a temporary entry point, not committed, that runs the app against the in-process demo backend with synthetic data. No real sign-in, server or money. Browser: the desktop app's built-in Chromium on a Mac.
+
+- At 375 × 812, Home, Opportunities, Portfolio, Wallet, Profile and Withdraw rendered with no visible clipping and no console errors. Screenshots were not kept in the repository.
+- First frame in a 390 × 700 frame, 10 loads each on localhost: median about 187 ms for the untouched `manual-test` build (`0042b962`) and 189 ms for the redesign. `main.dart.js` is 3,731,224 and 3,778,504 bytes (about 1% larger). No target is set; performance measurement is Phase 2.
+- Not covered: Safari, Firefox, real phones, the real sign-in, slow networks in a browser, and scrolling smoothness.
+
+## Investor redesign hand-over, 24 December 2026 (IR-18.06)
+
+State: [PR #212](https://github.com/shabibmr/shehnat/pull/212) is a draft into `manual-test`, not merged. Its head was `992ed122`; `redesign/finish` was five local commits ahead at `41872ad5`, and `redesign/next-10` adds tests and documents on top. None of these newer commits has a hosted run. No task in the [register](redesign/TASK_REGISTER.md) is accepted.
+
+### Open blockers
+
+| Blocker | Who |
+|---|---|
+| Hosted run on the exact head; the run on `992ed122` had two failing gallery contrast checks | Engineering |
+| Component gate (C1B) and page-by-page screen review | Engineering, then owner |
+| Enable Email/Password in Firebase and test registration, sign-in and reset | Owner |
+| Release the ID expiry date: migration, server ([PR #217](https://github.com/shabibmr/shehnat/pull/217)) and both apps together | Engineering |
+| Help wording approval (IR-14.05) and final legal copy from counsel | Owner |
+| Late-recovery record not served to investors (GAP-038) | Backend |
+| Screen reader checks on real devices; other browsers and phones | Owner or a tester with devices |
+| Sync with `main` (stopped by the owner), then full CI on that head (IR-18.02) | Owner decision |
+| Sign-off (IR-18.04) and staging acceptance (IR-18.05) | Owner |
+
+### Rollback
+
+1. Before merge there is nothing to roll back: leave PR #212 unmerged.
+2. After merge, revert the merge commit on `manual-test` and rebuild web and native from the revert.
+3. Web: redeploy the previous web build. Record its commit before deploying the new one.
+4. The ID expiry change includes a database migration and a server rule. Roll back server and both apps together; do not edit or remove an applied migration, add a forward one.
+5. Staging has been changed by hand, so check what is running there before redeploying or rolling back.

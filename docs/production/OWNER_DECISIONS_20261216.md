@@ -183,3 +183,9 @@
 - **`#24` & `#25` (`POL-18` Equity Tab & V1 Bundle):** **"No. Equity tab should be read only."** Automated Payment Gateway is deferred (handled via ADR 0025 manual bank); Shareholder shipment settlement (`#147`), PDF receipts, and Email/Push remain in v1.
 - **`#48` (`GH-BRANCH-PROT` Main Merge Control):** Keep manual merge control on `main` (owner clicks Merge after checks pass).
 - **`#49` (`STG-06-MFA` Staging MFA):** Keep temporary staging MFA bypass during development; enable Identity Platform TOTP at final pre-launch freeze.
+
+---
+
+## Addendum recorded 24 December 2026 — performance
+
+Owner instruction given on 16 December 2026 and, until now, recorded only in the Investor redesign plan: measuring performance and setting performance targets is **Phase 2**, together with Arabic and right-to-left. Do not build or measure targets before then.

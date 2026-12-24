@@ -13,3 +13,13 @@ Extracted wallet statement/recent activity and notification presentation copy in
 ### Continuation cycle 13 candidate
 
 Wallet statement adds an accessible direction label and live-region applied filter summary distinct from unsubmitted field input, explicit all-date scope and UUID/reference-order disclosure. Rename misleading older-page actions to load more; existing server wallet.ts orders by journal UUID, not posting time. One widget regression authored and existing navigation assertions updated. Full device/assistive technology and visual acceptance remain open.
+
+## Redesign keyboard pass, 24 December 2026 (IR-16.06, keyboard part only)
+
+Widget tests on Flutter 3.50.2, on source based on `41872ad5`. `test/route_keyboard_sweep_test.dart` tabs through 14 routes at 390 and 1440 px and finds every enabled button, icon button and list tile reachable (28 cases). It does not cover navigation destinations (see `test/semantics_keyboard_test.dart`), custom ink controls, focus order or focus visibility.
+
+| Device check | Result |
+|---|---|
+| VoiceOver on iPhone | Not run |
+| TalkBack on Android | Not run |
+| Keyboard only in a real browser | Not run |

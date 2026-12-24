@@ -16,6 +16,8 @@ import 'package:shehnat_investor/demo/demo_app.dart';
 import 'package:shehnat_investor/demo/demo_engine.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart';
 
+import '../investor_states.dart';
+
 class _UnverifiedRealFixture extends DemoBackend {
   _UnverifiedRealFixture(super.engine, {required super.clock});
 
@@ -28,7 +30,7 @@ class _UnverifiedRealFixture extends DemoBackend {
     final body = jsonDecode(
       await response.stream.bytesToString(),
     ) as Map<String, dynamic>;
-    body['kyc_status'] = 'draft';
+    body.addAll(blockedPartyStates['draft']!);
     body['equity_eligible'] = false;
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(body))),
