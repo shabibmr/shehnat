@@ -17,7 +17,7 @@
 
 This section is the current state. Where an older section below says something different, this one applies.
 
-**Combined source:** `97b8cd2f5f8382576755b87790ca1cea31ce1442` = `a1072294` + #218 + #219 + the owner-chosen read-safety port from #188. The commit that adds this section changes documents only.
+**Combined source:** `97b8cd2f5f8382576755b87790ca1cea31ce1442` = `a1072294` + #218 + #219 + the owner-chosen read-safety port from #188. The gallery branch was then merged at the owner's request in `0e0f3c1daaa02fcd708b27710b7f577d372b3879`; that commit has local checks only.
 
 | Merged in this order | Commit | Source |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ This section is the current state. Where an older section below says something d
 | Untouched-baseline evidence | `12062ec0` | `698ddb5f` |
 | Owner decisions on #188, #193 and #204 | `426a37ec` | `9c065fff` |
 | Read safety: refused or invalid background reloads clear old data | `97b8cd2f` | `1fb0b4db` |
+| Gallery acceptance checks and side-menu label fix | `0e0f3c1d` | `cf0fd31d` |
 
 | Check | Source | Flutter | Result |
 | --- | --- | --- | --- |
@@ -34,6 +35,8 @@ This section is the current state. Where an older section below says something d
 | Same run: Chrome contribution-lock tests and web build | `97b8cd2f` | 3.50.2, hosted | 14 passed; built |
 | Same run: Android debug and release builds, unsigned iOS release build | `97b8cd2f` | 3.50.2, hosted | Built |
 | Same run: candidate screenshots | `97b8cd2f` | 3.50.2, hosted | 10 capture tests passed; no owner review of these images |
+| Investor analyzer and 14 configuration tests | `0e0f3c1d` | 3.50.2, local | Clean; 14 passed |
+| Investor suite, including 15 gallery acceptance tests | `0e0f3c1d` | 3.50.0, local | 851 passed; no hosted run |
 | Deal Broker static analysis | `97b8cd2f` | 3.50.2, local | Clean |
 | `shehnat_ui` static analysis (package unchanged since) | after #218 and #219 | 3.50.2, local | Clean |
 | Deal Broker suite | content of `97b8cd2f` | 3.50.0, local | 233 passed |
@@ -48,6 +51,7 @@ This section is the current state. Where an older section below says something d
 | IR-02.11 | The owner approved the catalogue at `a1072294`. The accessibility part is open: see the [freeze exceptions](COMPONENT_INVENTORY.md#catalogue-freeze-co-2). |
 | IR-02.13 | Both apps analyse clean on 3.50.2. The Deal Broker suite has only run on 3.50.0; no hosted job runs it on 3.50.2 for this branch. |
 | IR-03.06, IR-06.06 | The #219 matrices cover all 21 routes for signed-out, onboarding, restricted, verified and shareholder sessions, and six Home states in Normal and Demo. |
+| IR-03.07 | Side-menu labels no longer break at 840, 1024 and 1200 px up to 200% text. Stays Implemented until a hosted run covers it. |
 | CO-2 | The frozen list and its hashes are [recorded](COMPONENT_INVENTORY.md#catalogue-freeze-co-2). |
 
 **Gates**

@@ -209,28 +209,30 @@ The table above is authoritative for current definition paths; the earlier basel
 
 ## Catalogue freeze (CO-2)
 
-Frozen 24 December 2026. The owner approved the gallery at `a1072294`. Every item below has the same Git hash at `a1072294` and at the integrated source `97b8cd2f`, so the approval applies unchanged.
+Frozen 24 December 2026. The owner approved the gallery at `a1072294`. Every item below still has the Git hash it had at `a1072294`, except the gallery tool. `redesign/pr212-gallery`, merged at the owner's request in `0e0f3c1d`, changed that tool and the side menu (see below).
 
-| Frozen item | Git object at both commits |
+| Frozen item | Git object |
 | --- | --- |
 | `production/packages/shehnat_ui/lib` | `73b921a0d07083b3f0495d19bc88623a77261b4e` |
 | `production/investor/lib/widgets` | `49b425a759c6d833e9c674424650598d95292211` |
 | `production/investor/assets/redesign` (nine illustrations) | `6912c2047b0435c14a7dc1229c2fbac32dad5fe1` |
 | `production/investor/lib/router` (21 routes) | `4088ff509f8f570e569b68a1e93a70c6c7108c73` |
 | `production/investor/lib/theme` | `19a6d254f34577e6400808dc79d3be21c74b717e` |
-| `production/investor/tool/component_gallery.dart` (synthetic samples) | `e09eb1b732f502429f15473d036cf071c633fae7` |
+| `production/investor/tool/component_gallery.dart` (synthetic samples) | `ec95ee65cf7816b8840908474c90843dbba043f3`; was `e09eb1b732f502429f15473d036cf071c633fae7` at approval |
 
 `common_strings.dart` and `investor_strings.dart` are also frozen. A change to any of these goes through the integration owner, and a visible change needs the owner's review again. Compare with `git rev-parse <commit>:<path>`.
 
-**Known exceptions.** The freeze records these; it does not accept them. They keep IR-02.11 and gate C1B open. The first three come from running the unmerged acceptance tests on `redesign/pr212-gallery` against `97b8cd2f` (Flutter 3.50.0: 10 passed, 5 failed).
+**Known exceptions.** The freeze records these; it does not accept them. They keep IR-02.11 and gate C1B open. 
+**Closed by `0e0f3c1d`:** menu labels breaking inside a word on tablet and desktop, the confirmation dialog ignoring the gallery's text size, and motion continuing with reduced motion on. The gallery acceptance tests went from 10 passed and 5 failed to 15 passed (Flutter 3.50.0).
+
+**Visible change since approval:** the side menu widens when enlarged text or side insets need it. Of 257 app captures made before and after on one Mac, 228 are identical, including every phone screen and every normal-size desktop screen. The 29 that changed are desktop with enlarged text, right to left. The owner has not reviewed these yet.
+
+**Still open:**
 
 | Exception | Where |
 | --- | --- |
-| The Arabic sample's Home menu label breaks inside the word at 150% text on 1024×768 and 1200×800 | Shell menu. Arabic is Phase 2 (POL-17) |
-| The confirmation dialog ignores the gallery's text-size setting (320×640 and 640×320) | Gallery tool |
-| An animation keeps running with the gallery's reduced-motion setting on | Gallery tool |
 | `ShehnatKpiCard` and `ShehnatMoneyRow` can break an amount in the middle of the number | Shared package, also used by Deal Broker |
-| Read-only reference text targets are below the 44 px guideline | Gallery samples |
+| The selectable reference in `ShehnatReceiptCard` and `ShehnatTransactionTile` is a touch target below 48 px | Shared package |
 | `InvestorLoading` still animates when the device asks for reduced motion | Investor widgets; owner chose to port the #188 fix |
 
 **Recount at `97b8cd2f`:** 194 Investor and 35 `shehnat_ui` Dart files, 115 public widget classes, the same set as the audit below. The one new file, `read_errors.dart`, has no widget.
