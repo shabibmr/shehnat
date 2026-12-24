@@ -25,10 +25,10 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
     } catch (error) {
       if (!emit.isDone && generation == _generation) {
         // A denied or no-longer-owned page must not preserve previously visible financial records.
-        if (invalidatesRead(error)) {
-          emit(ReadFailed<T>(error));
-        } else {
+        if (canRetainRead(error)) {
           emit(ReadReady<T>(current.value, pageError: error));
+        } else {
+          emit(ReadFailed<T>(error));
         }
       }
     }
@@ -49,7 +49,7 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
       }
     } catch (error) {
       if (emit.isDone || generation != _generation) return;
-      if (!quiet || !canRetainQuietRead(error)) {
+      if (!quiet || !canRetainRead(error)) {
         emit(ReadFailed<T>(error));
       } else if (current.loadingMore) {
         // The refresh superseded that pagination generation. Release its

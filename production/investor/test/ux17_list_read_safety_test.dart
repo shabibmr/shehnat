@@ -8,6 +8,9 @@ import 'package:shehnat_investor/features/discovery/data/discovery_repository.da
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_state.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_bloc.dart';
 import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_event.dart';
 import 'package:shehnat_investor/features/wallet_statement/presentation/bloc/wallet_statement_state.dart';
@@ -20,6 +23,7 @@ class _Api extends InvestorApi {
   _Api() : super((InvestorFixture()..discoveryHasMore = true).client());
 
   Object? failure;
+  Object? pageFailure;
   Completer<void>? holdPage;
 
   @override
@@ -32,6 +36,7 @@ class _Api extends InvestorApi {
   }) async {
     if (offset != 0) await holdPage?.future;
     if (offset == 0 && failure != null) throw failure!;
+    if (offset != 0 && pageFailure != null) throw pageFailure!;
     return super.listings(
       offset: offset,
       query: query,
@@ -74,6 +79,37 @@ void main() {
     'transport': http.ClientException('offline'),
     'service unavailable': ApiException(503, 'request_failed'),
   };
+
+  group('read bloc', () {
+    Future<ReadState<int>> failPage(Object error) async {
+      final bloc = ReadBloc<int>(
+        () async => 42,
+        loadMore: (_) async => throw error,
+      );
+      addTearDown(bloc.close);
+      final ready = bloc.stream.firstWhere((s) => s is ReadReady<int>);
+      bloc.add(const ReadRequested());
+      await ready;
+      bloc.add(const ReadMoreRequested());
+      await _pump();
+      return bloc.state;
+    }
+
+    for (final entry in invalidating.entries) {
+      test('load more clears data: ${entry.key}', () async {
+        expect(await failPage(entry.value), isA<ReadFailed<int>>());
+      });
+    }
+
+    for (final entry in transient.entries) {
+      test('load more retains data: ${entry.key}', () async {
+        final state = await failPage(entry.value) as ReadReady<int>;
+        expect(state.value, 42);
+        expect(state.pageError, same(entry.value));
+        expect(state.loadingMore, isFalse);
+      });
+    }
+  });
 
   group('discovery', () {
     late _Api api;
@@ -129,6 +165,33 @@ void main() {
       });
     }
 
+    Future<DiscoveryState> pageFailure(Object error) async {
+      api.pageFailure = error;
+      bloc.add(const DiscoveryMoreRequested());
+      await _pump();
+      return bloc.state;
+    }
+
+    for (final entry in invalidating.entries) {
+      test('load more clears listings: ${entry.key}', () async {
+        final state = await pageFailure(entry.value);
+        expect(state.data, isNull);
+        expect(state.failed, isTrue);
+        expect(state.pageFailed, isFalse);
+        expect(state.loadingMore, isFalse);
+      });
+    }
+
+    for (final entry in transient.entries) {
+      test('load more retains listings: ${entry.key}', () async {
+        final state = await pageFailure(entry.value);
+        expect(state.data!.listings.length, 1);
+        expect(state.pageFailed, isTrue);
+        expect(state.failed, isFalse);
+        expect(state.loadingMore, isFalse);
+      });
+    }
+
     test('older page cannot restore listings after quiet denial', () async {
       final page = api.holdPage = Completer<void>();
       final loading = bloc.stream.firstWhere((s) => s.loadingMore);
@@ -145,11 +208,13 @@ void main() {
   group('wallet statement', () {
     Object? failure;
     Completer<WalletTransactions>? holdPage;
+    Object? pageFailure;
     late WalletStatementBloc bloc;
 
     setUp(() async {
       failure = null;
       holdPage = null;
+      pageFailure = null;
       bloc = WalletStatementBloc(({
         limit,
         before,
@@ -157,7 +222,10 @@ void main() {
         direction,
         period,
       }) async {
-        if (before != null) return holdPage!.future;
+        if (before != null) {
+          if (pageFailure != null) throw pageFailure!;
+          return holdPage!.future;
+        }
         if (failure != null) throw failure!;
         return _walletPage();
       });
@@ -207,6 +275,36 @@ void main() {
         holdPage!.complete(_walletPage());
         await _pump();
         expect(bloc.state, same(state));
+      });
+    }
+
+    Future<WalletStatementState> failPage(Object error) async {
+      pageFailure = error;
+      bloc.add(const WalletStatementMoreRequested());
+      await _pump();
+      return bloc.state;
+    }
+
+    for (final entry in invalidating.entries) {
+      test('load more clears transactions: ${entry.key}', () async {
+        final state = await failPage(entry.value);
+        expect(state.items, isEmpty);
+        expect(state.totals, isNull);
+        expect(state.nextCursor, isNull);
+        expect(state.error, same(entry.value));
+        expect(state.pageError, isNull);
+        expect(state.loadingMore, isFalse);
+      });
+    }
+
+    for (final entry in transient.entries) {
+      test('load more retains transactions: ${entry.key}', () async {
+        final state = await failPage(entry.value);
+        expect(state.items.single.id, _walletId);
+        expect(state.nextCursor, _walletId);
+        expect(state.pageError, same(entry.value));
+        expect(state.error, isNull);
+        expect(state.loadingMore, isFalse);
       });
     }
 
