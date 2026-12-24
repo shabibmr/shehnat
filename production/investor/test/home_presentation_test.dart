@@ -83,6 +83,14 @@ void main(){
     expect(find.descendant(of: card, matching: find.textContaining('after full funding')), findsOneWidget);
     expect(fixture.postedKeys, isEmpty);
   });
+  testWidgets('posted loss appears only for a recorded allocation', (tester) async {
+    final fixture = InvestorFixture()..statementJourney = true;
+    await start(tester, fixture);
+    final panel = find.byType(HomeWalletOverview);
+    expect(find.descendant(of: panel, matching: find.text('Posted profit / loss')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text(r'-$1.01')), findsOneWidget);
+    expect(fixture.postedKeys, isEmpty);
+  });
   testWidgets('unverified Home omits money command shortcuts',(tester)async{
     final fixture=InvestorFixture(verified:false);
     await start(tester,fixture);

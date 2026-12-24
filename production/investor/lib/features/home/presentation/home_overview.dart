@@ -371,7 +371,8 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
               held == null ? '—' : usdFromCents('$held'),
               numeric: true,
             ),
-            if (returns is ReadReady<PostedReturnsSummary>)
+            if (returns is ReadReady<PostedReturnsSummary> &&
+                returns.value.allocationCount != '0')
               ShehnatDisplayValue(
                 copy.infoPostedProfitLoss,
                 usdFromCents(returns.value.profitLossCents),
@@ -380,9 +381,11 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
             else
               ShehnatDisplayValue(
                 copy.postedStatementTitle,
-                returns is ReadFailed<PostedReturnsSummary>
-                    ? copy.homePostedUnavailable
-                    : copy.loading,
+                switch (returns) {
+                  ReadReady<PostedReturnsSummary>() => copy.noPostedSettlements,
+                  ReadFailed<PostedReturnsSummary>() => copy.homePostedUnavailable,
+                  _ => copy.loading,
+                },
               ),
             ShehnatDisplayValue(
               copy.overviewActive,
