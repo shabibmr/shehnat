@@ -253,6 +253,7 @@ class TreasuryProfitPage extends StatelessWidget {
               if (state.value!.nextCursor != null)
                 ScreenButton(
                   label: strings.equityHistoryLoadMore,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed: state.busy
                       ? null
                       : () => context.read<_StatementCubit>().load(more: true),
@@ -260,6 +261,7 @@ class TreasuryProfitPage extends StatelessWidget {
             ],
             ScreenButton(
               label: strings.equityRefreshStatement,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: state.busy
                   ? null
                   : () => context.read<_StatementCubit>().load(),
@@ -329,6 +331,7 @@ class _DashboardSummary extends StatelessWidget {
           ScreenButton(
             label: strings.equityCapitalBalance,
             illustration: ShehnatArt.bank,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/profile/equity/capital'),
           ),
           const SizedBox(height: ShehnatSpace.space2),
@@ -367,6 +370,7 @@ class _DashboardSummary extends StatelessWidget {
           ScreenButton(
             label: strings.equityPostedDistributions,
             illustration: ShehnatArt.documents,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/profile/equity/treasury'),
           ),
         ],
@@ -542,6 +546,7 @@ class EquityCapitalPage extends StatelessWidget {
               if (state.value!.nextCursor != null)
                 ScreenButton(
                   label: strings.equityCapitalLoadMore,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed: state.busy
                       ? null
                       : () => context.read<_CapitalCubit>().load(more: true),
@@ -549,6 +554,7 @@ class EquityCapitalPage extends StatelessWidget {
             ],
             ScreenButton(
               label: strings.equityCapitalRefresh,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: state.busy
                   ? null
                   : () => context.read<_CapitalCubit>().load(),

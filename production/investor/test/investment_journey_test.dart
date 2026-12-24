@@ -19,7 +19,7 @@ const _invest = '/shipments/$fixtureListingId/invest';
 
 Future<void> _enter(WidgetTester tester, String amount) async {
   await tester.enterText(find.byType(TextFormField), amount);
-  await click(tester, 'Review contribution');
+  await click(tester, 'Review investment');
 }
 
 void main() {
@@ -49,7 +49,7 @@ void main() {
 
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    await click(tester, 'Confirm contribution');
+    await click(tester, 'Confirm investment');
     expect(find.text('Step 3 of 3 · Recorded'), findsOneWidget);
     await capture(tester, 'invest-3-recorded');
   });
@@ -62,7 +62,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final (amount, message) in [
       ('50.00', 'The amount exceeds your available wallet balance.'),
-      ('9.99', 'Meet the minimum participation amount, or fund the exact remaining balance.'),
+      ('9.99', 'Meet the minimum investment amount, or fund the exact remaining balance.'),
     ]) {
       await _enter(tester, amount);
       expect(find.text(message), findsOneWidget, reason: amount);
@@ -80,7 +80,7 @@ void main() {
     final f = InvestorFixture()..contributionResponse = Completer<void>();
     final router = await start(tester, f);
     await review(tester, router);
-    final confirm = find.text('Confirm contribution');
+    final confirm = find.text('Confirm investment');
     await reveal(tester, confirm);
     final at = tester.getCenter(confirm);
     await tester.tapAt(at);
@@ -88,12 +88,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.textContaining('Sending your contribution'), findsWidgets);
+    expect(find.textContaining('Sending your investment'), findsWidgets);
     for (final text in [
       'Unconfirmed submission',
-      'Confirm contribution',
-      'Retry same contribution',
-      'Contribution confirmed',
+      'Confirm investment',
+      'Retry same investment',
+      'Investment confirmed',
       'Edit amount',
     ]) {
       expect(find.text(text), findsNothing, reason: text);
@@ -128,7 +128,7 @@ void main() {
     await refresh();
     await reveal(tester, find.byType(Checkbox));
     expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
-    await click(tester, 'Confirm contribution');
+    await click(tester, 'Confirm investment');
     expect(f.postedKeys, isEmpty);
   });
 
@@ -150,7 +150,7 @@ void main() {
     expect(find.textContaining('60.00% of the net profit'), findsNothing);
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    await click(tester, 'Retry same contribution');
+    await click(tester, 'Retry same investment');
     expect(find.text('Edit amount'), findsNothing);
     expect(f.postedKeys, isEmpty);
     expect(f.store.entries.values.single.key, 'fixture-legacy');
@@ -161,8 +161,8 @@ void main() {
     final router = await start(tester, f);
     await review(tester, router);
     final auth = tester.element(find.byType(Checkbox)).read<AuthBloc>();
-    await reveal(tester, find.text('Confirm contribution'));
-    await tester.tap(find.text('Confirm contribution'));
+    await reveal(tester, find.text('Confirm investment'));
+    await tester.tap(find.text('Confirm investment'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(f.postedKeys, hasLength(1));
@@ -171,7 +171,7 @@ void main() {
     f.contributionResponse!.complete();
     await tester.pumpAndSettle();
     expect(find.text('Step 3 of 3 · Recorded'), findsNothing);
-    expect(find.text('Contribution confirmed'), findsNothing);
+    expect(find.text('Investment confirmed'), findsNothing);
     expect(f.store.entries.keys.single, 'account-1:$fixtureListingId');
     expect(f.store.entries.values.single.key, f.postedKeys.single);
   });
@@ -207,7 +207,7 @@ void main() {
     final router = await start(tester, f);
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
-    expect(find.text('Total contributed'), findsNothing);
+    expect(find.text('Total invested'), findsNothing);
     expect(find.text('Settled to you'), findsNothing);
     expect(find.textContaining(r'$50.00'), findsNothing);
     expect(find.textContaining(RegExp('Retry|Try again')), findsWidgets);

@@ -153,6 +153,7 @@ class _TopUpView extends StatelessWidget {
             ScreenButton(
               label: InvestorStrings.of(context).manageBankAccounts,
               illustration: ShehnatArt.bank,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () {
                 if (!current()) return;
                 context.go('/profile/bank-accounts');
@@ -259,6 +260,7 @@ class _TopUpView extends StatelessWidget {
                                     .loadOlderPaymentRequests
                               : InvestorStrings.of(context)
                                     .retryOlderPaymentRequests,
+                          variant: ShehnatButtonVariant.secondary,
                           onPressed: loadingMore
                               ? null
                               : () {
@@ -275,6 +277,7 @@ class _TopUpView extends StatelessWidget {
             const SizedBox(height: 16),
             ScreenButton(
               label: InvestorStrings.of(context).refreshHistory,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () {
                 if (!current()) return;
                 context.read<ReadBloc<TopUpHistory>>().add(
@@ -286,6 +289,7 @@ class _TopUpView extends StatelessWidget {
             ScreenButton(
               label: InvestorStrings.of(context).returnToWallet,
               illustration: ShehnatArt.wallet,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () {
                 if (!current()) return;
                 refreshWallet();

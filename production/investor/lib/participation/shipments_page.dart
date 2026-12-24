@@ -143,7 +143,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
       );
       return JourneyPage(
         id: 'SHP-01',
-        title: InvestorStrings.of(context).opportunities,
+        title: InvestorStrings.of(context).navExplore,
         refresh: () => bloc.add(const DiscoveryRefreshRequested()),
         actions: [
           if (options != null)

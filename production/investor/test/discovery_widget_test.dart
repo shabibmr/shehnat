@@ -143,7 +143,7 @@ void main() {
           'statusCounts': {'live': '2', 'completed': '2', 'other': '1'},
         };
       final router = await start(tester, f);
-      expectMetric(tester, 'Other', '1');
+      expect(find.text('Other'), findsNothing);
       router.go('/portfolio');
       await tester.pumpAndSettle();
       expectMetric(tester, 'Active holdings', '2');
@@ -274,7 +274,7 @@ void main() {
     expect(find.text('Agricultural goods'), findsOneWidget);
     final before = f.listingReads;
     await review(tester, router);
-    await click(tester, 'Confirm contribution');
+    await click(tester, 'Confirm investment');
     expect(f.writes, 1);
     router.go('/shipments');
     await tester.pumpAndSettle();

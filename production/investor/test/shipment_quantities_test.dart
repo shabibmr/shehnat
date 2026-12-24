@@ -117,7 +117,7 @@ void main() {
   });
 
   ShehnatButton confirmButton(WidgetTester tester) => tester.widget(
-    find.widgetWithText(ShehnatButton, 'Confirm contribution'),
+    find.widgetWithText(ShehnatButton, 'Confirm investment'),
   );
 
   testWidgets('review shows the quantities of the reviewed version', (
@@ -130,7 +130,7 @@ void main() {
       find.text('12.500001 MT', skipOffstage: false),
       findsOneWidget,
     );
-    await reveal(tester, find.text('Confirm contribution'));
+    await reveal(tester, find.text('Confirm investment'));
     expect(confirmButton(tester).onPressed, isNotNull);
     expect(fixture.quantityRequests, [null]);
   });
@@ -148,7 +148,7 @@ void main() {
       find.textContaining('different version', skipOffstage: false),
       findsOneWidget,
     );
-    await reveal(tester, find.text('Confirm contribution'));
+    await reveal(tester, find.text('Confirm investment'));
     expect(confirmButton(tester).onPressed, isNull);
   });
 
@@ -160,7 +160,7 @@ void main() {
       InvestorFixture()..quantitiesStatus = 503,
     );
     await review(tester, router);
-    await reveal(tester, find.text('Confirm contribution'));
+    await reveal(tester, find.text('Confirm investment'));
     expect(confirmButton(tester).onPressed, isNull);
   });
 
@@ -223,27 +223,35 @@ void main() {
     );
     router.go('/portfolio');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('View contribution'));
+    await reveal(tester, find.text('View investment'));
     expect(find.text(cardLine), findsNothing);
     expect(find.text('No quantities recorded.'), findsNothing);
   });
 
-  testWidgets('home holding list shows deal amount and quantities', (
+  testWidgets('home preview leaves deal amount and quantities to Investments', (
     tester,
   ) async {
-    await start(tester, InvestorFixture()..quantityShipments = mixed);
+    final router = await start(
+      tester,
+      InvestorFixture()..quantityShipments = mixed,
+    );
     final row = find.byKey(
       const ValueKey('dashboard-operational-$fixtureListingId'),
     );
     await reveal(tester, row);
-    for (final line in [
+    const lines = [
       'Deal Amount (total planned trade cost) · USD 2,500.00',
       cardLine,
-    ]) {
+    ];
+    for (final line in lines) {
       expect(
         find.descendant(of: row, matching: find.text(line)),
-        findsOneWidget,
+        findsNothing,
       );
     }
+    router.go('/portfolio');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Deal Amount (total planned trade cost)'));
+    await reveal(tester, find.text(cardLine));
   });
 }

@@ -313,7 +313,7 @@ class _PostedWalletRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InvestorLedgerRow(
-    label: item.kind.replaceAll('_', ' '),
+    label: InvestorStrings.of(context).recordLabel(item.kind),
     cents: item.amountCents,
     timestampLabel: InvestorStrings.of(context).posted,
     currency: 'USD',

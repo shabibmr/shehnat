@@ -184,6 +184,7 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.nextCursor != null)
                         ScreenButton(
                           label: InvestorStrings.of(context).loadMoreAccounts,
+                          variant: ShehnatButtonVariant.secondary,
                           onPressed: state.busy ? null : cubit.more,
                         ),
                       BankHistoryPanel(api: api, current: current),
@@ -201,6 +202,7 @@ class BankAccountsPage extends StatelessWidget {
                         ),
                       ScreenButton(
                         label: InvestorStrings.of(context).refreshBankAccounts,
+                        variant: ShehnatButtonVariant.secondary,
                         onPressed: state.busy ? null : cubit.load,
                       ),
                     ]

@@ -362,11 +362,11 @@ void main() {
       ),
       '1000',
     );
-    await tester.tap(find.text('Review contribution'));
+    await tester.tap(find.text('Review investment'));
     await settle(tester);
     await tester.tap(find.byType(Checkbox));
     await settle(tester);
-    await tester.tap(find.text('Confirm contribution'));
+    await tester.tap(find.text('Confirm investment'));
     await settle(tester);
     expect(
       DemoEngine.restore(

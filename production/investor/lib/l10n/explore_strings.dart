@@ -8,7 +8,6 @@ mixin ExploreStrings {
       'More matching opportunities are available.';
   String shipmentTitle(int number) => 'Shipment $number';
   String get viewOpportunity => 'View opportunity';
-  String get opportunities => 'Opportunities';
   String get searchOpportunities => 'Search opportunities';
   String get refreshToRetryShipmentDiscovery =>
       'Refresh to retry shipment discovery.';

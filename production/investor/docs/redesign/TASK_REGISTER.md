@@ -123,12 +123,21 @@ A one-off run of the 18 signed-in demo routes at 8 sizes (320 to 1200 px, both o
 
 | Screen | Difference |
 | --- | --- |
-| Home | Title is "Overview" with a refresh button; no brand or "Welcome back" header |
+| Home | Fixed, owner review 24 December 2026: the title is SHEHNAT, with "Welcome back" and the investor's name above the wallet card. The refresh button stays |
 | Home | Fixed, owner request 24 December 2026 (IR-06.02): the wallet card shows active capital and the settled result only. Active and completed counts are on Investments. Money on hold still appears when there is any |
 | Home | Fixed, owner request 24 December 2026 (IR-06.05): "Posted settlement summary" was in the wallet card and again in a panel below. Home now shows it once with a link to the settlement page. The panel returns only when the wallet cannot load or the settled records disagree |
-| Home | An "Account actions" panel and a shipments panel come before the opportunities |
+| Home | Fixed, owner review 24 December 2026: "Account actions" shows only when something needs doing. The shipments panel is a preview of up to two active holdings and at most two figures; deal amount, quantities and dates are on Investments |
 | Details | Funding status sits under the route, not above the art; no category line |
 | Details | Funding target and raised amounts are in the "Funding overview" panel, not beside the progress bar |
+
+**Owner screen review, 24 December 2026.** The owner kept the current Details layout and also asked for these changes, now made:
+
+- Page titles match the menu: Explore, Investments, Account.
+- The invest, review, confirmation and investment pages say "investment". Legal and risk text still says "contribution" until compliance decides.
+- The shorter receipt card is back, without the 48 px reference area from `bb023521`. The reference can still be selected and copied. A receipt with no details has no divider.
+- Refresh buttons and links are outlined; solid green is kept for the main action.
+- Recorded codes read as labels, such as "Photo ID".
+- The calculator's rule note is in plain words. **This text still needs owner and compliance approval** (IR-14.05).
 
 The owner approved the current wording of the four draft help texts on 24 December 2026. Compliance review is still open (IR-14.05).
 

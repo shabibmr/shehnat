@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
-import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -26,6 +25,7 @@ import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 
 // Shareable widgets each live in a separately named part file.
+part 'widget_parts/home_greeting.dart';
 part 'widget_parts/home_next_action.dart';
 part 'widget_parts/home_wallet_overview.dart';
 part 'widget_parts/home_notification_bell.dart';
@@ -38,52 +38,24 @@ enum HomeAction {
   reviewStatus,
   corrections,
   restricted,
-  explore,
-  active,
-  posted,
-  investments,
-  demo,
 }
 
+/// What the investor must deal with, or null when nothing needs doing.
 /// Deterministic presentation, not a permission or investment recommendation.
-/// Never infer an empty account from a failed or partial read.
-HomeAction chooseHomeAction({
+HomeAction? chooseHomeAction({
   required AccessState access,
   required String? accountId,
-  required PortfolioData? portfolio,
-  required PostedReturnsSummary? returns,
-  required bool demo,
-}) {
-  final status = CompanionPresentation.fromAccess(access, accountId).status;
-  final statusAction = switch (status) {
-    CompanionStatus.checking ||
-    CompanionStatus.unavailable => HomeAction.refresh,
-    CompanionStatus.review => HomeAction.reviewStatus,
-    CompanionStatus.correction => HomeAction.corrections,
-    CompanionStatus.restricted => HomeAction.restricted,
-    CompanionStatus.verification =>
-      access is AccessReady && access.party.kycStatus == 'not_submitted'
-          ? HomeAction.startVerification
-          : HomeAction.resumeVerification,
-    CompanionStatus.ready => null,
-  };
-  if (statusAction != null) return statusAction;
-  if (demo) return HomeAction.demo;
-  if (portfolio == null) return HomeAction.investments;
-  final summary = portfolio.summary;
-  if (summary?.holdingCount == '0' ||
-      (summary == null && !portfolio.hasMore && portfolio.items.isEmpty)) {
-    return HomeAction.explore;
-  }
-  if (portfolio.items.any((item) => item.status == 'live') ||
-      (summary?.statusCounts?.live ?? '0') != '0') {
-    return HomeAction.active;
-  }
-  return (returns?.allocationCount ?? '0') != '0'
-      ? HomeAction.posted
-      : HomeAction.investments;
-}
-
+}) => switch (CompanionPresentation.fromAccess(access, accountId).status) {
+  CompanionStatus.checking || CompanionStatus.ready => null,
+  CompanionStatus.unavailable => HomeAction.refresh,
+  CompanionStatus.review => HomeAction.reviewStatus,
+  CompanionStatus.correction => HomeAction.corrections,
+  CompanionStatus.restricted => HomeAction.restricted,
+  CompanionStatus.verification =>
+    access is AccessReady && access.party.kycStatus == 'not_submitted'
+        ? HomeAction.startVerification
+        : HomeAction.resumeVerification,
+};
 
 class _HomeWalletOverviewState extends State<HomeWalletOverview> {
   bool _localHidden = false;
@@ -100,7 +72,6 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
-    final theme = Theme.of(context).textTheme;
     final scope = context.watch<FinancialScope>();
     final access = context.watch<AccessBloc>().state;
     final auth = context.watch<AuthBloc>();
@@ -113,7 +84,6 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
         access is AccessReady &&
         access.account.id == accountId &&
         access.canOpenWalletCommands;
-    final name = CompanionPresentation.fromAccess(access, accountId).name;
     return BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
       bloc: scope.wallet,
       builder: (context, wallet) {
@@ -121,19 +91,11 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
             refusedForKyc(context, wallet.error)) {
           return const InvestorCompactPanel(child: KycRequired());
         }
-        Widget greeting([Color? color]) => Semantics(
-          header: true,
-          child: ShehnatFitText(
-            name == null ? copy.homeHi : copy.homeHiName(name),
-            style: theme.titleLarge?.copyWith(color: color),
-          ),
-        );
         if (wallet is! ReadReady<WalletSnapshot>) {
           return InvestorCompactPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                greeting(),
                 if (wallet is ReadFailed<WalletSnapshot>)
                   Text(copy.homeBalanceUnknown),
                 InvestorReadView<WalletSnapshot>(
@@ -148,7 +110,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _emerald(context, w, greeting, allowed),
+            _emerald(context, w, allowed),
             if (w.withdrawalRestricted)
               InvestorNotice(
                 message: copy.withdrawalsRestricted,
@@ -165,7 +127,6 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
   Widget _emerald(
     BuildContext context,
     WalletSnapshot w,
-    Widget Function([Color?]) greeting,
     bool allowed,
   ) {
     final copy = InvestorStrings.of(context);
@@ -206,7 +167,14 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: greeting(t.signatureInk)),
+                      Expanded(
+                        child: ShehnatFitText(
+                          copy.availableUsd,
+                          style: text.labelLarge?.copyWith(
+                            color: t.signatureAccent,
+                          ),
+                        ),
+                      ),
                       IconButton(
                         key: const Key('home-wallet-privacy'),
                         color: t.signatureAccent,
@@ -222,7 +190,6 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: ShehnatSpace.space2),
                   if (hidden)
                     Text(
                       copy.homeWalletHidden,
@@ -235,28 +202,17 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                         final showArt = constraints.maxWidth >= 240 &&
                             MediaQuery.textScalerOf(context).scale(16) <= 24;
                         return Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  ShehnatFitText(
-                                    copy.availableUsd,
-                                    style: text.labelLarge?.copyWith(
-                                      color: t.signatureAccent,
-                                    ),
-                                  ),
-                                  ShehnatFitText(
-                                    usdFromCents(w.walletBalanceCents),
-                                    style: text.displaySmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                              child: ShehnatFitText(
+                                usdFromCents(w.walletBalanceCents),
+                                style: text.displaySmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
                             ),
                             if (showArt) ...[

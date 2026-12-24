@@ -12,7 +12,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 
 
-import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +37,9 @@ import 'data.dart'
     show
         PortfolioData;
 import 'journey_page.dart';
+
+/// Home previews a few active holdings; Investments lists them all.
+const _previewHoldings = 2;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -72,7 +74,7 @@ class _HomePageState extends State<HomePage> {
         access.party.kycStatus != 'approved';
     return JourneyPage(
       id: 'DASH-01',
-      title: InvestorStrings.of(c).overview,
+      title: InvestorStrings.of(c).homeBrand,
       actions: const [HomeNotificationBell()],
       refresh: () {
         scope.refreshDashboardReads();
@@ -81,7 +83,7 @@ class _HomePageState extends State<HomePage> {
           for (final holding
               in portfolio.value.items
                   .where((h) => h.status == 'live')
-                  .take(3)) {
+                  .take(_previewHoldings)) {
             scope
                 .progress(holding.id, versionId: holding.versionId)
                 .add(const ReadRequested());
@@ -91,6 +93,8 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const HomeGreeting(),
+          const SizedBox(height: 12),
           HomeWalletOverview(
             key: ObjectKey(scope),
             hideAmounts: _hideAmounts,
@@ -106,16 +110,14 @@ class _HomePageState extends State<HomePage> {
             sectionGap,
           ],
           const HomeNextAction(),
-          sectionGap,
           InvestorReadView(
             quietForKyc: true,
             bloc: c.watch<FinancialScope>().portfolio,
             builder: (p) {
               final summary = p.summary;
-              final statusCounts = summary?.statusCounts;
               final active = p.items
                   .where((h) => h.status == 'live')
-                  .take(3)
+                  .take(_previewHoldings)
                   .toList();
               final gross =
                   summary?.contributedCents ??
@@ -159,12 +161,6 @@ class _HomePageState extends State<HomePage> {
                             usdFromCents(refunds),
                             numeric: true,
                           ),
-                        if (statusCounts != null && statusCounts.other != '0')
-                          ShehnatDisplayValue(
-                            copy.overviewOther,
-                            statusCounts.other,
-                            numeric: true,
-                          ),
                       ],
                     ),
                     if (summary == null && p.hasMore)
@@ -183,7 +179,6 @@ class _HomePageState extends State<HomePage> {
                             versionId: holding.versionId,
                           ),
                           builder: (progress) {
-                            final when = progress.schedule?.revisedExpectedAt;
                             return Material(
                               type: MaterialType.transparency,
                               child: ListTile(
@@ -196,28 +191,8 @@ class _HomePageState extends State<HomePage> {
                                 subtitle: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    if (!_hideAmounts && holding.dealAmountCents != null)
-                                      Text(
-                                        copy.dealAmountUsd(
-                                          usdAmountFromCents(holding.dealAmountCents!),
-                                        ),
-                                      ),
-                                    CardQuantities([
-                                      for (final card in active)
-                                        (
-                                          listingId: card.id,
-                                          versionId: card.versionId,
-                                        ),
-                                    ], active.indexOf(holding)),
                                     _StageDots(stage: progress.stage),
                                     Text(listingStageName(copy, progress)),
-                                    Text(
-                                      when == null
-                                          ? copy.infoCompletionUnavailable
-                                          : copy.infoOperationalCompletion(
-                                              formatDateText(when),
-                                            ),
-                                    ),
                                   ],
                                 ),
                                 trailing: const Icon(Icons.chevron_right),

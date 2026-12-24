@@ -298,6 +298,7 @@ Each row represents direct lexical constructor occurrences in the routed screen'
 | --- | --- | --- | --- |
 | `AccountActivityPanel` | `I/features/activity/presentation/account_activity_panel.dart` | `I/screens/investor_pages.dart` (1) | — |
 | `EquityHistoryPanel` | `I/features/equity/presentation/equity_history_panel.dart` | `I/features/equity/presentation/equity_pages.dart` (1) | — |
+| `HomeGreeting` | `I/features/home/presentation/widget_parts/home_greeting.dart` | `I/participation/home_page.dart` (1) | — |
 | `HomeNextAction` | `I/features/home/presentation/widget_parts/home_next_action.dart` | `I/participation/home_page.dart` (1) | — |
 | `HomeNotificationBell` | `I/features/home/presentation/widget_parts/home_notification_bell.dart` | `I/participation/home_page.dart` (1) | — |
 | `HomePostedOverview` | `I/features/home/presentation/widget_parts/home_posted_overview.dart` | `I/participation/home_page.dart` (1) | — |
@@ -436,6 +437,6 @@ Fixed: side menu now widens to fit its longest label and side insets; gallery of
 Open, owned by `shehnat_ui` (not changed here):
 
 - `ShehnatKpiCard` and `ShehnatMoneyRow` break an amount mid-number (for example `$12,500.` / `00` at 390 px and 150%). The acceptance test lists both as known exceptions; remove them when fixed.
-- The selectable reference in `ShehnatReceiptCard` / `ShehnatTransactionTile` is a long-press target below 48 px.
+- Fixed: the selectable reference in `ShehnatTransactionTile` has a 48 px target. In `ShehnatReceiptCard` the owner chose the shorter card (24 December 2026); its reference is plain text that can be selected, not a separate touch target.
 
 Review captures: `flutter test --update-goldens test/visual/gallery_review_capture.dart`, then open `test/visual/candidates/gallery-review/index.html` (PNGs are not committed).

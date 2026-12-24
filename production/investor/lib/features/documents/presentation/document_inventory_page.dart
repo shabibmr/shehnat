@@ -75,6 +75,7 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
         const SizedBox(height: ShehnatSpace.space2),
         ScreenButton(
           label: copy.refreshDocuments,
+          variant: ShehnatButtonVariant.secondary,
           onPressed: state is ReadLoading<DocumentInventory>
               ? null
               : () {
@@ -102,7 +103,7 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
               for (final category in state.value.categories)
                 DropdownMenuItem(
                   value: category,
-                  child: Text(category.replaceAll('_', ' ')),
+                  child: Text(copy.recordLabel(category)),
                 ),
             ],
             onChanged: (value) =>
@@ -125,7 +126,7 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
               key: ValueKey(item.id),
               padding: const EdgeInsets.only(bottom: ShehnatSpace.space1),
               child: InvestorCompactPanel(
-                title: item.documentType.replaceAll('_', ' '),
+                title: copy.recordLabel(item.documentType),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

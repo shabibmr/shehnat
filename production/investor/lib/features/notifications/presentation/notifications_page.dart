@@ -126,6 +126,7 @@ class _InboxView extends StatelessWidget {
           ),
           ScreenButton(
             label: InvestorStrings.of(context).refreshNotifications,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: state.busy ? null : () => cubit.refresh(),
           ),
           if (state.loading || state.busy)
@@ -159,6 +160,7 @@ class _InboxView extends StatelessWidget {
           if (state.cursor != null)
             ScreenButton(
               label: InvestorStrings.of(context).loadOlderNotifications,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: state.busy ? null : cubit.more,
             ),
         ],

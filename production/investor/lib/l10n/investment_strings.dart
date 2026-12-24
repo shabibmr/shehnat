@@ -40,8 +40,8 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorUnavailable => 'Projection unavailable. Refresh the approved opportunity and funding details.';
   String get calculatorExceptional => 'Loss exceeds projected capital. Independent review is required; no payout is projected.';
   String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future contributions, Treasury funding, expenses and receipts may differ. Your margin covers only this new contribution; other capital includes prior contributions, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on individual contributions at settlement. Capital is at risk; returns are not guaranteed.';
-  String get calculatorRuleNote => 'Reference calculation: Financial Policy V1.1. The listing rule revision is shown for transparency; its calculation parameters are not exposed by the read API. This is not a pinned settlement quote.';
-  String calculatorPinnedRule(String code, int revision) => 'Listing rule: $code · revision $revision';
+  String get calculatorRuleNote => 'This is an estimate based on Financial Policy V1.1, not a settlement quote. It may not match this listing’s exact terms. Your final amount is worked out at settlement.';
+  String calculatorTermsVersion(int revision) => 'Terms version $revision';
   String calculatorRange(String min, String max) => 'Minimum $min · Remaining eligible capital $max';
   String calculatorCycle(int days) => 'Projected over $days days · Not annualised';
   String get calculatorNoBalancePromise => 'Your available wallet balance, eligibility and current terms will be checked at contribution review.';
@@ -116,57 +116,57 @@ mixin InvestmentStrings on CommonStrings {
   String recordedFundingTime(String value) => 'Recorded funding time · $value';
   String get shipmentProgress => 'Shipment progress';
   String get postedSettlement => 'Posted settlement';
-  String get viewContribution => 'View contribution';
+  String get viewContribution => 'View investment';
   String get anotherContributionRequestIsBeing =>
-      'Another contribution request is being resolved. Refresh before retrying.';
+      'Another investment request is being resolved. Refresh before retrying.';
   String get anotherTabIsResolvingThis =>
-      'Another tab is resolving this contribution. Refresh before retrying.';
+      'Another tab is resolving this investment. Refresh before retrying.';
   String get unableToSafelyLockThis =>
-      'Unable to safely lock this contribution. Refresh or use a supported secure browser.';
+      'Unable to safely lock this investment. Refresh or use a supported secure browser.';
   String get approvedTermsChangedReviewThe =>
-      'Approved terms changed. Review the contribution again.';
+      'Approved terms changed. Review the investment again.';
   String get theSavedRequestIsNo =>
-      'The saved request is no longer present. Refresh before making another contribution.';
+      'The saved request is no longer present. Refresh before making another investment.';
   String get anExistingContributionMustBe =>
-      'An existing contribution must be reviewed before retrying.';
+      'An existing investment must be reviewed before retrying.';
   String get verificationOrPermissionsChangedRefresh =>
       'Verification or permissions changed. Refresh access before retrying.';
   String currentStageLabel(String milestone) => '$milestone, current stage';
   String currentShipmentStatus(String stage) => 'Current status: $stage';
-  String get contributionConfirmed => 'Contribution confirmed';
+  String get contributionConfirmed => 'Investment confirmed';
   String get fundsCommitted => 'Funds committed';
   String get theExistingContributionWasRecovered =>
-      'The existing contribution was recovered. It was not posted again.';
-  String get viewInPortfolio => 'View in portfolio';
+      'The existing investment was recovered. It was not posted again.';
+  String get viewInPortfolio => 'View in Investments';
   String get viewWallet => 'View wallet';
-  String get participate => 'Participate';
+  String get participate => 'Invest';
   String get verificationRequired => 'Verification required';
   String get anActiveApprovedInvestorAccount =>
-      'An active, approved investor account is required to participate.';
+      'An active, approved investor account is required to invest.';
   String get participationIsNotAvailableYet =>
-      'Participation is not available yet';
+      'Investing is not available yet';
   String get youCanReviewTheOpportunity =>
-      'You can review the opportunity. Confirmation is unavailable until participation is enabled.';
+      'You can review the opportunity. Confirmation is unavailable until investing is enabled.';
   String get unconfirmedSubmission => 'Unconfirmed submission';
   String get aPreviousRequestMayHave =>
-      'A previous request may have reached the server. Retry the same contribution to retrieve its result. Do not submit a different amount until it is resolved.';
+      'A previous request may have reached the server. Retry the same investment to retrieve its result. Do not submit a different amount until it is resolved.';
   String get notConfirmed => 'Not confirmed';
-  String get participationAmountUsd => 'Participation amount (\$)';
+  String get participationAmountUsd => 'Investment amount (\$)';
   String minimumUsdYouMayFund(String p1) =>
       'Minimum ${signedDollars(p1)}. You may fund the exact remainder if it is below the minimum.';
-  String get reviewContribution => 'Review contribution';
+  String get reviewContribution => 'Review investment';
   String get approvedTermsChanged => 'Approved terms changed';
   String get editTheAmountAndReview =>
       'Edit the amount and review the current approved terms again.';
   String get savedRequest => 'Saved request';
-  String get reviewYourContribution => 'Review your contribution';
+  String get reviewYourContribution => 'Review your investment';
   String get noProjectedPayoutIsPromised =>
       'No projected payout is promised. Settlement fees and profit or loss follow the approved terms.';
   String get noContributionsYet => 'No contributions yet';
-  String get yourContribution => 'Your contribution';
-  String get totalContributed => 'Total contributed';
+  String get yourContribution => 'Your investment';
+  String get totalContributed => 'Total invested';
   String get moreContributionReferencesAreAvailable =>
-      'More contributions are available.';
+      'More investments are available.';
   String get viewListing => 'View listing';
   String get shipmentSchedule => 'Shipment schedule';
   String originalPlannedCycleDays(String p1) =>
@@ -183,17 +183,17 @@ mixin InvestmentStrings on CommonStrings {
   String plannedStartDay(String p1) => 'Planned start · day $p1';
   String get remainingFunding => 'Remaining funding';
   String get legacyRequestRecoveryOnlyNo =>
-      'Legacy request: recovery only; no new contribution can be posted.';
-  String get lastContribution => 'Last contribution';
-  String get yourRecordedContributions => 'Your recorded contributions';
-  String get yourContributionRecords => 'Your contribution records';
+      'Legacy request: recovery only; no new investment can be posted.';
+  String get lastContribution => 'Last investment';
+  String get yourRecordedContributions => 'Your recorded investments';
+  String get yourContributionRecords => 'Your investment records';
   String currentApprovedListingStage(String p1) =>
       'Current approved listing stage · $p1';
   String get soldOrWrittenOff => 'Sold or written off';
   String get postedSettlementReturns => 'Posted settlement returns';
-  String get confirmedContribution => 'Confirmed contribution';
-  String get confirmContribution => 'Confirm contribution';
-  String get retrySameContribution => 'Retry same contribution';
+  String get confirmedContribution => 'Confirmed investment';
+  String get confirmContribution => 'Confirm investment';
+  String get retrySameContribution => 'Retry same investment';
   String get yourConfirmedContributionsWillAppear =>
       'Your confirmed contributions will appear here.';
   String get quantitiesDoNotMatchTerms =>
@@ -211,7 +211,7 @@ mixin InvestmentStrings on CommonStrings {
   String get investStepReview => 'Step 2 of 3 · Review and confirm';
   String get investStepRecorded => 'Step 3 of 3 · Recorded';
   String get investResolveSaved => 'Resolve your saved request';
-  String get investProcessing => 'Sending your contribution';
+  String get investProcessing => 'Sending your investment';
   String get investProcessingDetail =>
       'Keep this page open. It is not confirmed until a receipt appears.';
   String get outcomeProfitLead => 'If the trade makes a profit';

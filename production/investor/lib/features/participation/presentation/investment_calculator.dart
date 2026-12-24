@@ -262,7 +262,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                   child: Text(copy.calculatorShareholderNote, style: text.bodySmall)),
             ],
             const SizedBox(height: 12),
-            Text(copy.calculatorPinnedRule(widget.detail.ruleCode, widget.detail.ruleRevision),
+            Text(copy.calculatorTermsVersion(widget.detail.ruleRevision),
               style: text.bodySmall),
             Text(copy.calculatorRuleNote, style: text.bodySmall),
             const SizedBox(height: 8),

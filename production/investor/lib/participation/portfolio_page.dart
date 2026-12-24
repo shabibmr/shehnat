@@ -35,7 +35,7 @@ class PortfolioPage extends StatelessWidget {
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
     illustration: ShehnatArt.portfolio,
-    title: InvestorStrings.of(c).portfolio,
+    title: InvestorStrings.of(c).navInvestments,
     refresh: () => c.read<FinancialScope>().refreshPortfolioReads(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

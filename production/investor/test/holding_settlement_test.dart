@@ -118,14 +118,14 @@ void main() {
       onOpenHolding: (id, version) => opened.add((id, version)),
     );
     await _show(tester, view('a'));
-    final open = find.text('View contribution').last;
+    final open = find.text('View investment').last;
     await tester.ensureVisible(open);
     await tester.tap(open);
     expect(opened, [(fixtureListingId, 'version-old')]);
     await _show(tester, view('b'));
     expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
     expect(find.text('Loss'), findsOneWidget);
-    expect(find.text('View contribution'), findsNothing);
+    expect(find.text('View investment'), findsNothing);
   });
 
   testWidgets('filters state the server total and say when the list is partial', (tester) async {

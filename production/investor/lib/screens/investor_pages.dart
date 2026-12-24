@@ -126,6 +126,7 @@ class _KycStatusView extends StatelessWidget {
           ),
         ScreenButton(
           label: InvestorStrings.of(context).refreshStatus,
+          variant: ShehnatButtonVariant.secondary,
           onPressed: () {
             context.read<ReadBloc<RegistrationStates>>().add(
               const ReadRequested(),
@@ -206,6 +207,7 @@ class ProfilePage extends StatelessWidget {
           ),
           ScreenButton(
             label: InvestorStrings.of(context).refreshVerification,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () =>
                 context.read<AccessBloc>().add(const AccessRefreshRequested()),
           ),
@@ -218,6 +220,7 @@ class ProfilePage extends StatelessWidget {
             ScreenButton(
               label: InvestorStrings.of(context).bankAccounts,
               illustration: ShehnatArt.bank,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () => context.push('/profile/bank-accounts'),
             ),
           ],
@@ -228,16 +231,19 @@ class ProfilePage extends StatelessWidget {
           ScreenButton(
             label: InvestorStrings.of(context).myDocuments,
             illustration: ShehnatArt.documents,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/profile/documents'),
           ),
           ScreenButton(
             label: InvestorStrings.of(context).kycDocuments,
             illustration: ShehnatArt.documents,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/kyc'),
           ),
           ScreenButton(
             label: InvestorStrings.of(context).kycStatus,
             illustration: ShehnatArt.verification,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/kyc/status'),
           ),
           if (equityAccess) ...[
@@ -248,6 +254,7 @@ class ProfilePage extends StatelessWidget {
             ScreenButton(
               label: InvestorStrings.of(context).equityDashboard,
               illustration: ShehnatArt.portfolio,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () => context.push('/profile/equity'),
             ),
           ],
@@ -258,6 +265,7 @@ class ProfilePage extends StatelessWidget {
           ScreenButton(
             label: InvestorStrings.of(context).notifications,
             illustration: ShehnatArt.notification,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/profile/notifications'),
           ),
           const SizedBox(height: ShehnatSpace.space2),
@@ -277,11 +285,13 @@ class ProfilePage extends StatelessWidget {
           if (context.read<DemoControls?>() case final demo?) ...[
             ScreenButton(
               label: InvestorStrings.of(context).resetDemo,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () => _confirmReset(context, demo),
             ),
             if (demo.signOut != null)
               ScreenButton(
                 label: InvestorStrings.of(context).signOut,
+                variant: ShehnatButtonVariant.secondary,
                 onPressed: demo.signOut,
               ),
           ] else

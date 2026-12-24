@@ -234,6 +234,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                 ScreenButton(
                   label: InvestorStrings.of(context).manageBankAccounts,
                   illustration: ShehnatArt.bank,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed:
                       state.busy ||
                           !context
@@ -255,6 +256,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               if (data.options.hasMoreBanks)
                 ScreenButton(
                   label: InvestorStrings.of(context).loadMoreVerifiedBanks,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed: state.busy ? null : cubit.loadMoreBanks,
                 ),
               const SizedBox(height: ShehnatSpace.space2),
@@ -304,6 +306,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             ],
             ScreenButton(
               label: InvestorStrings.of(context).refreshWithdrawalInformation,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: state.busy ? null : cubit.load,
             ),
             if (data != null) ...[
@@ -370,6 +373,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               if (data.history.canLoadMore)
                 ScreenButton(
                   label: InvestorStrings.of(context).loadOlderWithdrawals,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed: state.busy ? null : cubit.loadMore,
                 )
               else if (data.history.hasMore)

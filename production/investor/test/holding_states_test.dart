@@ -108,7 +108,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
-        find.text('Total contributed', skipOffstage: false),
+        find.text('Total invested', skipOffstage: false),
         findsNothing,
       );
 
@@ -118,7 +118,7 @@ void main() {
       await tester.tap(retry);
       await tester.pumpAndSettle();
       expect(
-        find.text('Total contributed', skipOffstage: false),
+        find.text('Total invested', skipOffstage: false),
         findsOneWidget,
       );
     });

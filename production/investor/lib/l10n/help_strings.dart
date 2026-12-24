@@ -4,7 +4,7 @@ mixin HelpStrings {
   String get helpAvailableTitle => 'What is my available balance?';
   String get helpAvailableBody =>
       'Money in your wallet that is not on hold. Money on hold is kept separately and is not included.';
-  String get helpParticipationTitle => 'What does taking part mean?';
+  String get helpParticipationTitle => 'What does investing mean?';
   String get helpParticipationBody =>
       'You put money into one shipment. It is recorded against the terms you accept for that shipment.';
   String get helpShipmentTitle => 'What is a shipment?';

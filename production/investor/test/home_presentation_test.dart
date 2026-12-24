@@ -201,31 +201,40 @@ void main(){
     expect(find.text('Open wallet'),findsOneWidget);
     expect(fixture.postedKeys,isEmpty);
   });
-  HomeAction action(AccessState a,{PortfolioData? portfolio,PostedReturnsSummary? returns,
-      String? id='account',bool demo=false})=>chooseHomeAction(access:a,accountId:id,
-        portfolio:portfolio,returns:returns,demo:demo);
-  test('ten Home personas follow identity and verification precedence',(){
-    final live=holdings(status:'live'),completed=holdings(status:'completed');
-    expect(action(account('not_submitted'),portfolio:live),HomeAction.startVerification);
-    expect(action(account('draft'),portfolio:live),HomeAction.resumeVerification);
-    expect(action(account('under_review'),portfolio:live),HomeAction.reviewStatus);
-    expect(action(account('returned'),portfolio:live),HomeAction.corrections);
-    expect(action(account('approved'),portfolio:holdings()),HomeAction.explore);
-    expect(action(account('approved'),portfolio:live,returns:posted()),HomeAction.active);
-    expect(action(account('approved'),portfolio:completed,returns:posted()),HomeAction.posted);
-    expect(action(account('approved',equity:true),portfolio:live),HomeAction.active);
-    expect(action(account('returned',status:'suspended'),portfolio:live),HomeAction.restricted);
-    expect(action(account('approved'),portfolio:live,demo:true),HomeAction.demo);
-  });
-  test('unknown or partial financial data never implies empty account or posted payment',(){
-    final approved=account('approved');
-    expect(action(approved),HomeAction.investments);
-    expect(action(approved,portfolio:holdings(more:true)),HomeAction.investments);
-    expect(action(approved,portfolio:holdings(status:'completed')),HomeAction.investments);
-    expect(action(approved,id:'other',portfolio:holdings(status:'live'),demo:true),HomeAction.refresh);
-    expect(action(const AccessLoading()),HomeAction.refresh);
+  HomeAction? action(AccessState a,{String? id='account'})=>
+      chooseHomeAction(access:a,accountId:id);
+  test('Home asks for action only when something needs doing',(){
+    expect(action(account('not_submitted')),HomeAction.startVerification);
+    expect(action(account('draft')),HomeAction.resumeVerification);
+    expect(action(account('under_review')),HomeAction.reviewStatus);
+    expect(action(account('returned')),HomeAction.corrections);
+    expect(action(account('returned',status:'suspended')),HomeAction.restricted);
+    expect(action(account('approved',status:'suspended')),HomeAction.restricted);
+    expect(action(account('approved'),id:'other'),HomeAction.refresh);
     expect(action(const AccessUnavailable()),HomeAction.refresh);
-    expect(action(account('approved',status:'suspended'),demo:true),HomeAction.restricted);
+    expect(action(const AccessLoading()),isNull);
+    expect(action(account('approved')),isNull);
+    expect(action(account('approved',equity:true)),isNull);
+  });
+  testWidgets('Home greets the investor and hides an empty action panel',(tester)async{
+    await start(tester,InvestorFixture());
+    expect(find.text('SHEHNAT'),findsOneWidget);
+    expect(find.text('Overview'),findsNothing);
+    expect(find.text('Welcome back'),findsOneWidget);
+    expect(find.textContaining('Hi, '),findsOneWidget);
+    expect(find.text('Account actions',skipOffstage:false),findsNothing);
+  });
+  testWidgets('Home shows account actions while verification is unfinished',(tester)async{
+    await start(tester,InvestorFixture(verified:false));
+    expect(find.text('Account actions',skipOffstage:false),findsOneWidget);
+  });
+  test('recorded codes read as labels',(){
+    const copy=InvestorStrings();
+    expect(copy.recordLabel('photo_id'),'Photo ID');
+    expect(copy.recordLabel('proof_of_address'),'Proof of address');
+    expect(copy.recordLabel('shipment_contribution'),'Shipment contribution');
+    expect(copy.recordLabel('wallet_topup'),'Wallet top-up');
+    expect(copy.recordLabel(''),'');
   });
   test('recorded stage labels never imply an external bank transfer',(){
     const copy=InvestorStrings();
@@ -233,6 +242,5 @@ void main(){
     expect(copy.homeStage(5),'Goods sold');
     expect(copy.homeStage(6),'Settled');
     expect(copy.homeStage(7),'Stage 7');
-    expect(copy.homeOperationalScope,'Follow your shipments.');
   });
 }

@@ -169,7 +169,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '50');
     await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
-    final review = find.text('Review contribution');
+    final review = find.text('Review investment');
     await tabTo(tester, review);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

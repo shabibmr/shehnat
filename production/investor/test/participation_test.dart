@@ -97,7 +97,7 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
   router.go('/shipments/$fixtureListingId/invest');
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextFormField), '50.00');
-  await click(tester, 'Review contribution');
+  await click(tester, 'Review investment');
   await reveal(tester, find.byType(Checkbox));
   await tester.tap(find.byType(Checkbox));
   await tester.pumpAndSettle();
@@ -119,7 +119,7 @@ void main() {
     await click(tester, 'Invest');
     final amount = find.byType(TextFormField);
     expect(tester.widget<TextFormField>(amount).controller?.text, '50.25');
-    expect(find.text('Review contribution'), findsOneWidget);
+    expect(find.text('Review investment'), findsOneWidget);
     expect(find.byType(Checkbox), findsNothing);
   });
 
@@ -145,27 +145,27 @@ void main() {
         find.text('No matching holdings in the loaded records.'),
         findsOneWidget,
       );
-      expect(find.text('View contribution'), findsNothing);
+      expect(find.text('View investment'), findsNothing);
       expect(find.text('Account holdings: 1'), findsOneWidget);
       await click(tester, 'Active');
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
         'active',
       );
-      expect(find.text('View contribution'), findsOneWidget);
+      expect(find.text('View investment'), findsOneWidget);
       router.go('/portfolio?group=cancelled');
       await tester.pumpAndSettle();
       expect(
         find.text('No matching holdings in the loaded records.'),
         findsOneWidget,
       );
-      expect(find.text('View contribution'), findsNothing);
+      expect(find.text('View investment'), findsNothing);
       await click(tester, 'All');
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
         isNull,
       );
-      expect(find.text('View contribution'), findsOneWidget);
+      expect(find.text('View investment'), findsOneWidget);
       expect(fixture.postedKeys, isEmpty);
       router.go('/home');
       await tester.pumpAndSettle();
@@ -409,7 +409,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(find.text('synthetic credit'), findsOneWidget);
+      expect(find.text('Synthetic credit'), findsOneWidget);
       final filter = find.byKey(const Key('wallet-direction-filter'));
       // Return to the top of the wallet statement before selecting the filter.
       for (var i = 0; i < 10 && filter.hitTestable().evaluate().isEmpty; i++) {
@@ -444,8 +444,8 @@ void main() {
         tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
         isFalse,
       );
-      await reveal(tester, find.text('Confirm contribution'));
-      await tester.tap(find.text('Confirm contribution'));
+      await reveal(tester, find.text('Confirm investment'));
+      await tester.tap(find.text('Confirm investment'));
       await tester.pumpAndSettle();
       expect(f.postedKeys, isEmpty);
       expect(f.store.entries, isEmpty);
@@ -482,15 +482,15 @@ void main() {
       await capture(tester, 'opportunity');
       await click(tester, 'Invest');
       await tester.enterText(find.byType(TextFormField), '50.00');
-      await click(tester, 'Review contribution');
+      await click(tester, 'Review investment');
       expect(f.postedKeys, isEmpty); // Reviewing is never a money command.
       await reveal(tester, find.byType(Checkbox));
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
       await capture(tester, 'review');
-      await click(tester, 'Confirm contribution');
+      await click(tester, 'Confirm investment');
       await capture(tester, 'receipt');
-      expect(find.text('Contribution confirmed'), findsOneWidget);
+      expect(find.text('Investment confirmed'), findsOneWidget);
       expect(f.writes, 1);
       expect(f.postedAmounts, ['5000']);
       expect(f.postedReviews.single, {
@@ -500,7 +500,7 @@ void main() {
         'riskAcknowledged': true,
       });
       expect(f.store.entries, isEmpty);
-      await click(tester, 'View in portfolio');
+      await click(tester, 'View in Investments');
       expect(
         find.text('Contribution: contribution-1', findRichText: true),
         findsNothing,
@@ -531,7 +531,7 @@ void main() {
     );
     await click(tester, 'Invest');
     await tester.enterText(find.byType(TextFormField), '50.00');
-    await click(tester, 'Review contribution');
+    await click(tester, 'Review investment');
     await reveal(tester, find.text('Deal Broker deposit waived'));
     expect(f.postedKeys, isEmpty);
   });
@@ -542,9 +542,9 @@ void main() {
       final f = InvestorFixture(enabled: false);
       final c = await start(tester, f);
       await review(tester, c);
-      expect(find.text('Participation is not available yet'), findsOneWidget);
-      await reveal(tester, find.text('Confirm contribution'));
-      await tester.tap(find.text('Confirm contribution'));
+      expect(find.text('Investing is not available yet'), findsOneWidget);
+      await reveal(tester, find.text('Confirm investment'));
+      await tester.tap(find.text('Confirm investment'));
       await tester.pump();
       expect(f.postedKeys, isEmpty);
     },
@@ -555,7 +555,7 @@ void main() {
       final f = InvestorFixture(failFirst: true);
       final c = await start(tester, f);
       await review(tester, c);
-      await click(tester, 'Confirm contribution');
+      await click(tester, 'Confirm investment');
       expect(find.text('Unconfirmed submission'), findsOneWidget);
       expect(f.store.entries.length, 1);
       final saved = f.postedKeys.single;
@@ -575,14 +575,14 @@ void main() {
       await reveal(tester, find.byType(Checkbox));
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
-      await click(tester, 'Retry same contribution');
+      await click(tester, 'Retry same investment');
       expect(f.postedKeys, [saved, saved]);
       expect(f.writes, 1);
       expect(f.postedAmounts, ['5000', '5000']);
       expect(f.postedReviews.first, f.postedReviews.last);
       expect(
         find.text(
-          'The existing contribution was recovered. It was not posted again.',
+          'The existing investment was recovered. It was not posted again.',
         ),
         findsOneWidget,
       );
@@ -594,8 +594,8 @@ void main() {
     final f = InvestorFixture(reject: true);
     final c = await start(tester, f);
     await review(tester, c);
-    await click(tester, 'Confirm contribution');
-    expect(find.text('Contribution confirmed'), findsNothing);
+    await click(tester, 'Confirm investment');
+    expect(find.text('Investment confirmed'), findsNothing);
     expect(find.text('Not confirmed'), findsOneWidget);
     expect(f.store.entries, isEmpty);
   });
@@ -607,8 +607,8 @@ void main() {
     c.go('/shipments/$fixtureListingId/invest');
     await tester.pumpAndSettle();
     expect(find.text('Verification required'), findsOneWidget);
-    await click(tester, 'Review contribution');
-    expect(find.text('Review your contribution'), findsNothing);
+    await click(tester, 'Review investment');
+    expect(find.text('Review your investment'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });
   testWidgets(
@@ -651,14 +651,14 @@ void main() {
       final router = await start(tester, f);
       await review(tester, router);
       final access = BlocProvider.of<AccessBloc>(
-        tester.element(find.text('Review your contribution')),
+        tester.element(find.text('Review your investment')),
       );
       f.investmentPermission = false;
       access.add(const AccessRefreshRequested());
       await tester.pumpAndSettle();
-      await click(tester, 'Confirm contribution');
+      await click(tester, 'Confirm investment');
       expect(f.postedKeys, isEmpty);
-      expect(find.text('Contribution confirmed'), findsNothing);
+      expect(find.text('Investment confirmed'), findsNothing);
     },
   );
   testWidgets(

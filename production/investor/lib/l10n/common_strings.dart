@@ -5,6 +5,15 @@ String signedDollars(String amount) =>
 
 /// Copy used by more than one stream, or by shared screens.
 mixin CommonStrings {
+  /// A recorded code such as `photo_id` as a readable label: "Photo ID".
+  String recordLabel(String code) {
+    final words = [
+      for (final word in code.split('_'))
+        switch (word) { 'id' => 'ID', 'topup' => 'top-up', _ => word },
+    ].join(' ');
+    return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
+  }
+
   String get withdrawalBalance => 'Withdrawal holds';
   String get complianceBalance => 'Compliance holds';
   String journalCode(String code) => 'Ledger code · $code';
@@ -254,15 +263,15 @@ mixin CommonStrings {
   String get yourWalletIsNotAvailable =>
       'Your wallet is not available yet. Complete verification or contact support.';
   String get participationUnavailableNoConfirmation =>
-      'Participation is not available yet. No new confirmation was received.';
+      'Investing is not available yet. No new confirmation was received.';
   String get theApprovedTermsChangedRefresh =>
-      'The approved terms changed. Refresh and review the current terms before a new contribution.';
+      'The approved terms changed. Refresh and review the current terms before a new investment.';
   String get thisOlderRequestHasNo =>
-      'This older request has no recorded review. No new contribution can be posted; contact support to reconcile it.';
+      'This older request has no recorded review. No new investment can be posted; contact support to reconcile it.';
   String get theSavedRequestDoesNot =>
-      'The saved request does not match the recorded contribution. Contact support to reconcile it.';
+      'The saved request does not match the recorded investment. Contact support to reconcile it.';
   String get theContributionCouldNotBe =>
-      'The contribution could not be accepted. Check your balance, remaining funding and account eligibility.';
+      'The investment could not be accepted. Check your balance, remaining funding and account eligibility.';
   String get tooManyRequestsWaitA =>
       'Too many requests. Wait a moment before trying again.';
   String get weCouldNotConfirmThe =>
@@ -276,7 +285,7 @@ mixin CommonStrings {
   String get theAmountExceedsTheRemaining =>
       'The amount exceeds the remaining funding.';
   String get meetTheMinimumParticipationAmount =>
-      'Meet the minimum participation amount, or fund the exact remaining balance.';
+      'Meet the minimum investment amount, or fund the exact remaining balance.';
   String get asOf => 'As of';
   String get yes => 'Yes';
   String get no => 'No';
@@ -292,13 +301,13 @@ mixin CommonStrings {
     'SHP-01' => 'Shipments',
     'SHP-03' => 'Shipment detail',
     'SHP-11' => 'Invest',
-    'INV-01' => 'Portfolio',
+    'INV-01' => 'Investments',
     'INV-03' => 'Investment detail',
     'WAL-01' => 'Wallet',
     'WAL-02' => 'Add funds',
     'WAL-04' => 'Bank accounts',
     'WAL-05' => 'Withdraw',
-    'PROF-01' => 'Profile',
+    'PROF-01' => 'Account',
     'PROF-02' => 'Notifications',
     'EQ-01' => 'Equity',
     'EQ-07' => 'Treasury profit',

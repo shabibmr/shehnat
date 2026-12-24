@@ -106,8 +106,8 @@ void main() {
 
     await _openTab(tester, 'Investments');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
-    await reveal(tester, find.text('View contribution'));
-    await tester.tap(find.text('View contribution'));
+    await reveal(tester, find.text('View investment'));
+    await tester.tap(find.text('View investment'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-INV-03')), findsOneWidget);
     await tester.pageBack();
