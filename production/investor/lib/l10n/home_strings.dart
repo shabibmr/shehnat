@@ -35,12 +35,10 @@ mixin HomeStrings {
   String get portfolioLoadedRecords => 'Portfolio · loaded records';
   String get newApprovedOpportunitiesWillAppear =>
       'New approved opportunities will appear here.';
-  String get overviewActive => 'Active';
   String get homeHi => 'Hi';
   String get yourShipments => 'Your shipments';
   String get availableUsd => 'Available · USD';
   String homeHiName(String name) => 'Hi, $name';
-  String get overviewCompleted => 'Completed';
   String get overviewOther => 'Other';
   String get homeHoldings => 'In active shipments';
   String get homeHoldingsPartial => 'In active shipments (loaded)';

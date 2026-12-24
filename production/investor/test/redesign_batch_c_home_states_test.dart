@@ -245,7 +245,6 @@ void main() {
               expect(find.text(_copy.partialSummaryMoreHoldingsAre),
                   findsOneWidget);
               expect(inWallet(_copy.homeHoldingsPartial), findsOneWidget);
-              expect(inWallet('—'), findsWidgets);
             }
             if (scenario == _HomeCase.active) {
               // The same real route stays usable through a compact/wide change

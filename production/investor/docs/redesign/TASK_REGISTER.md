@@ -124,7 +124,7 @@ A one-off run of the 18 signed-in demo routes at 8 sizes (320 to 1200 px, both o
 | Screen | Difference |
 | --- | --- |
 | Home | Title is "Overview" with a refresh button; no brand or "Welcome back" header |
-| Home | The wallet card shows four figures (in active shipments, posted settlement, active, completed), not active capital and settled profit |
+| Home | Fixed, owner request 24 December 2026 (IR-06.02): the wallet card shows active capital and the settled result only. Active and completed counts are on Investments. Money on hold still appears when there is any |
 | Home | Fixed, owner request 24 December 2026 (IR-06.05): "Posted settlement summary" was in the wallet card and again in a panel below. Home now shows it once with a link to the settlement page. The panel returns only when the wallet cannot load or the settled records disagree |
 | Home | An "Account actions" panel and a shipments panel come before the opportunities |
 | Details | Funding status sits under the route, not above the art; no category line |

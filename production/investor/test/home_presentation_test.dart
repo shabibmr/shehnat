@@ -94,6 +94,39 @@ void main(){
     expect(find.descendant(of: panel, matching: find.text(r'-$1.01')), findsOneWidget);
     expect(fixture.postedKeys, isEmpty);
   });
+  testWidgets('wallet card shows active capital and settled result', (
+    tester,
+  ) async {
+    final fixture = InvestorFixture()..statementJourney = true;
+    await start(tester, fixture);
+    final figures = find.descendant(
+      of: find.byType(HomeWalletOverview),
+      matching: find.byType(ShehnatMetricGroup),
+    );
+    expect(
+      tester.widget<ShehnatMetricGroup>(figures).items.map((i) => i.label),
+      ['In active shipments (loaded)', 'Posted profit / loss'],
+    );
+  });
+  testWidgets('wallet card still explains money on hold', (tester) async {
+    final fixture = InvestorFixture()
+      ..intercept = (request) async => request.url.path == '/api/v1/me/wallet'
+          ? http.Response(
+              jsonEncode({
+                'currency': 'USD',
+                'walletBalanceCents': '98999',
+                'withdrawalHoldCents': '1001',
+                'complianceHoldCents': '500',
+                'withdrawalRestricted': false,
+                'financialExecutionEnabled': true,
+              }),
+              200,
+            )
+          : null;
+    await start(tester, fixture);
+    expectMetric(tester, 'Withdrawal holds', r'$10.01', count: 1);
+    expectMetric(tester, 'Compliance holds', r'$5.00', count: 1);
+  });
   testWidgets('Home shows the settlement summary once', (tester) async {
     await start(tester, InvestorFixture());
     expect(find.text('Posted settlement summary'), findsOneWidget);

@@ -132,7 +132,7 @@ void main() {
     expect(find.text('Withdrawal holds'), findsNothing);
   });
   testWidgets(
-    'dashboard uses account-wide status counts with more holdings available',
+    'account-wide status counts are on Investments with more holdings available',
     (tester) async {
       final f = InvestorFixture()
         ..portfolioHasMore = true
@@ -142,10 +142,12 @@ void main() {
           'holdingCount': '5',
           'statusCounts': {'live': '2', 'completed': '2', 'other': '1'},
         };
-      await start(tester, f);
-      expectMetric(tester, 'Active', '2');
-      expectMetric(tester, 'Completed', '2');
+      final router = await start(tester, f);
       expectMetric(tester, 'Other', '1');
+      router.go('/portfolio');
+      await tester.pumpAndSettle();
+      expectMetric(tester, 'Active holdings', '2');
+      expectMetric(tester, 'Completed holdings', '2');
     },
   );
   testWidgets('dashboard distinguishes posted loss from projected proceeds', (

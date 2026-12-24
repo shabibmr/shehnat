@@ -350,18 +350,11 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
               BigInt.zero,
               (sum, h) => sum + BigInt.parse(h.netContributedCents),
             );
-        final counts = portfolio?.summary?.statusCounts;
-        // Without server counts, only a complete list can be counted.
-        String count(String status, String? known) =>
-            known ??
-            (portfolio == null || portfolio.hasMore
-                ? '—'
-                : '${portfolio.items.where((h) => h.status == status).length}');
         return BlocBuilder<ReadBloc<PostedReturnsSummary>, ReadState<PostedReturnsSummary>>(
           bloc: context.read<FinancialScope>().postedReturnsSummary,
           builder: (context, returns) => ShehnatMetricGroup(
-          minimumCellWidth: 76,
-          maxColumns: 3,
+          minimumCellWidth: 112,
+          maxColumns: 2,
           centered: true,
           items: [
             ShehnatDisplayValue(
@@ -387,16 +380,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                   _ => copy.loading,
                 },
               ),
-            ShehnatDisplayValue(
-              copy.overviewActive,
-              count('live', counts?.live),
-              numeric: true,
-            ),
-            ShehnatDisplayValue(
-              copy.overviewCompleted,
-              count('completed', counts?.completed),
-              numeric: true,
-            ),
+            // Money on hold explains a lower available balance.
             if (w.withdrawalHoldCents != '0')
               ShehnatDisplayValue(
                 copy.withdrawalBalance,
