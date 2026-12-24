@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 13 Pending · 11 In progress · 59 Implemented · 11 Verified (scoped) · 0 Accepted.
+**Current status count:** 11 Pending · 11 In progress · 61 Implemented · 11 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -87,6 +87,33 @@ Neither commit has a hosted run. Implemented rows are not owner-accepted.
 | --- | --- | --- | --- |
 | Wallet and Inbox (IR-10, IR-11) | #223 | 972 tests passed, pinned analyzer clean; `test/wallet_inbox_test.dart`, `test/demo/demo_widget_test.dart` | No device or hosted-origin check; no live payment |
 | Help and Demo (IR-14, IR-15) | #224 | 983 tests passed, pinned analyzer clean; `test/help_demo_test.dart`, `HELP_TEXT_REGISTER.md`, `DEMO_COMPARISON.md` | Wording not approved (IR-14.05); demo labelling undecided (IR-15.03); only newer tests use `test/investor_states.dart` (IR-15.05) |
+
+## Component fixes, ID expiry and screen gate (24 December 2026, after `992ed122`)
+
+All commits are local to this branch with `[skip ci]`; **none has a hosted run**. Local checks use Flutter 3.50.2.
+
+| Work | Commit | Evidence |
+| --- | --- | --- |
+| Amounts stay whole, receipt references are 48 px, loading bar is still under reduced motion (IR-02.11) | `bb023521` | Investor 985 passed; Deal Broker analyzer clean and 233 passed (IR-02.13) |
+| ID expiry date in identity verification (IR-05.07). **Release only with [#217](https://github.com/shabibmr/shehnat/pull/217) and the Deal Broker change** | `b1407b6d` | `test/kyc_data_test.dart`, `test/kyc_id_expiry_refusal_test.dart`; 989 passed |
+| Small "Demo" tag on demo screens (IR-15.03, owner decision) | `90d18495` | `test/demo/demo_widget_test.dart`; 989 passed |
+| Opportunity Details on a sideways phone: actions scroll with the page below 500 px height (IR-07.03, G2) | `28cd1234` | `test/restored_ui_matrix_test.dart`; 992 passed |
+| Screen captures of this source | `41872ad5` | 10 capture tests passed; not yet reviewed by the owner |
+
+A one-off run of the 18 signed-in demo routes at 8 sizes (320 to 1200 px, both orientations), both appearances and 100% and 200% text passed 32 of 32 after `28cd1234` (tap targets, labels, contrast, overflow). It does not cover signed-out routes, right to left, 390-768 px beyond the sizes listed, screen readers, keyboard order or every loading and error state, so no screen row is accepted by it.
+
+**Home and Details compared with the [screen specification](LIGHT_THEME_SCREEN_SPEC.md) (IR-02.06), for the owner to fix or accept.**
+
+| Screen | Difference |
+| --- | --- |
+| Home | Title is "Overview" with a refresh button; no brand or "Welcome back" header |
+| Home | The wallet card shows four figures (in active shipments, posted settlement, active, completed), not active capital and settled profit |
+| Home | "Posted settlement summary" appears in the wallet card and again in a panel below (conflicts with IR-06.05) |
+| Home | An "Account actions" panel and a shipments panel come before the opportunities |
+| Details | Funding status sits under the route, not above the art; no category line |
+| Details | Funding target and raised amounts are in the "Funding overview" panel, not beside the progress bar |
+
+The owner approved the current wording of the four draft help texts on 24 December 2026. Compliance review is still open (IR-14.05).
 
 ## Earlier checkpoints and evidence (24 December 2026)
 
@@ -293,7 +320,7 @@ Current work: #215 integrated; card and detail candidates use common components,
 | [ ] | Implemented | IR-05.01 | Show verification as clear steps with the next action | `features/kyc/presentation/verification_stepper.dart`, `features/kyc/presentation/kyc_page.dart` | REG-02–06, REG-08–10 · GAP-009 | Each step shows its state and one next action |
 | [ ] | Implemented | IR-05.04 | Show pending, returned, rejected, approved and restricted exactly as the server reports | `features/kyc/presentation/kyc_page.dart`, `features/kyc/presentation/kyc_review_comments.dart` | REG-11, REG-12 · GAP-011 | Each state has its own message and test |
 | [ ] | Implemented | IR-05.06 | Test upload in demo and normal mode, interruption, rejection and redirects | `test/kyc_journey_test.dart`, `test/kyc_widget_test.dart` | REG-04 · GAP-018 | Tests pass in both modes |
-| [ ] | Pending | IR-05.07 | **New (POL-02).** Ask for the ID expiry date and reject expired IDs. Owner: Stream A lead for the app, Backend KYC owner for the field and the rule; no expiry field was found in the backend or migrations, so this needs a separate backend PR first | `features/kyc/domain/kyc_data.dart`, `features/kyc/presentation/kyc_page.dart`, `production/backend/src/kyc-routes.ts` | REG-03 · GAP-010 | The date is required, a past date is refused in the app, and the server refuses it too |
+| [ ] | Implemented | IR-05.07 | **New (POL-02).** Ask for the ID expiry date and reject expired IDs. Owner: Stream A lead for the app, Backend KYC owner for the field and the rule; no expiry field was found in the backend or migrations, so this needs a separate backend PR first | `features/kyc/domain/kyc_data.dart`, `features/kyc/presentation/kyc_page.dart`, `production/backend/src/kyc-routes.ts` | REG-03 · GAP-010 | The date is required, a past date is refused in the app, and the server refuses it too |
 
 ### IR-12 — Account, legal and support · Stream A
 
@@ -354,7 +381,7 @@ Current work: #215 integrated; card and detail candidates use common components,
 | [ ] | Implemented | IR-14.01 | List the approved help, risk and Sharia text we already have | `l10n/`, `registration/legal_documents.dart` | GAP-017, GAP-025 | Each item has a source and approval state |
 | [ ] | Implemented | IR-14.02 | Add short help where it is needed, not long text on Home | `widgets/investor_companion.dart` | — | Home stays within the specification |
 | [ ] | Implemented | IR-14.03 | Explain available balance, participation, shipment and realised return in plain words | `l10n/`, `widgets/investor_companion.dart` | — | Wording matches how the server defines each figure |
-| [ ] | Pending | IR-14.05 | Owner and compliance review the wording | — | GAP-026, DEP-17 | Approval is recorded before anything is published |
+| [ ] | In progress | IR-14.05 | Owner and compliance review the wording | — | GAP-026, DEP-17 | Approval is recorded before anything is published |
 | [ ] | Implemented | IR-14.06 | Test help links, offline fallback and complete disclosures | `test/legal_documents_test.dart`, `test/semantic_information_test.dart` | — | Tests pass |
 
 ### IR-15 — Demo tools · Stream D
@@ -362,7 +389,7 @@ Current work: #215 integrated; card and detail candidates use common components,
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
 | [ ] | Implemented | IR-15.01 | Compare demo and normal mode screen by screen | `demo/`, `app.dart` | GAP-080, GAP-081 | Every difference is listed with an owner |
-| [ ] | In progress | IR-15.03 | Close the presentation gaps found | `demo/demo_app.dart`, `demo/demo_backend.dart` | GAP-081 | The list from IR-15.01 is empty or accepted by the owner |
+| [ ] | Implemented | IR-15.03 | Close the presentation gaps found | `demo/demo_app.dart`, `demo/demo_backend.dart` | GAP-081 | The list from IR-15.01 is empty or accepted by the owner |
 | [ ] | Implemented | IR-15.04 | Prove demo cannot bypass real sign-in, KYC or eligibility | `demo/demo_stores.dart`, `app.dart` | GAP-082, GAP-083 | Demo starts only after sign-in and resets only by its button (POL-16) |
 | [ ] | In progress | IR-15.05 | Provide shared test data for every main state, with no personal data | `test/participation_fixtures.dart`, `test/demo/demo_support.dart` | GAP-093 | All streams use the same data |
 | [ ] | Implemented | IR-15.06 | Test switching, reset, account change and blocked commands | `test/demo/demo_isolation_test.dart`, `test/demo/demo_widget_test.dart` | GAP-084, GAP-085 | Tests pass and nothing is written to staging |

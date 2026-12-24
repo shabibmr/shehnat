@@ -227,13 +227,14 @@ Frozen 24 December 2026. The owner approved the gallery at `a1072294`. Every ite
 
 **Visible change since approval:** the side menu widens when enlarged text or side insets need it. Of 257 app captures made before and after on one Mac, 228 are identical, including every phone screen and every normal-size desktop screen. The 29 that changed are desktop with enlarged text, right to left. The owner has not reviewed these yet.
 
-**Still open:**
+**Closed by `bb023521`** (24 December 2026, on the owner's instruction): amounts breaking mid-number in `ShehnatKpiCard` and `ShehnatMoneyRow`, the selectable reference below 48 px, and `InvestorLoading` animating under reduced motion. The owner has not reviewed the visible changes. The frozen objects they touched are now:
 
-| Exception | Where |
+| Frozen item | Git object |
 | --- | --- |
-| `ShehnatKpiCard` and `ShehnatMoneyRow` can break an amount in the middle of the number | Shared package, also used by Deal Broker |
-| The selectable reference in `ShehnatReceiptCard` and `ShehnatTransactionTile` is a touch target below 48 px | Shared package |
-| `InvestorLoading` still animates when the device asks for reduced motion | Investor widgets; owner chose to port the #188 fix |
+| `production/packages/shehnat_ui/lib` | `7bfa02404dd6843a4e3e3e80a49cf0abc5e4a9e6` |
+| `production/investor/lib/widgets` | `b01a59e7b1a8765966cf10cc23161cf04f096fe6` |
+
+The hosted contrast failures on the gallery's text fields ([run 51517975136](https://github.com/shabibmr/shehnat/actions/runs/51517975136)) remain open.
 
 **Recount at `97b8cd2f`:** 194 Investor and 35 `shehnat_ui` Dart files, 115 public widget classes, the same set as the audit below. The one new file, `read_errors.dart`, has no widget.
 
