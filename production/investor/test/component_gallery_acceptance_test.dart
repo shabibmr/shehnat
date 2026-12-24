@@ -143,7 +143,35 @@ bool _onlySoftEdges(Color text, Color light, Color dark) {
   ].every((gap) => gap <= 3 / 255);
 }
 
-/// Whether every text named by a sampler failure is a false alarm of that kind.
+/// Where the node a sampler failure names is on screen, or null if unknown.
+Rect? _sampledRect(WidgetTester tester, String block) {
+  final id = int.tryParse(
+    RegExp(r'SemanticsNode#(\d+)').firstMatch(block)?[1] ?? '',
+  );
+  SemanticsNode? match;
+  bool visit(SemanticsNode node) {
+    if (node.id == id) match = node;
+    if (match == null) node.visitChildren(visit);
+    return match == null;
+  }
+
+  for (final view in tester.binding.renderViews) {
+    final root = view.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) visit(root);
+  }
+  if (match == null) return null;
+  var rect = match!.rect;
+  for (SemanticsNode? node = match; node != null; node = node.parent) {
+    if (node.transform case final transform?) {
+      rect = MatrixUtils.transformRect(transform, rect);
+    }
+  }
+  return rect;
+}
+
+/// Whether the text named by a sampler failure is a false alarm of that kind.
+/// The same words may be painted elsewhere in other colours, so only the
+/// sampled copy is judged; if its place is unknown, every copy must pass.
 bool _falseAlarm(WidgetTester tester, String block, String label) {
   final colours = [
     for (final c in RegExp(
@@ -156,7 +184,16 @@ bool _falseAlarm(WidgetTester tester, String block, String label) {
         blue: double.parse(c[3]!),
       ),
   ];
-  final found = find.text(label).evaluate();
+  final sampled = _sampledRect(tester, block);
+  final found = find.text(label).evaluate().where((element) {
+    final box = element.renderObject;
+    return sampled == null ||
+        (box is RenderBox &&
+            sampled.contains(
+              box.localToGlobal(box.size.center(Offset.zero)) *
+                  tester.view.devicePixelRatio,
+            ));
+  });
   if (colours.length != 2 || found.isEmpty) return false;
   return found.every((element) {
     final paragraph = element.renderObject;
@@ -340,6 +377,37 @@ void main() {
     expect(await judge(const Color(0xFF838883)), isFalse);
     expect(await judge(const Color(0xFF202923), opacity: .54), isFalse);
     expect(_falseAlarm(tester, block, 'missing'), isFalse);
+  });
+
+  testWidgets('a sampled failure judges only the copy it names', (
+    tester,
+  ) async {
+    const colours =
+        'light - Color(alpha: 1.0000, red: 0.9686, green: 0.9725, '
+        'blue: 0.9608), dark - Color(alpha: 1.0000, red: 0.5137, '
+        'green: 0.5333, blue: 0.5137)';
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            Text('bank', style: TextStyle(color: Color(0xFF202923))),
+            Text('bank', style: TextStyle(color: Color(0xFF838883))),
+          ],
+        ),
+      ),
+    );
+    bool judge(Finder copy) => _falseAlarm(
+      tester,
+      'SemanticsNode#${tester.getSemantics(copy).id}(label: "bank"): $colours',
+      'bank',
+    );
+    expect(judge(find.text('bank').first), isTrue);
+    expect(judge(find.text('bank').last), isFalse);
+    // Without a known place, one pale copy is enough to keep the failure.
+    expect(_falseAlarm(tester, colours, 'bank'), isFalse);
+    semantics.dispose();
   });
 
   for (final size in _sizes) {
