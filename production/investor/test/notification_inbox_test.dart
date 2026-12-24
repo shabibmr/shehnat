@@ -1,5 +1,6 @@
 import 'participation_fixtures.dart' show shown;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +121,85 @@ void main() {
     expect(cubit.state.unreadCount, isNull);
     expect(cubit.state.items.single.readAt, isNull);
     expect(cubit.state.error, isNotNull);
+  });
+  test('confirmed read survives failed count refresh and blocks overlapping refresh', () async {
+    final arrived = Completer<void>(), release = Completer<void>();
+    var marked = false, reads = 0;
+    final client = ApiClient(
+      baseUrl: 'https://test.invalid',
+      token: 'token',
+      httpClient: MockClient((request) async {
+        if (request.method == 'POST') {
+          arrived.complete();
+          await release.future;
+          marked = true;
+          return http.Response(
+            jsonEncode({'id': id, 'readAt': '2026-12-10T01:00:00Z'}),
+            200,
+          );
+        }
+        reads++;
+        if (marked && reads == 2) {
+          return http.Response('{"code":"unavailable"}', 503);
+        }
+        return http.Response(
+          jsonEncode({
+            'items': [row(readAt: marked ? '2026-12-10T01:00:00Z' : null)],
+            'nextCursor': null,
+            'unreadCount': marked ? '0' : '1',
+          }),
+          200,
+        );
+      }),
+    );
+    final cubit = InboxCubit(InvestorApi(client), current: () => true);
+    addTearDown(client.close);
+    addTearDown(cubit.close);
+    await cubit.refresh();
+    final pending = cubit.markRead(id);
+    await arrived.future;
+    await cubit.refresh(unread: true);
+    expect(reads, 1);
+    release.complete();
+    await pending;
+    expect(cubit.state.items.single.readAt, isNotNull);
+    expect(cubit.state.unreadCount, isNull);
+    expect(cubit.state.error, contains('Read acknowledged'));
+    await cubit.refresh();
+    expect(cubit.state.unreadCount, '0');
+  });
+  test('confirmed unread-only acknowledgement removes row even if count refresh fails', () async {
+    var marked = false;
+    final client = ApiClient(
+      baseUrl: 'https://test.invalid',
+      token: 'token',
+      httpClient: MockClient((request) async {
+        if (request.method == 'POST') {
+          marked = true;
+          return http.Response(
+            jsonEncode({'id': id, 'readAt': '2026-12-10T01:00:00Z'}),
+            200,
+          );
+        }
+        if (marked) return http.Response('{"code":"unavailable"}', 503);
+        return http.Response(
+          jsonEncode({
+            'items': [row()],
+            'nextCursor': null,
+            'unreadCount': '1',
+          }),
+          200,
+        );
+      }),
+    );
+    final cubit = InboxCubit(InvestorApi(client), current: () => true);
+    addTearDown(client.close);
+    addTearDown(cubit.close);
+    await cubit.refresh(unread: true);
+    await cubit.markRead(id);
+    expect(cubit.state.items, isEmpty);
+    expect(cubit.state.unreadCount, isNull);
+    expect(cubit.state.unreadOnly, isTrue);
   });
   test('invalid cursor rejected', () {
     expect(

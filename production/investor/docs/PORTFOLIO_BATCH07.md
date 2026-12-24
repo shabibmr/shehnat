@@ -35,6 +35,14 @@ Concurrent work: #135 owns the 71-screen reconciliation document (absent from ma
 
 Restricted concurrency candidate: extend the existing disposable PostgreSQL restricted-waiver fixture (actual two posted contributions and approved cancellation) with an overlapping portfolio read, internally consistent row/count/refund/fingerprint assertions, stale account-wide snapshot rejection after committed refunds, and concurrent fresh/foreign read isolation. No production backend or financial policy changes; the existing fixture's synthetic setup is unchanged. CI evidence required; representative workload/latency targets still not established.
 
+
+### Latest reconciliation — continuation cycle 5
+
+PR #119 merged collection projection and #128 merged listing lifecycle filters and stale-page recovery; prior candidate descriptions are historical. B07-03–08 remain partial where concurrency, scale, complete operational coverage and integrated acceptance are outstanding. #131 draft ordinary and zero settlement execution evidence is not an available Investor settlement read API. Do not close B07-10–28 or infer settlement from listing completion.
+
+### Continuation cycle 6 candidate
+
+B07-03/04/05/21–23: inspected merged investor-read.ts holding fingerprint (complete holding projection plus own contribution digest) and posted allocation snapshot. Reject changed holding header on continuation even with identical token; reject conflicting legacy allocation overlaps and duplicate identities within a page. Identical legacy overlap remains deduplicated and snapshot-bound overlap remains prohibited. Two regressions authored, fresh acceptance pending. No new settlement rules, producer or endpoint; no scope closure.
 ### Posted statement reads
 
 The client reuses the existing portfolio, holding, progress, posted-returns, and posted-returns summary reads. No migration and no settlement posting were added. `ListingGroup.fromQuery('settled')` stays `all`. Settled investments are the posted statement at `/portfolio?statement=posted`.

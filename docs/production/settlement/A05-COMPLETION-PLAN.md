@@ -7,8 +7,8 @@ Nothing is deferred, so every pending item below is in scope. The order follows 
 ## Step 0: unblock before writing SQL
 Work in this step is mostly coordination and decisions.
 
-1. **Owner decisions (SHS-01, Group 05).** Recorded in `A05-OWNER-DECISIONS.md` (D1 to D18, owner, 15 to 16 December 2026). The code follows that log and must not invent anything beyond it.
-   - Decided: D1 to D18. This includes the 2026-12-16 questionnaire (PR #168): D6 loss beyond capital is paid by Treasury with no cap, per-case Owner and Finance approval, Reserve untouched; D11 the 19 rules plus D1 to D18 are complete for the v1.1 build, with the signed specification handled outside the system; D12 Sharia and D13 related-party documents and reviewer are handled outside the system (D13 relaxes #168 `#15`); D15 keeps the migration 054 two-person emergency cancellation and refund.
+1. **Owner decisions (SHS-01, Group 05).** Recorded in `A05-OWNER-DECISIONS.md` (D1 to D20, owner, 15 to 16 December 2026). The code follows that log and must not invent anything beyond it.
+   - Decided: D1 to D20. This includes the 2026-12-16 questionnaire (PR #168): D6 loss beyond capital is paid by Treasury with no cap, per-case Owner and Finance approval, Reserve untouched; D11 the 19 rules plus D1 to D18 are complete for the v1.1 build, with the signed specification handled outside the system; D12 Sharia and D13 related-party documents and reviewer are handled outside the system (D13 relaxes #168 `#15`); D15 keeps the migration 054 two-person emergency cancellation and refund, only before any shipment work starts (no new SQL); D19 frozen investors are credited at payout with withdrawals held, and $0 deals close with a $0 receipt; D20 insurance and salvage are split pro-rata through escrow (fee only on overall profit) and Shareholder status changes apply to future deals only.
    - Nothing is open. The signed specification, Sharia verification and related-party documents are owner-handled outside the system and block no code.
    - Each decision gets a short signed note in `docs/production/settlement/`.
 2. **Documentary items (D11, D12, D13).** Handled by the owner outside the system. They do not gate migration 201 or any code step.
@@ -24,7 +24,7 @@ Work in this step is mostly coordination and decisions.
 2. **SHS-02.** Real Treasury funding approval and a journal with original contribution weights. Extend the waiver fixture to fully cover funding and overdue cases. Mark this part done only when the overrun and refund-specific fixtures also pass.
 3. **SHS-03.** Add a typed distribution and persisted destination verification, using the exact split and the buyer odd cent. Assert that the total is conserved.
 4. **SHS-04.** An immutable typed approval bound to the source, candidate and plan digest. It must authorize again after the lock is taken.
-5. **SHS-05.** A dedicated gated atomic executor in a new additive migration, using the 209 and 210 pattern.
+5. **SHS-05.** A dedicated gated atomic executor in a new additive migration, using the 209 and 210 pattern. Per D19 it credits a frozen or suspended beneficiary's wallet while keeping their withdrawal hold, and a $0 distribution closes with a $0 receipt and no ledger transfer.
    - It writes allocations, journal, receipt, audit and outbox in one transaction.
    - Replay returns the same receipt.
    - Closure checks run in the same transaction.

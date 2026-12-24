@@ -23,14 +23,18 @@ final class InboxCubit extends Cubit<InboxState> {
   int _generation=0;
   int _loadedPages=0;
   bool _retired=false;
+  bool _marking=false;
   bool get _active=>!_retired&&!isClosed&&current();
   @override
   Future<void> close(){_retired=true;_generation++;return super.close();}
   bool _denied(Object error)=>error is SessionRevoked ||
     (error is ApiException && (error.status==401||error.status==403));
 
-  Future<void> refresh({bool? unread})=>_load(false,unread??state.unreadOnly,
-    pages:unread==null&&_loadedPages>0?_loadedPages:1);
+  Future<void> refresh({bool? unread}) async {
+    if(_marking)return;
+    await _load(false,unread??state.unreadOnly,
+      pages:unread==null&&_loadedPages>0?_loadedPages:1);
+  }
   Future<void> more() async {
     if(state.loading||state.busy||state.cursor==null)return;
     await _load(true,state.unreadOnly);
@@ -87,6 +91,8 @@ final class InboxCubit extends Cubit<InboxState> {
     final prior=state;
     if(!_active||prior.busy||prior.loading||!prior.items.any((i)=>i.id==id&&i.readAt==null))return;
     final gen=++_generation;
+    _marking=true;
+    String? confirmedAt;
     emit(InboxState(items:prior.items,cursor:prior.cursor,unreadOnly:prior.unreadOnly,
       unreadCount:prior.unreadCount,busy:true));
     try{
@@ -96,6 +102,7 @@ final class InboxCubit extends Cubit<InboxState> {
       if(reqString(result,'id')!=id){
         throw const FormatException('Invalid read receipt');
       }
+      confirmedAt=readAt;
       if(!_active||gen!=_generation)return;
       // Re-read every loaded page. A mark on this device must not keep an older
       // page's local unread marker after another device has already read it.
@@ -124,13 +131,36 @@ final class InboxCubit extends Cubit<InboxState> {
         count=page.unreadCount;
         loaded++;
       }while(loaded<_loadedPages&&before!=null);
+      // The acknowledged read stays applied even if the re-read is stale.
+      if(prior.unreadOnly){
+        merged.remove(id);
+      }else if(merged[id]?.readAt==null&&merged.containsKey(id)){
+        merged[id]=merged[id]!.read(readAt);
+      }
       emit(InboxState(items:merged.values.toList(),cursor:before,unreadOnly:prior.unreadOnly,unreadCount:count));
     }catch(error){
       if(!_active||gen!=_generation)return;
       final retain=!_denied(error);
       if(!retain)_loadedPages=0;
-      emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
-        unreadOnly:prior.unreadOnly,unreadCount:null,error:InvestorStrings().readStatusNotConfirmedRefresh(safeSupportReference(error))));
+      // A confirmed read receipt is independent of the later count read: never
+      // show an acknowledged row as unread again, and never guess a count.
+      final confirmed=confirmedAt;
+      final items=<InboxItem>[
+        if(retain)
+          for(final item in prior.items)
+            if(confirmed==null||item.id!=id)
+              item
+            else if(!prior.unreadOnly)
+              item.read(confirmed),
+      ];
+      final reference=safeSupportReference(error);
+      emit(InboxState(items:items,cursor:retain?prior.cursor:null,
+        unreadOnly:prior.unreadOnly,unreadCount:null,
+        error:confirmed==null
+          ? InvestorStrings().readStatusNotConfirmedRefresh(reference)
+          : InvestorStrings().readAcknowledgedCountRefreshFailed(reference)));
+    }finally{
+      _marking=false;
     }
   }
 }

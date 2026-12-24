@@ -6,7 +6,10 @@ import '../../../app.dart';
 import '../data/broker_identity.dart';
 import '../data/broker_access_repository.dart';
 import '../../onboarding/data/onboarding_repository.dart';
+import '../../onboarding/data/registration_progress_store.dart';
 import '../../onboarding/presentation/broker_onboarding_page.dart';
+import 'account_entry_panel.dart';
+import 'role_selection_page.dart';
 
 class BrokerAuthShell extends StatefulWidget{
   const BrokerAuthShell({super.key,required this.identity});
@@ -14,7 +17,6 @@ class BrokerAuthShell extends StatefulWidget{
   @override State<BrokerAuthShell> createState()=>_BrokerAuthShellState();
 }
 class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingObserver{
-  final first=TextEditingController(),display=TextEditingController();
   bool arabic=false;
   String? error;
   int observed=-1;
@@ -27,11 +29,11 @@ class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingOb
   void changed(){
     if(!mounted)return;
     final i=widget.identity;
-    if(observed!=i.generation){observed=i.generation;first.clear();display.clear();error=null;access=null;onboarding=null;}
+    if(observed!=i.generation){observed=i.generation;error=null;access=null;onboarding=null;}
     if(i.state==BrokerIdentityState.approved&&i.api!=null){access??=BrokerAccessRepository(i.api!);}else{access=null;}
     if(i.state==BrokerIdentityState.onboarding&&i.api!=null){
       final api=i.api!;
-      onboarding??=OnboardingRepository(api,(path,body)=>api.post(path,body));
+      onboarding??=OnboardingRepository(api,(path,body)=>api.post(path,body),progress:const SecureRegistrationProgressStore());
     }else{onboarding=null;}
     setState((){});
   }
@@ -45,9 +47,16 @@ class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingOb
   }
   @override void dispose(){
     WidgetsBinding.instance.removeObserver(this);widget.identity.removeListener(changed);
-    widget.identity.dispose();first.dispose();display.dispose();super.dispose();
+    widget.identity.dispose();super.dispose();
   }
   String tr(String en,String ar)=>arabic?ar:en;
+  String? failureMessage(IdentityFailure? failure)=>switch(failure){
+    null||IdentityFailure.cancelled=>null,
+    IdentityFailure.verifiedEmailRequired=>tr('Use a Google account with a verified email address.','استخدم حساب Google ببريد إلكتروني موثّق.'),
+    IdentityFailure.authenticationUnavailable=>tr('Sign-in verification is temporarily unavailable. Try again shortly.','التحقق من تسجيل الدخول غير متاح مؤقتاً. حاول بعد قليل.'),
+    IdentityFailure.sessionRevoked=>tr('Your session ended. Sign in again.','انتهت جلستك. سجّل الدخول مرة أخرى.'),
+    IdentityFailure.actionFailed=>null,
+  };
   @override Widget build(BuildContext context){
     final i=widget.identity;
     if(i.state==BrokerIdentityState.approved&&access!=null){
@@ -77,17 +86,18 @@ class _BrokerAuthShellState extends State<BrokerAuthShell> with WidgetsBindingOb
           const SizedBox(height:ShehnatSpace.space2),
           ShehnatPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             if(i.state==BrokerIdentityState.signedOut)
-              ShehnatButton(label:tr('Sign in with Google','تسجيل الدخول باستخدام Google'),loading:i.busy,onPressed:i.busy?null:()=>run(i.signIn)),
-            if(i.state==BrokerIdentityState.registrationRequired)...[
-              ShehnatTextField(label:tr('First name','الاسم الأول'),controller:first,enabled:!i.busy),
-              ShehnatTextField(label:tr('Display name','اسم العرض'),controller:display,enabled:!i.busy),
-              const SizedBox(height:ShehnatSpace.space2),
-              ShehnatButton(label:tr('Create account','إنشاء الحساب'),loading:i.busy,onPressed:i.busy?null:()=>run(()=>i.register(first.text,display.text))),
-            ],
+              AccountEntryPanel(key:ValueKey('sign-in-${i.generation}'),actions:i,mode:AccountEntryMode.signIn),
+            if(i.state==BrokerIdentityState.registrationRequired)
+              AccountEntryPanel(key:ValueKey('create-${i.generation}'),actions:i,mode:AccountEntryMode.createAccount),
+            if(i.state==BrokerIdentityState.roleSelection)
+              RoleSelectionPanel(key:ValueKey('role-${i.generation}'),actions:i),
             if(i.state==BrokerIdentityState.onboarding)
-              ShehnatCallout(message:tr('Deal Broker registration requires KYC and independent role approval. Refresh access to load the onboarding workspace.','يتطلب تسجيل وسيط الصفقات التحقق من الهوية والموافقة المستقلة. نماذج التسجيل قيد الربط.')),
+              ShehnatCallout(message:tr('Deal Broker registration requires KYC and independent role approval. Refresh access to load the onboarding workspace.','يتطلب تسجيل وسيط الصفقات التحقق من الهوية والموافقة المستقلة. حدّث الوصول لتحميل مساحة التسجيل.')),
+            if(i.state==BrokerIdentityState.suspended)
+              ShehnatCallout(message:tr('Your Deal Broker access is suspended or restricted. New listings and withdrawals are blocked. Contact SHEHNAT support.','وصولك كوسيط صفقات موقوف أو مقيد. الإدراجات الجديدة والسحوبات محظورة. تواصل مع دعم شهنات.')),
             if(i.state==BrokerIdentityState.locked)
               ShehnatCallout(message:tr('Access is locked while account eligibility is checked or unavailable.','الوصول مقفل أثناء التحقق من أهلية الحساب أو عند تعذرها.')),
+            if(failureMessage(i.failure) case final String message)ShehnatCallout(message:message),
             if(i.state!=BrokerIdentityState.signedOut)...[
               ShehnatButton(label:tr('Refresh access','تحديث الوصول'),variant:ShehnatButtonVariant.secondary,onPressed:i.busy?null:()=>run(i.refresh)),
               ShehnatButton(label:tr('Sign out','تسجيل الخروج'),variant:ShehnatButtonVariant.secondary,onPressed:i.busy?null:()=>run(i.signOut)),

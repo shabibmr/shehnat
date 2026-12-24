@@ -39,6 +39,33 @@ KYC review does not submit; immutable review fields, edit/cancel/refresh invalid
 
 B03-14 follow-up: read-only comments use the current owned application ID, 50-row descending UUID cursor, participant-only strict projection, session checks before and after the network request, and reset on application/version change. No posting or document-request mutation. Malformed pages are not appended; ownership/session denial removes previous results. Six targeted regressions require fresh CI. Prior corrected head 3b002e806858b67a4cfae515072f565dee97c706 passed 196 tests and web/Android/iOS smoke in 49013612547/49013612502.
 
+### Cycle 11 candidate — REG-04/10/11
+
+B03-04/09/10/15: serialize file selection and preparation, validate file type/name/length before read and reject changed bytes; require unchanged session and KYC state before dispatch. While preparing, disable form mutations, review and refresh. Bloc rejects late upload/recovery/re-review events against reviewed or confirmed application. After validated atomic submit receipt, expose application reference and acknowledged version (existing repository verifies application ID, submitted status and version+1); no submission timestamp invented or approval inferred. One regression authored. POL-02/03, configurable issue/expiry fields, scanner/storage, registration bank contract and live UAT remain open.
+
+
+### Accelerated A01 — KYC recovery checkpoint
+
+B03-04/09/10/15/21, REG-04/10/11, GAP-018: retain selected evidence after refresh only when its version is unique and its document type still matches; use the fresh server-listed metadata. Unconfirmed uploads require authoritative refresh before retry and clear consent; consent changes require an editable application. Failed refresh preserves an already validated submission acknowledgement without implying approval. Three regression cases authored in test/kyc_bloc_test.dart; fresh exact-head CI required. No policy, backend contract, migration, financial gate or release acceptance change. POL-01/02/03, live provider/scanner, Admin review and staging acceptance remain open. All existing IDs and classifications retained.
+
+
+### Accelerated A01 — authentication intent isolation
+
+B02-12/13/15/17/19, B03-10, DEF-13/GAP-008, AUTH-03/REG-01: bind queued registration to the exact eligible UI state and identity generation observed on submission; reject stale intent after restore or session change before any registration command. Always clear queued intent on handler exit, including logout/revocation early returns. Coalesce concurrent Google sign-in requests and reject interactive dispatch while logout is pending. Two regression cases authored in test/auth_bloc_test.dart. Prior d4505347 Demo run 49177348540 passed; strict analysis failure already corrected; iOS selected compilation ongoing at inspection. Fresh exact-head acceptance required. No new provider, policy, contract, migration or financial behavior; existing findings classifications and staging gates retained.
+
+
+A01 revision-bound correction form (B03-09/10/15; REG-02/10/12; GAP-018): same application revision preserves unsaved in-memory edits across refresh; changed application identity/version/status clears obsolete form values and resets dropdown state from the owned server profile. Widget regression authored for same-version and changed-version refresh. No persistent local KYC data, policy or contract change. Exact-head acceptance pending.
+
+
+A01 authoritative KYC recovery (B03-09/10/15, REG-10/11/12, GAP-018): preserve server newest-first terminal history from migration 043, prefer the single unresolved identity application under migration 041, fail closed on contradictory unresolved/duplicate IDs, and reject reads behind a confirmed submission receipt. A genuinely newer returned revision can resume corrections with fresh consent. Three regressions authored; exact-head execution pending. No new business policy, endpoint, migration or financial activation.
+
+
+### A01 exact-head engineering evidence — ac39face
+
+Investor run 49178298481/job 151284907099: strict analysis passed, 282/283 tests passed, all nine new A01 auth/KYC regressions individually passed (two auth, seven KYC). The sole failure is participation_test.dart:201 expecting the obsolete wallet pagination notice 'Unable to load older records'; runtime deliberately uses 'Unable to load more records' because reference ordering is not chronological. Correct assertion and additionally check retained posted row, exact cursor on failure/retry and cleared error. No production behavior or financial safeguards changed. Demo 49178298486/job 151284857864 passed; Deal Broker 49178298517 succeeded with non-applicable app builds; Android/iOS on 49178298530 pending at inspection. Full suite/Web and exact-head native verification remain open. Findings classifications unchanged; no skipped checks treated as passes.
+
+A01 residual classification: B03-01–08,11–12 require approved jurisdiction/expiry/suitability rules and contracts (POL-02); B03-13 depends on approved registration/banking integration; B03-14 structured requests and B03-15 complete history remain dependency-limited; B03-16–18/20–21 require approved publication, signature/reacceptance rules and historical content contract (POL-03). B03-09/10 and existing receipt/consent paths have scoped regression evidence; B03-22/23 require configured scanner/storage and Admin maker-checker/live UAT. Do not infer approvals or mark all batch tasks complete.
+
 ## New regression evidence (pending exact-head CI)
 
 - One unresolved identity application is preferred and terminal history keeps `own_registration_states` newest-first order. Two unresolved applications, or a duplicate id, fail closed.
