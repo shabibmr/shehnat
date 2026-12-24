@@ -190,7 +190,10 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
   // words (the hosted Linux runner does so on the control chips). Artwork
   // captions and control chips are checked by their real colours instead.
   final contrast = await textContrastGuideline.evaluate(tester);
-  final captions = {for (final art in InvestorIllustration.values) art.name};
+  final captions = {
+    for (final art in InvestorIllustration.values) art.name,
+    for (final art in ShehnatArt.values) art.name,
+  };
   final chips = <String>{};
   for (final element in _controlChips().evaluate()) {
     final text = find.descendant(
