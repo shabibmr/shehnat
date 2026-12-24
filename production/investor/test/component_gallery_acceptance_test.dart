@@ -133,6 +133,56 @@ double _ratio(Color a, Color b) {
   return (math.max(x, y) + .05) / (math.min(x, y) + .05);
 }
 
+/// Checks the label, helper and typed text of every enabled text field by
+/// their real colours, on the field's fill and on the page behind it (the
+/// floating label sits on the outline and the helper sits below the box).
+/// Returns the labels it checked.
+Set<String> _checkFieldColours(WidgetTester tester, String reason) {
+  final checked = <String>{};
+  for (final element in find.byType(TextField).evaluate()) {
+    final field = element.widget as TextField;
+    if (field.enabled == false) continue;
+    final of = find.byElementPredicate((e) => e == element);
+    final decoration = tester
+        .widget<InputDecorator>(
+          find.descendant(of: of, matching: find.byType(InputDecorator)),
+        )
+        .decoration;
+    if (!decoration.enabled) continue;
+    final page = Theme.of(element).scaffoldBackgroundColor;
+    final fill = decoration.filled == true && decoration.fillColor != null
+        ? Color.alphaBlend(decoration.fillColor!, page)
+        : page;
+    final name = decoration.labelText ?? '';
+    void check(Color colour, String what) {
+      for (final behind in {fill, page}) {
+        expect(
+          _ratio(Color.alphaBlend(colour, behind), behind),
+          greaterThanOrEqualTo(4.5),
+          reason: '$name field $what, $reason',
+        );
+      }
+    }
+
+    final texts = find.descendant(of: of, matching: find.byType(RichText));
+    for (final text in texts.evaluate()) {
+      final paragraph = text.renderObject! as RenderParagraph;
+      final words = paragraph.text.toPlainText().trim();
+      // Icon glyphs are not text.
+      if (words.isEmpty || words.startsWith(RegExp('[\uE000-\uF8FF]'))) {
+        continue;
+      }
+      check(paragraph.text.style!.color!, '"$words"');
+    }
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: of, matching: find.byType(EditableText)),
+    );
+    check(editable.style.color!, 'typed text');
+    checked.add(name);
+  }
+  return checked;
+}
+
 /// Selectable record references are long-press only and as tall as their text.
 /// They come from `shehnat_ui`; every other undersized target fails.
 Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
@@ -164,6 +214,7 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
     );
     chips.add(name);
   }
+  final fields = _checkFieldColours(tester, reason);
   final low = (contrast.reason ?? '')
       .split(RegExp(r'(?=SemanticsNode#)'))
       .where((block) => block.contains('contrast ratio'))
@@ -173,7 +224,11 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
         // is still sampled.
         final chip =
             block.contains('hasSelectedState') && chips.contains(label);
-        return !captions.contains(label) && !chip;
+        // A text field's node covers its whole box, so on an empty field the
+        // sampler compares the outline with the fill. Its text was checked by
+        // real colours above.
+        final field = block.contains('isTextField') && fields.contains(label);
+        return !captions.contains(label) && !chip && !field;
       });
   expect(low, isEmpty, reason: reason);
   for (final name in captions) {
