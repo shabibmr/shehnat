@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
+import 'package:shehnat_investor/widgets/term_help.dart';
 import 'package:shehnat_investor/widgets/investor_financial.dart';
 
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
@@ -68,6 +69,10 @@ class _WalletPageState extends State<WalletPage> {
                     ),
                   ],
                 ),
+              ),
+              TermHelp(
+                title: InvestorStrings.of(c).helpAvailableTitle,
+                body: InvestorStrings.of(c).helpAvailableBody,
               ),
               if (w.withdrawalRestricted)
                 ShehnatCallout(

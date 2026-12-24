@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/term_help.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -320,6 +321,10 @@ class _InvestState extends State<_InvestForm> {
                 ),
                 const SizedBox(height: 16),
                 if (reviewAmount == null) ...[
+                  TermHelp(
+                    title: InvestorStrings.of(context).helpParticipationTitle,
+                    body: InvestorStrings.of(context).helpParticipationBody,
+                  ),
                   ShehnatPanel(
                     child: ShehnatMetricGroup(
                       minimumCellWidth: 136,
