@@ -65,3 +65,50 @@ final class UnconfiguredSessionRepository implements SessionRepository {
 abstract interface class InvestorRegistrationRepository implements ObservableGoogleSessionRepository {
   Future<SessionAccount> registerInvestor({required String providerUid, required String firstName, required String displayName});
 }
+
+/// Email and password sign-in through the same provider session (POL-01).
+/// The provider refuses every call until its Email/Password method is enabled.
+abstract interface class EmailSessionRepository implements ObservableGoogleSessionRepository {
+  Future<SessionAccount> signInWithEmail({required String email, required String password});
+
+  /// Creates the login and sends the confirmation email. Always ends in
+  /// [EmailConfirmationRequired] or [SignInFailure]; it never opens a session.
+  Future<void> registerWithEmail({required String email, required String password});
+
+  Future<void> resendEmailConfirmation(String providerUid);
+
+  /// Re-reads the provider's own record; throws [EmailConfirmationRequired]
+  /// while the address is still unconfirmed.
+  Future<SessionAccount> checkEmailConfirmation(String providerUid);
+
+  /// Completes the same way whether or not an account uses [email].
+  Future<void> sendPasswordReset(String email);
+}
+
+final class EmailConfirmationRequired implements Exception {
+  const EmailConfirmationRequired(this.providerUid, this.email, {this.sendFailed = false});
+  final String providerUid;
+  final String email;
+  final bool sendFailed;
+}
+
+/// Reasons a person can act on. Anything else stays a generic failure.
+enum SignInFailureReason {
+  wrongCredentials,
+  invalidEmail,
+  weakPassword,
+  emailNotAccepted,
+  emailUnconfirmed,
+  accountDisabled,
+  notInvestorAccount,
+  otherMethod,
+  methodUnavailable,
+  popupBlocked,
+  tooManyAttempts,
+  connection,
+}
+
+final class SignInFailure implements Exception {
+  const SignInFailure(this.reason);
+  final SignInFailureReason reason;
+}

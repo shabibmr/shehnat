@@ -1,6 +1,7 @@
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -12,6 +13,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/registration/legal_consent_history.dart';
+import 'package:shehnat_investor/registration/legal_documents_view.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
@@ -55,6 +57,7 @@ class _DocumentRecords extends StatefulWidget {
 class _DocumentRecordsState extends State<_DocumentRecords> {
   String? _category;
   bool _receipts = false;
+  bool _legal = false;
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
@@ -67,6 +70,9 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
       title: copy.myDocuments2,
       purpose: copy.kycDocumentInventoryScope,
       children: [
+        ShehnatSectionHeader(title: copy.uploadedDocuments),
+        Text(copy.uploadedDocumentsScope),
+        const SizedBox(height: ShehnatSpace.space2),
         ScreenButton(
           label: copy.refreshDocuments,
           onPressed: state is ReadLoading<DocumentInventory>
@@ -140,9 +146,38 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
         ],
         const SizedBox(height: ShehnatSpace.space2),
         InvestorCompactPanel(
+          title: copy.receiptsAndStatements,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              for (final (label, route) in [
+                (copy.openWalletStatement, '/wallet'),
+                (copy.openInvestmentReceipts, '/portfolio'),
+                (copy.openSettlementStatement, '/portfolio?statement=posted'),
+              ])
+                ScreenButton(
+                  label: label,
+                  variant: ShehnatButtonVariant.secondary,
+                  onPressed: () => context.go(route),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: ShehnatSpace.space2),
+        InvestorCompactPanel(
+          title: copy.legalAndAgreements,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScreenButton(
+                label: _legal
+                    ? copy.hideTermsAndPrivacy
+                    : copy.viewTermsAndPrivacy,
+                variant: ShehnatButtonVariant.secondary,
+                onPressed: () => setState(() => _legal = !_legal),
+              ),
+              if (_legal && widget.current())
+                const LegalDocumentsView(),
               ScreenButton(
                 label: _receipts
                     ? copy.kycHideRecordedConsents
@@ -159,6 +194,14 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
                   ),
                 ),
               ],
+              const SizedBox(height: ShehnatSpace.space1),
+              Text(
+                copy.investmentAgreements,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(copy.investmentAgreementsMissing),
             ],
           ),
         ),
