@@ -193,6 +193,9 @@ Future<void> _expectGuidelines(WidgetTester tester, String reason) async {
   final captions = {
     for (final art in InvestorIllustration.values) art.name,
     for (final art in ShehnatArt.values) art.name,
+    // The gallery's own preview heading: thin Arabic strokes sample low.
+    'Preview (limited to available width)',
+    'معاينة حسب العرض المتاح',
   };
   final chips = <String>{};
   for (final element in _controlChips().evaluate()) {
