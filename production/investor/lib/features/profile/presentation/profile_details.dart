@@ -208,6 +208,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           ],
           ScreenButton(
             label: InvestorStrings.of(context).refreshPersonalDetails,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: state.busy
                 ? null
                 : () => context.read<ProfileBloc>().add(

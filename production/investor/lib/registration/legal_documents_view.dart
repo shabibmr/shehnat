@@ -9,7 +9,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'legal_documents.dart';
-import 'legal_consent_history.dart';
 
 /// Read-only preview; acceptance is persisted exclusively by KYC submission.
 class LegalDocumentsView extends StatelessWidget {
@@ -21,10 +20,7 @@ class LegalDocumentsView extends StatelessWidget {
       key: ObjectKey(api),
       create: (_) => ReadBloc<LegalDocuments>(() async =>
           LegalDocuments.fromJson(await api.legalDocuments()))..add(const ReadRequested()),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const _LegalContent(),
-        LegalConsentHistoryView(key:ObjectKey(api),api:api),
-      ]),
+      child: const _LegalContent(),
     );
   }
 }
@@ -48,9 +44,11 @@ class _LegalContent extends StatelessWidget {
               else ...[
                 for (final doc in value.items)
                   ShehnatPanel(child: Material(type: MaterialType.transparency, child: ExpansionTile(
+                    // Without its own key it reads the page's saved scroll offset.
+                    key: PageStorageKey('legal-${doc.id}'),
                     title: Text(doc.title),
                     subtitle: Text(InvestorStrings.of(context).revisionWithStatus('${doc.revision}', doc.accepted ? InvestorStrings.of(context).infoAccepted : InvestorStrings.of(context).infoNotYetAccepted)),
-                    children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(doc.body))],
+                    children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(doc.body, key: PageStorageKey('legal-text-${doc.id}')))],
                   ))),
                 Text(value.accepted ? InvestorStrings.of(context).currentVersionsAcceptedOnThe :
                   InvestorStrings.of(context).acceptanceIsRecordedOnlyWhen),

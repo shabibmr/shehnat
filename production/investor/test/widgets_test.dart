@@ -27,7 +27,7 @@ void main() {
     expect(find.text('nope'), findsNothing);
     expect(find.text('KYC pending'), findsOneWidget);
     expect(find.text('Raised'), findsOneWidget);
-    expect(find.text('\$10000.00'), findsOneWidget);
+    expect(find.text('\$10,000.00'), findsOneWidget);
   });
 
   testWidgets('listing and transaction rows use the shared money text', (
@@ -71,7 +71,7 @@ void main() {
 
     expect(find.text('Cardamom'), findsOneWidget);
     expect(find.text('Stage 2'), findsOneWidget);
-    expect(find.text('\$25000.00'), findsOneWidget);
+    expect(find.text('\$25,000.00'), findsOneWidget);
     expect(find.text('wallet_credit'), findsOneWidget);
     expect(find.text('-\$2.50'), findsOneWidget);
     await tester.tap(find.text('Cardamom'));

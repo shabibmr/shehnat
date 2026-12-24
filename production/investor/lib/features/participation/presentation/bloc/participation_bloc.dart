@@ -162,11 +162,11 @@ final class ParticipationBloc
         if (fresh.pending case final savedDuringRefresh?) {
           emit(ParticipationDraft(reviewAmount: savedDuringRefresh.amountCents,
             review: savedDuringRefresh.review, pending: savedDuringRefresh,
-            error: 'An existing contribution must be reviewed before retrying.'));
+            error: 'An existing investment must be reviewed before retrying.'));
           return;
         }
         if (fresh.detail.review != intent.review) {
-          emit(const ParticipationDraft(error: 'Approved terms changed. Review the contribution again.'));
+          emit(const ParticipationDraft(error: 'Approved terms changed. Review the investment again.'));
           return;
         }
         final limitError = validateContribution(amount, fresh.wallet.walletBalanceCents,

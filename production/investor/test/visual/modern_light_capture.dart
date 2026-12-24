@@ -17,6 +17,9 @@ import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../tool/component_gallery.dart';
 import '../investor_registration_test.dart' show RegistrationRepo;
 import '../restored_ui_matrix_fixture.dart';
 
@@ -30,6 +33,10 @@ void main() {
           'packages/shehnat_ui/assets/fonts/$family.ttf'));
       await loader.load();
     }
+    final arabic=services.FontLoader('packages/shehnat_ui/IBM Plex Sans Arabic')
+      ..addFont(services.rootBundle.load(
+        'packages/shehnat_ui/assets/fonts/IBMPlexSansArabic-Regular.ttf'));
+    await arabic.load();
     final icons=services.FontLoader('MaterialIcons')
       ..addFont(services.rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
@@ -185,10 +192,17 @@ void main() {
         ),
       ));
       await settle();
+      await tester.runAsync(() async {
+        for (final art in InvestorIllustration.values) {
+          await precacheImage(AssetImage(InvestorHeroArt.assetPath(art)),
+            tester.element(find.byType(Scaffold).last));
+        }
+      });
+      await settle();
       await capture('27-first-home-demo-invitation');
       await capturePageScroll('27-first-home-demo-invitation');
       await tapVisible(find.byKey(const Key('try-demo')));
-      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      expect(find.byKey(const Key('demo-banner')), findsOneWidget);
       final state = DemoEngine.restore(prefs.getString('${demoPrefixFor(demoAccountId)}state'))!;
       final id = state.deals.last['id'] as String;
       final screens = <String, String>{
@@ -213,7 +227,7 @@ void main() {
       };
       for (final screen in screens.entries) {
         await go(screen.value);
-        expect(find.byKey(const Key('demo-banner')), findsNothing);
+        expect(find.byKey(const Key('demo-banner')), findsOneWidget);
         await capture(screen.key);
         await capturePageScroll(screen.key);
       }
@@ -304,6 +318,74 @@ void main() {
       expect(tester.takeException(), isNull);
       await expectLater(find.byKey(boundary),
         matchesGoldenFile('candidates/${viewport.key}-26-component-states.png'));
+      await tester.pumpWidget(const SizedBox());
+    });
+    testWidgets('capture actual isolated gallery ${viewport.key}', (tester) async {
+      tester.view.physicalSize = viewport.value;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const galleryRoot = ValueKey('gallery-root-capture');
+      await tester.pumpWidget(const RepaintBoundary(key: galleryRoot, child: InvestorComponentGallery()));
+      final cubit = tester.element(find.byType(MaterialApp)).read<GalleryCubit>();
+      await tester.runAsync(() async {
+        for (final art in InvestorIllustration.values) {
+          await precacheImage(AssetImage(InvestorHeroArt.assetPath(art)),
+            tester.element(find.byType(Scaffold).first));
+        }
+      });
+      await tester.pump(const Duration(milliseconds: 250));
+      await expectLater(find.byKey(galleryRoot), matchesGoldenFile(
+        'candidates/${viewport.key}-gallery-controls.png'));
+      for (final section in GallerySection.values) {
+        cubit.change(section: section, reduced: true,
+          width: viewport.key == 'mobile' ? 390 : 1200);
+        await tester.pump();
+        await tester.runAsync(() async {
+          for (final art in InvestorIllustration.values) {
+            await precacheImage(AssetImage(InvestorHeroArt.assetPath(art)),
+              tester.element(find.byType(Scaffold).first));
+          }
+        });
+        await tester.pump(const Duration(milliseconds: 250));
+        final preview = find.byKey(const Key('gallery-preview'));
+        await tester.ensureVisible(preview);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await expectLater(preview, matchesGoldenFile(
+          'candidates/${viewport.key}-gallery-${section.name}.png'));
+      }
+      for (final section in [GallerySection.cards, GallerySection.shipment, GallerySection.financial]) {
+        cubit.change(section: section, dark: true, arabic: true, rtl: true, scale: 2, reduced: true);
+        await tester.pumpAndSettle();
+        final preview = find.byKey(const Key('gallery-preview'));
+        await tester.ensureVisible(preview);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await expectLater(preview, matchesGoldenFile(
+          'candidates/${viewport.key}-gallery-mint-rtl-${section.name}.png'));
+      }
+      // Independent appearance and state captures, not only coupled Mint/RTL.
+      for (final fixture in [
+        (name: 'dark-en-ltr-demo', section: GallerySection.cards, dark: true, arabic: false, rtl: false, demo: true, scale: 1.0, state: GalleryState.ready),
+        (name: 'light-ar-rtl-large', section: GallerySection.navigation, dark: false, arabic: true, rtl: true, demo: false, scale: 2.0, state: GalleryState.ready),
+        (name: 'light-en-ltr-115', section: GallerySection.navigation, dark: false, arabic: false, rtl: false, demo: false, scale: 1.15, state: GalleryState.ready),
+        (name: 'loading-buttons', section: GallerySection.buttons, dark: false, arabic: false, rtl: false, demo: false, scale: 1.0, state: GalleryState.loading),
+        (name: 'error-feedback', section: GallerySection.feedback, dark: false, arabic: false, rtl: false, demo: true, scale: 1.0, state: GalleryState.error),
+        (name: 'restricted-feedback', section: GallerySection.feedback, dark: true, arabic: false, rtl: false, demo: false, scale: 1.0, state: GalleryState.restricted),
+      ]) {
+        cubit.change(section: fixture.section, dark: fixture.dark,
+          arabic: fixture.arabic, rtl: fixture.rtl, demo: fixture.demo,
+          scale: fixture.scale, sampleState: fixture.state, reduced: true);
+        await tester.pump();
+        // Loading deliberately animates: never pumpAndSettle that state.
+        await tester.pump(const Duration(milliseconds: 250));
+        final preview = find.byKey(const Key('gallery-preview'));
+        await tester.ensureVisible(preview);
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: fixture.name);
+        await expectLater(preview, matchesGoldenFile(
+          'candidates/${viewport.key}-gallery-${fixture.name}.png'));
+      }
       await tester.pumpWidget(const SizedBox());
     });
   }

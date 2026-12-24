@@ -106,18 +106,20 @@ class _TopUpView extends StatelessWidget {
             BlocListener<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
               listener: (context, state) {
                 if (state is ReadReady<TopUpHistory>) {
-                  context.read<TopUpCubit>().acknowledgeRefresh();
+                  context.read<TopUpCubit>().reconcile(state.value);
                 }
               },
               child:
                   BlocBuilder<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
                     builder: (context, state) {
-                      final page = state is ReadReady<TopUpHistory>
-                          ? state.value
-                          : null;
-                      final instructions = page?.instructions;
-                      if (page == null ||
-                          !page.initiationEnabled ||
+                      // Loading and failure are reported with the history
+                      // below; neither means payments are switched off.
+                      if (state is! ReadReady<TopUpHistory>) {
+                        return const SizedBox.shrink();
+                      }
+                      final page = state.value;
+                      final instructions = page.instructions;
+                      if (!page.initiationEnabled ||
                           instructions == null) {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,6 +153,7 @@ class _TopUpView extends StatelessWidget {
             ScreenButton(
               label: InvestorStrings.of(context).manageBankAccounts,
               illustration: ShehnatArt.bank,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () {
                 if (!current()) return;
                 context.go('/profile/bank-accounts');
@@ -257,6 +260,7 @@ class _TopUpView extends StatelessWidget {
                                     .loadOlderPaymentRequests
                               : InvestorStrings.of(context)
                                     .retryOlderPaymentRequests,
+                          variant: ShehnatButtonVariant.secondary,
                           onPressed: loadingMore
                               ? null
                               : () {
@@ -273,6 +277,7 @@ class _TopUpView extends StatelessWidget {
             const SizedBox(height: 16),
             ScreenButton(
               label: InvestorStrings.of(context).refreshHistory,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () {
                 if (!current()) return;
                 context.read<ReadBloc<TopUpHistory>>().add(
@@ -284,6 +289,7 @@ class _TopUpView extends StatelessWidget {
             ScreenButton(
               label: InvestorStrings.of(context).returnToWallet,
               illustration: ShehnatArt.wallet,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () {
                 if (!current()) return;
                 refreshWallet();
@@ -330,9 +336,33 @@ class _TransferRequest extends StatelessWidget {
           final local = state.receipt;
           final hidden =
               local != null && page.items.any((item) => item.id == local.id);
+          final shown =
+              open != null || (local != null && !hidden);
+          final step = open?.status == 'review' ? 2 : (shown ? 1 : 0);
+          final copy = InvestorStrings.of(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(copy.usdWireOnly),
+              const SizedBox(height: ShehnatSpace.space1),
+              ShehnatStepper(
+                steps: [
+                  for (final (i, title) in [
+                    copy.depositStepReference,
+                    copy.depositStepSend,
+                    copy.depositStepCheck,
+                  ].indexed)
+                    ShehnatMilestone(
+                      title: title,
+                      state: i < step
+                          ? ShehnatStepState.done
+                          : i == step
+                          ? ShehnatStepState.current
+                          : ShehnatStepState.upcoming,
+                    ),
+                ],
+              ),
+              const SizedBox(height: ShehnatSpace.space2),
               InvestorArtPanel(
                 title: InvestorStrings.of(context).infoBankInstructions,
                 illustration: ShehnatArt.bank,

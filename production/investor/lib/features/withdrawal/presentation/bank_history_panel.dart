@@ -47,6 +47,7 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
           label: _open
               ? InvestorStrings.of(context).closeAccountHistory
               : InvestorStrings.of(context).viewFullAccountHistory,
+          variant: ShehnatButtonVariant.secondary,
           onPressed: () => setState(() => _open = !_open),
         ),
         if (_open)
@@ -133,6 +134,7 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
                             ScreenButton(
                               label: InvestorStrings.of(context)
                                   .loadOlderAccountEvents,
+                              variant: ShehnatButtonVariant.secondary,
                               onPressed: state.loadingMore
                                   ? null
                                   : () => bloc.add(const ReadMoreRequested()),
@@ -141,6 +143,7 @@ class _BankHistoryPanelState extends State<BankHistoryPanel> {
                         ScreenButton(
                           label: InvestorStrings.of(context)
                               .refreshAccountHistory,
+                          variant: ShehnatButtonVariant.secondary,
                           onPressed: () => bloc.add(const ReadRequested()),
                         ),
                       ],

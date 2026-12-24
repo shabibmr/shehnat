@@ -120,6 +120,9 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
             data != null &&
             data.canRequest &&
             context.watch<AccessBloc>().state.canOpenWalletCommands;
+        final recorded = data?.history.items
+            .where((item) => item.id == state.receipt?.id)
+            .firstOrNull;
         return ScaffoldPage(
           illustration: ShehnatArt.withdraw,
           screenId: 'WAL-05',
@@ -149,6 +152,23 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                         ),
                       ],
                     ),
+                    // Amount and state come from the server's own record.
+                    if (recorded != null) ...[
+                      ShehnatMetricGroup(
+                        maxColumns: 1,
+                        items: [
+                          ShehnatDisplayValue(
+                            InvestorStrings.of(context).infoRequestAmount,
+                            usdFromCents(recorded.amountCents),
+                            numeric: true,
+                          ),
+                        ],
+                      ),
+                      Text(
+                        InvestorStrings.of(context)
+                            .statusHold(recorded.status, recorded.holdStatus),
+                      ),
+                    ],
                     ShehnatCallout(
                       message: InvestorStrings.of(context)
                           .requestSubmittedForReview,
@@ -185,7 +205,15 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                   usdFromCents(data.wallet.walletBalanceCents),
                   numeric: true,
                 ),
+                metrics: [
+                  ShehnatDisplayValue(
+                    InvestorStrings.of(context).withdrawalHold,
+                    usdFromCents(data.wallet.withdrawalHoldCents),
+                    numeric: true,
+                  ),
+                ],
               ),
+              Text(InvestorStrings.of(context).holdsNotAvailable),
               if (!data.options.enabled)
                 ShehnatCallout(
                   message: InvestorStrings.of(context)
@@ -206,6 +234,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                 ScreenButton(
                   label: InvestorStrings.of(context).manageBankAccounts,
                   illustration: ShehnatArt.bank,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed:
                       state.busy ||
                           !context
@@ -223,10 +252,11 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                           }
                         },
                 ),
-              ],
+              ] else ...[
               if (data.options.hasMoreBanks)
                 ScreenButton(
                   label: InvestorStrings.of(context).loadMoreVerifiedBanks,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed: state.busy ? null : cubit.loadMoreBanks,
                 ),
               const SizedBox(height: ShehnatSpace.space2),
@@ -272,9 +302,11 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                     ? () => _review(cubit, data, bank)
                     : null,
               ),
+              ],
             ],
             ScreenButton(
               label: InvestorStrings.of(context).refreshWithdrawalInformation,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: state.busy ? null : cubit.load,
             ),
             if (data != null) ...[
@@ -341,6 +373,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
               if (data.history.canLoadMore)
                 ScreenButton(
                   label: InvestorStrings.of(context).loadOlderWithdrawals,
+                  variant: ShehnatButtonVariant.secondary,
                   onPressed: state.busy ? null : cubit.loadMore,
                 )
               else if (data.history.hasMore)

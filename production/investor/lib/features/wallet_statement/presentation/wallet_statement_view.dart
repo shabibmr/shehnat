@@ -23,22 +23,10 @@ import 'bloc/wallet_statement_event.dart';
 import 'bloc/wallet_statement_state.dart';
 import 'statement_totals_panel.dart';
 
-class WalletStatementView extends StatefulWidget {
-  const WalletStatementView({
-    super.key,
-    required this.bloc,
-    this.onExport,
-    this.quietForKyc = false,
-  });
+// Shareable widgets each live in a separately named part file.
+part 'widget_parts/wallet_statement_view.dart';
+part 'widget_parts/recent_wallet_activity_view.dart';
 
-  /// Another part of the screen already asks for KYC.
-  final bool quietForKyc;
-  final WalletStatementBloc bloc;
-  final Future<List<int>> Function(String from, String through, String format)?
-  onExport;
-  @override
-  State<WalletStatementView> createState() => _WalletStatementViewState();
-}
 
 class _WalletStatementViewState extends State<WalletStatementView> {
   late final _from = TextEditingController(
@@ -317,67 +305,6 @@ class _WalletStatementViewState extends State<WalletStatementView> {
       );
 }
 
-class RecentWalletActivityView extends StatelessWidget {
-  const RecentWalletActivityView({
-    super.key,
-    required this.bloc,
-    required this.onViewStatement,
-    this.quietForKyc = false,
-  });
-
-  /// Another part of the screen already asks for KYC.
-  final bool quietForKyc;
-
-  final WalletStatementBloc bloc;
-  final VoidCallback onViewStatement;
-
-  @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<WalletStatementBloc, WalletStatementState>(
-        bloc: bloc,
-        builder: (context, state) =>
-            quietForKyc && refusedForKyc(context, state.error)
-            ? const SizedBox.shrink()
-            : InvestorArtPanel(
-                title: InvestorStrings.of(context).recentWalletActivity,
-                illustration: ShehnatArt.wallet,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (state.loading)
-                      const InvestorLoading(showLabel: false)
-                    else if (refusedForKyc(context, state.error))
-                      const KycRequired()
-                    else if (state.error case final error?) ...[
-                      InvestorNotice(
-                        lead: InvestorStrings.of(context)
-                            .unableToLoadWalletActivity,
-                        message: participationError(error),
-                      ),
-                      ShehnatButton(
-                        label: InvestorStrings.of(context).retryWalletActivity,
-                        onPressed: () =>
-                            bloc.add(const WalletStatementRefreshRequested()),
-                      ),
-                    ] else if (state.items.isEmpty)
-                      ShehnatEmptyState(
-                        illustration: ShehnatArt.wallet,
-                        title: InvestorStrings.of(context)
-                            .noRecordedWalletActivity,
-                      )
-                    else
-                      for (final item in state.items)
-                        _PostedWalletRow(item: item),
-                    ShehnatButton(
-                      label: InvestorStrings.of(context).viewWalletStatement,
-                      variant: ShehnatButtonVariant.secondary,
-                      onPressed: onViewStatement,
-                    ),
-                  ],
-                ),
-              ),
-      );
-}
 
 class _PostedWalletRow extends StatelessWidget {
   const _PostedWalletRow({required this.item});
@@ -386,7 +313,7 @@ class _PostedWalletRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InvestorLedgerRow(
-    label: item.kind.replaceAll('_', ' '),
+    label: InvestorStrings.of(context).recordLabel(item.kind),
     cents: item.amountCents,
     timestampLabel: InvestorStrings.of(context).posted,
     currency: 'USD',

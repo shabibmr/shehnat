@@ -1,5 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
+import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
@@ -10,6 +14,49 @@ import 'participation_test.dart' show start, review, click;
 import 'information_assertions.dart';
 
 void main() {
+  testWidgets('illustrated detail retains approved financial facts and no writes', (
+    tester,
+  ) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    final art = find.byKey(const Key('opportunity-detail-art'));
+    expect(art, findsOneWidget);
+    expect(tester.widget<InvestorHeroArt>(art).illustration,
+      InvestorIllustration.ship);
+    expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
+    expect(find.text('Understand the risk'), findsOneWidget);
+    expect(find.text('Investor profit share'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-investment-calculator')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('investment-calculator')), findsOneWidget);
+    expect(f.writes, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (status, remaining, reason) in [
+    ('live', '0', 'Funding is full.'),
+    ('expired', '80000', 'The funding period has expired.'),
+    ('cancelled', '80000', 'This opportunity was cancelled.'),
+    ('sold', '80000', 'Goods have been sold; funding is closed.'),
+  ]) {
+    testWidgets('closed listing $status/$remaining exposes reason without action', (tester) async {
+      final f = InvestorFixture()
+        ..participationListingOverrides = {
+          'status': status,
+          'remaining_cents': remaining,
+          if (remaining == '0') 'raised_cents': '100000',
+        };
+      final router = await start(tester, f);
+      router.go('/shipments/$fixtureListingId');
+      await tester.pumpAndSettle();
+      expect(find.text(reason), findsWidgets);
+      expect(find.byKey(const Key('open-investment-calculator')), findsNothing);
+      expect(f.writes, 0);
+    });
+  }
+
   testWidgets(
     'discovery searches beyond the first page without manually loading it',
     (tester) async {
@@ -30,6 +77,49 @@ void main() {
       expect(fixture.discoveryQueries.last, {'q': 'Second'});
     },
   );
+  testWidgets('silent discovery refresh invalidates forbidden cached reads', (tester) async {
+    final f = InvestorFixture()..discoveryHasMore = true;
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    final control = find.byKey(const Key('discovery-filters'));
+    final bloc = tester.element(control).read<DiscoveryBloc>();
+    expect(bloc.state.data, isNotNull);
+    f.intercept = (request) async => request.url.path == '/api/v1/listings'
+        ? http.Response('{"code":"forbidden"}', 403)
+        : null;
+    bloc.add(const DiscoveryRefreshRequested(silent: true));
+    await tester.pumpAndSettle();
+    expect(bloc.state.data, isNull);
+    expect(bloc.state.forbidden, isTrue);
+    expect(bloc.state.loadingMore, isFalse);
+    expect(find.text('Agricultural goods'), findsNothing);
+    expect(f.writes, 0);
+  });
+
+  testWidgets('transient silent refresh exposes retry and blocks stale paging', (tester) async {
+    final f = InvestorFixture()..discoveryHasMore = true;
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    final bloc = tester.element(find.byKey(const Key('discovery-filters'))).read<DiscoveryBloc>();
+    f.listingsFailure = true;
+    bloc.add(const DiscoveryRefreshRequested(silent: true));
+    await tester.pumpAndSettle();
+    expect(bloc.state.refreshFailed, isTrue);
+    expect(bloc.state.data, isNotNull);
+    final reads = f.listingReads;
+    bloc.add(const DiscoveryMoreRequested());
+    await tester.pumpAndSettle();
+    expect(f.listingReads, reads);
+    f.listingsFailure = false;
+    bloc.add(const DiscoveryRefreshRequested());
+    await tester.pumpAndSettle();
+    expect(bloc.state.refreshFailed, isFalse);
+    expect(bloc.state.data, isNotNull);
+    expect(f.writes, 0);
+  });
+
   testWidgets('dashboard shows exact loaded totals and partial-page warning', (
     tester,
   ) async {
@@ -42,7 +132,7 @@ void main() {
     expect(find.text('Withdrawal holds'), findsNothing);
   });
   testWidgets(
-    'dashboard uses account-wide status counts with more holdings available',
+    'account-wide status counts are on Investments with more holdings available',
     (tester) async {
       final f = InvestorFixture()
         ..portfolioHasMore = true
@@ -52,10 +142,12 @@ void main() {
           'holdingCount': '5',
           'statusCounts': {'live': '2', 'completed': '2', 'other': '1'},
         };
-      await start(tester, f);
-      expectMetric(tester, 'Active', '2');
-      expectMetric(tester, 'Completed', '2');
-      expectMetric(tester, 'Other', '1');
+      final router = await start(tester, f);
+      expect(find.text('Other'), findsNothing);
+      router.go('/portfolio');
+      await tester.pumpAndSettle();
+      expectMetric(tester, 'Active holdings', '2');
+      expectMetric(tester, 'Completed holdings', '2');
     },
   );
   testWidgets('dashboard distinguishes posted loss from projected proceeds', (
@@ -63,6 +155,14 @@ void main() {
   ) async {
     final f = InvestorFixture()..statementJourney = true;
     await start(tester, f);
+    // Home gives the result once; the rest is on the settlement page.
+    expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
+    expect(find.text('Posted capital'), findsNothing);
+    final link = find.text('View posted settlements');
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pumpAndSettle();
     expectMetric(tester, 'Posted capital', r'$50.00');
     expectMetric(tester, 'Posted profit / loss', r'-$1.01');
     expectMetric(tester, 'Recorded payout', r'$48.99');
@@ -156,7 +256,7 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
-      expectMetric(tester, 'Expected cost', r'$1000.00');
+      expectMetric(tester, 'Expected cost', r'$1,000.00');
       expectMetric(tester, 'Recorded paid expenses', r'$10.00');
       expectMetric(tester, 'Recorded received sales', r'$0.00');
       expect(f.writes, 0);
@@ -174,7 +274,7 @@ void main() {
     expect(find.text('Agricultural goods'), findsOneWidget);
     final before = f.listingReads;
     await review(tester, router);
-    await click(tester, 'Confirm contribution');
+    await click(tester, 'Confirm investment');
     expect(f.writes, 1);
     router.go('/shipments');
     await tester.pumpAndSettle();

@@ -32,14 +32,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(r'$11,128.00'), findsOneWidget);
     expect(find.text('11.28%'), findsOneWidget);
-    await tester.enterText(field, '25000');
+    final preset = find.text(r'$25,000.00');
+    await tester.ensureVisible(preset);
+    await tester.tap(preset);
     await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '25000.00');
+    expect(cubit.state.amount, '25000.00');
     expect(find.text(r'$27,820.00'), findsOneWidget);
     final loss = find.text('20% trading loss');
     await tester.ensureVisible(loss);
     await tester.tap(loss);
     await tester.pumpAndSettle();
     expect(find.text('-20.00%'), findsOneWidget);
+    // Loss and profit stay side by side whichever scenario is selected.
+    final both = tester.widgetList<ShehnatMetricGroup>(find.byType(ShehnatMetricGroup))
+        .expand((group) => group.items)
+        .where((item) => item.label.startsWith('If sales')).toList();
+    expect([for (final item in both) (item.value, item.metadata)],
+        [(r'$2,820.00', 'Profit'), (r'-$5,000.00', 'Loss')]);
     expect(find.text(r'$20,000.00'), findsWidgets);
     await tester.ensureVisible(field);
     await tester.enterText(field, '40000.01');

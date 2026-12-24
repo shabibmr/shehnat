@@ -30,7 +30,6 @@ void main() {
     expect(find.text('Posted profit / loss'), findsNothing);
     final holding = find.byKey(const Key('dashboard-operational-$fixtureListingId'));
     expect(find.descendant(of: holding, matching: find.text('Agricultural goods')), findsOneWidget);
-    expect(find.descendant(of: holding, matching: find.text('Completion date unavailable.')), findsOneWidget);
   });
 
   testWidgets('refreshed funding limits disable a new confirmation',
@@ -44,8 +43,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Current funding or eligibility changed'), findsOneWidget);
     expect(find.text('The amount exceeds the remaining funding.'), findsOneWidget);
-    await reveal(tester, find.text('Confirm contribution'));
-    await tester.tap(find.text('Confirm contribution'));
+    await reveal(tester, find.text('Confirm investment'));
+    await tester.tap(find.text('Confirm investment'));
     await tester.pumpAndSettle();
     expect(fixture.postedKeys, isEmpty);
     expect(fixture.store.entries, isEmpty);
@@ -70,10 +69,10 @@ void main() {
     await reveal(tester, find.byType(Checkbox));
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    await click(tester, 'Retry same contribution');
+    await click(tester, 'Retry same investment');
     expect(fixture.postedKeys, [saved.key]);
     expect(fixture.postedReviews.single, saved.review!.toJson());
-    expect(find.text('Contribution confirmed'), findsOneWidget);
+    expect(find.text('Investment confirmed'), findsOneWidget);
   });
 
   test('malformed discovery continuation invalidates loaded opportunities',

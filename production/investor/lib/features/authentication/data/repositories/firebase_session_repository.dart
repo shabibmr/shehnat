@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 
@@ -8,13 +9,15 @@ import '../../domain/repositories/session_repository.dart';
 import '../token_refresh.dart';
 import '../logout_recovery.dart';
 import '../restore_failure.dart';
+import '../sign_in_failure.dart';
 
 /// Firebase retains the provider session. The backend remains the authority
 /// for customer account identity and eligibility.
-final class FirebaseSessionRepository implements InvestorRegistrationRepository {
-  FirebaseSessionRepository(this._auth, this._baseUrl) : _observedUid = _auth.currentUser?.uid;
+final class FirebaseSessionRepository implements InvestorRegistrationRepository, EmailSessionRepository {
+  FirebaseSessionRepository(this._auth, this._baseUrl, {this._httpClient}) : _observedUid = _auth.currentUser?.uid;
   final FirebaseAuth _auth;
   final String _baseUrl;
+  final http.Client? _httpClient;
   static const _storage = FlutterSecureStorage();
   static const _logoutKey = 'investor.firebase.logout_pending';
   String? _observedUid;
@@ -80,17 +83,101 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
           'web-context-canceled', 'canceled', 'cancelled'}.contains(error.code)) {
         throw const GoogleSignInCancelled();
       }
-      rethrow;
+      throw signInFailureFor(error) ?? error;
     }
     final user = result.user;
     if (user == null) throw StateError('No identity returned');
-    return _verify(user);
+    return _verifyInteractive(user);
   }
 
-  Future<SessionAccount> _verify(User user) async {
+  @override
+  Future<SessionAccount> signInWithEmail({required String email, required String password}) async {
+    await _logout.recoverIfPending();
+    final result = await _provider(() => _auth.signInWithEmailAndPassword(email: email, password: password));
+    final user = result.user;
+    if (user == null) throw StateError('No identity returned');
+    return _verifyInteractive(user);
+  }
+
+  @override
+  Future<void> registerWithEmail({required String email, required String password}) async {
+    await _logout.recoverIfPending();
+    final result = await _provider(() => _auth.createUserWithEmailAndPassword(email: email, password: password));
+    final user = result.user;
+    if (user == null) throw StateError('No identity returned');
+    var sendFailed = false;
+    try {
+      await user.sendEmailVerification();
+    } catch (_) {
+      // The login exists. The person can ask for the email again.
+      sendFailed = true;
+    }
+    throw EmailConfirmationRequired(user.uid, user.email ?? email, sendFailed: sendFailed);
+  }
+
+  @override
+  Future<void> resendEmailConfirmation(String providerUid) =>
+      _provider(_currentUser(providerUid).sendEmailVerification);
+
+  @override
+  Future<SessionAccount> checkEmailConfirmation(String providerUid) =>
+      _verifyInteractive(_currentUser(providerUid));
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (error) {
+      // Never tell the caller whether this address has an account.
+      if (const {'user-not-found', 'user-disabled'}.contains(error.code)) return;
+      throw signInFailureFor(error) ?? error;
+    }
+  }
+
+  User _currentUser(String uid) {
+    final user = _auth.currentUser;
+    if (user == null || !_current(uid, _generation)) throw const SessionRevoked();
+    return user;
+  }
+
+  Future<T> _provider<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on FirebaseAuthException catch (error) {
+      throw signInFailureFor(error) ?? error;
+    }
+  }
+
+  /// Turns known refusals after a tap into reasons the person can act on.
+  /// Restore keeps its own handling and never uses this.
+  Future<SessionAccount> _verifyInteractive(User user) async {
+    try {
+      return await _verify(user);
+    } on Exception catch (error) {
+      throw signInFailureFor(error) ?? error;
+    }
+  }
+
+  /// A password login must confirm its address before it can open a session.
+  Future<User> _confirmed(User user) async {
+    if (user.emailVerified || !user.providerData.every((info) => info.providerId == 'password')) {
+      return user;
+    }
+    // The cached record does not learn about a confirmation by itself. The
+    // provider may announce this same login while it reloads, so compare the
+    // identity here; AuthBloc still rejects any switch in between.
+    await user.reload();
+    final fresh = _auth.currentUser;
+    if (_logout.pending || fresh == null || fresh.uid != user.uid) throw const SessionRevoked();
+    if (!fresh.emailVerified) throw EmailConfirmationRequired(fresh.uid, fresh.email ?? '');
+    return fresh;
+  }
+
+  Future<SessionAccount> _verify(User signedIn) async {
+    final user = await _confirmed(signedIn);
     final generation = _generation;
     final token = await _tokenFor(user.uid, force: true);
-    final client = ApiClient(baseUrl: _baseUrl, token: token)..bindSessionGuard(() => _current(user.uid,generation));
+    final client = ApiClient(baseUrl: _baseUrl, token: token, httpClient: _httpClient)..bindSessionGuard(() => _current(user.uid,generation));
     try {
       final account = Account.fromJson(await InvestorApi(client).me());
       if (!_current(user.uid,generation)) {
@@ -121,7 +208,7 @@ final class FirebaseSessionRepository implements InvestorRegistrationRepository 
   Future<SessionAccount> registerInvestor({required String providerUid, required String firstName, required String displayName}) async {
     final generation = _generation;
     final token = await _tokenFor(providerUid, force: true);
-    final client = ApiClient(baseUrl: _baseUrl, token: token)..bindSessionGuard(() => _current(providerUid,generation));
+    final client = ApiClient(baseUrl: _baseUrl, token: token, httpClient: _httpClient)..bindSessionGuard(() => _current(providerUid,generation));
     try {
       final eligibility = await client.getJson('/api/v1/auth/registration-eligibility');
       if (!_current(providerUid,generation)) throw const SessionRevoked();

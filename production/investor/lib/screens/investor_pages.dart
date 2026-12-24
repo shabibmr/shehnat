@@ -35,6 +35,8 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
+import 'package:shehnat_investor/features/kyc/presentation/verification_status_card.dart';
+import 'package:shehnat_investor/models/records.dart';
 
 class KycStatusPage extends StatelessWidget {
   const KycStatusPage({super.key});
@@ -79,13 +81,21 @@ class _KycStatusView extends StatelessWidget {
             ReadReady<RegistrationStates>(:final value) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InvestorCompactPanel(
+                VerificationStatusCard(
                   title: InvestorStrings.of(context).infoApplicationStatus,
-                  child: StatusLine(
-                    label: InvestorStrings.of(context).identityVerification(
-                      registrationStatusLabel(value.party.kycStatus),
-                    ),
+                  label: InvestorStrings.of(context).identityVerification(
+                    registrationStatusLabel(effectiveVerificationStatus(value)),
                   ),
+                  status: effectiveVerificationStatus(value),
+                  restricted: value.party.status != 'active',
+                  reason: switch (value.applications.firstOrNull) {
+                    KycApplication(:final status, :final decisionReason)
+                        when (status == 'returned' || status == 'rejected') &&
+                            status == effectiveVerificationStatus(value) =>
+                      decisionReason,
+                    _ => null,
+                  },
+                  onOpenApplication: () => context.push('/kyc'),
                 ),
                 if (value.applications.isEmpty)
                   ShehnatEmptyState(
@@ -93,26 +103,13 @@ class _KycStatusView extends StatelessWidget {
                         .noIdentityApplicationHasBeen,
                     illustration: ShehnatArt.verification,
                   ),
-                for (final item in value.applications)
+                for (final item in value.applications.skip(1))
                   Padding(
                     padding: const EdgeInsets.only(top: ShehnatSpace.space1),
                     child: InvestorCompactPanel(
                       title: InvestorStrings.of(context).application,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          StatusLine(
-                            label: registrationStatusLabel(item.status),
-                          ),
-                          if ((item.status == 'returned' ||
-                                  item.status == 'rejected') &&
-                              item.decisionReason != null)
-                            InvestorNotice(
-                              message: item.decisionReason!,
-                              tone: ShehnatCalloutTone.attention,
-                            ),
-                          Text(registrationActionMessage(item)),
-                        ],
+                      child: StatusLine(
+                        label: registrationStatusLabel(item.status),
                       ),
                     ),
                   ),
@@ -129,6 +126,7 @@ class _KycStatusView extends StatelessWidget {
           ),
         ScreenButton(
           label: InvestorStrings.of(context).refreshStatus,
+          variant: ShehnatButtonVariant.secondary,
           onPressed: () {
             context.read<ReadBloc<RegistrationStates>>().add(
               const ReadRequested(),
@@ -193,6 +191,9 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 12),
+          ShehnatSectionHeader(
+            title: InvestorStrings.of(context).accountVerification,
+          ),
           BlocBuilder<AccessBloc, AccessState>(
             builder: (context, access) => StatusLine(
               label: access is AccessReady
@@ -206,45 +207,71 @@ class ProfilePage extends StatelessWidget {
           ),
           ScreenButton(
             label: InvestorStrings.of(context).refreshVerification,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () =>
                 context.read<AccessBloc>().add(const AccessRefreshRequested()),
           ),
           const ProfileDetails(),
           const SizedBox(height: ShehnatSpace.space2),
-          if (context.watch<AccessBloc>().state.canOpenWalletCommands)
+          if (context.watch<AccessBloc>().state.canOpenWalletCommands) ...[
+            ShehnatSectionHeader(
+              title: InvestorStrings.of(context).accountMoney,
+            ),
             ScreenButton(
               label: InvestorStrings.of(context).bankAccounts,
               illustration: ShehnatArt.bank,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () => context.push('/profile/bank-accounts'),
             ),
-          ScreenButton(
-            label: InvestorStrings.of(context).notifications,
-            illustration: ShehnatArt.notification,
-            onPressed: () => context.push('/profile/notifications'),
+          ],
+          const SizedBox(height: ShehnatSpace.space2),
+          ShehnatSectionHeader(
+            title: InvestorStrings.of(context).accountDocuments,
           ),
           ScreenButton(
             label: InvestorStrings.of(context).myDocuments,
             illustration: ShehnatArt.documents,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/profile/documents'),
           ),
-          const SizedBox(height: 12),
           ScreenButton(
             label: InvestorStrings.of(context).kycDocuments,
             illustration: ShehnatArt.documents,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/kyc'),
           ),
           ScreenButton(
             label: InvestorStrings.of(context).kycStatus,
             illustration: ShehnatArt.verification,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: () => context.push('/kyc/status'),
           ),
-          if (equityAccess)
+          if (equityAccess) ...[
+            const SizedBox(height: ShehnatSpace.space2),
+            ShehnatSectionHeader(
+              title: InvestorStrings.of(context).accountShareholder,
+            ),
             ScreenButton(
               label: InvestorStrings.of(context).equityDashboard,
               illustration: ShehnatArt.portfolio,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () => context.push('/profile/equity'),
             ),
+          ],
           const SizedBox(height: ShehnatSpace.space2),
+          ShehnatSectionHeader(
+            title: InvestorStrings.of(context).accountMessages,
+          ),
+          ScreenButton(
+            label: InvestorStrings.of(context).notifications,
+            illustration: ShehnatArt.notification,
+            variant: ShehnatButtonVariant.secondary,
+            onPressed: () => context.push('/profile/notifications'),
+          ),
+          const SizedBox(height: ShehnatSpace.space2),
+          ShehnatSectionHeader(
+            title: InvestorStrings.of(context).accountActivity,
+          ),
           const AccountActivityPanel(),
           RecentWalletActivityView(
             bloc: context.watch<FinancialScope>().recentWalletActivity,
@@ -252,14 +279,19 @@ class ProfilePage extends StatelessWidget {
             onViewStatement: () => context.go('/wallet'),
           ),
           const SizedBox(height: ShehnatSpace.space2),
+          ShehnatSectionHeader(
+            title: InvestorStrings.of(context).accountSession,
+          ),
           if (context.read<DemoControls?>() case final demo?) ...[
             ScreenButton(
               label: InvestorStrings.of(context).resetDemo,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: () => _confirmReset(context, demo),
             ),
             if (demo.signOut != null)
               ScreenButton(
                 label: InvestorStrings.of(context).signOut,
+                variant: ShehnatButtonVariant.secondary,
                 onPressed: demo.signOut,
               ),
           ] else

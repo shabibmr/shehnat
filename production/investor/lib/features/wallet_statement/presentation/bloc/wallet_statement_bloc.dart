@@ -1,7 +1,7 @@
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/features/authentication/domain/repositories/session_repository.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_errors.dart';
 import 'package:shehnat_investor/models/records.dart';
 
 import 'wallet_statement_event.dart';
@@ -138,18 +138,26 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
       emit(WalletStatementState(kind: kind, direction: direction, period: period,
         items: merged.values.toList(), nextCursor: next, totals: more ? current.totals : totals));
     } catch (error) {
-      if (!active() || quiet) return;
-      // Do not retain sensitive records after a session/authorization failure.
-      final denied = error is SessionRevoked ||
-          (period != null && error is FormatException) ||
-          (error is ApiException && (error.code == 'financial_snapshot_changed' || error.status == 404 || error.status == 409)) ||
-          (error is ApiException && (error.status == 401 || error.status == 403));
+      if (!active()) return;
+      final retain = canRetainRead(error);
+      if (quiet) {
+        if (!retain) {
+          emit(WalletStatementState(kind: kind, direction: direction, period: period, error: error));
+        } else if (state.loadingMore) {
+          // The refresh superseded that page request, so release its flag.
+          emit(WalletStatementState(kind: kind, direction: direction, period: period,
+            items: state.items, nextCursor: state.nextCursor, totals: state.totals));
+        }
+        return;
+      }
+      // Only a temporary failure of a later page keeps the records already shown.
+      final keep = more && retain;
       emit(WalletStatementState(kind: kind, direction: direction, period: period,
-        items: more && !denied ? existing : const [],
-        nextCursor: more && !denied ? cursor : null,
-        totals: more && !denied ? current.totals : null,
-        error: !more || denied ? error : null,
-        pageError: more && !denied ? error : null,
+        items: keep ? existing : const [],
+        nextCursor: keep ? cursor : null,
+        totals: keep ? current.totals : null,
+        error: keep ? null : error,
+        pageError: keep ? error : null,
       ));
     }
   }

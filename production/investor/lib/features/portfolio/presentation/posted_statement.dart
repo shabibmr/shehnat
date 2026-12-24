@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -6,6 +5,8 @@ import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+
+import 'posted_allocation_figures.dart';
 
 /// Posted capital, profit or loss, and payout. History rows stay hidden when
 /// they do not match the account statement.
@@ -54,6 +55,7 @@ class PostedSettlementView extends StatelessWidget {
                       usdFromCents(summary.payoutCents),
                       numeric: true,
                       total: true,
+                      metadata: copy.payoutMakeup,
                     ),
                   ],
                 ),
@@ -70,6 +72,7 @@ class PostedSettlementView extends StatelessWidget {
                       copy.infoPostedProfitLoss,
                       usdFromCents(summary.profitLossCents),
                       numeric: true,
+                      metadata: copy.profitOrLossWord(summary.profitLossCents),
                     ),
                     ShehnatDisplayValue(
                       copy.infoPostedAllocations,
@@ -113,40 +116,7 @@ class PostedSettlementView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShehnatMetricGroup(
-                      minimumCellWidth: 136,
-                      maxColumns: 1,
-                      items: [
-                        ShehnatDisplayValue(
-                          copy.infoRecordedPayout,
-                          usdFromCents(row.payoutCents),
-                          numeric: true,
-                          total: true,
-                        ),
-                      ],
-                    ),
-                    const Divider(),
-                    ShehnatMetricGroup(
-                      minimumCellWidth: 136,
-                      maxColumns: 2,
-                      items: [
-                        ShehnatDisplayValue(
-                          copy.infoCapital,
-                          usdFromCents(row.capitalCents),
-                          numeric: true,
-                        ),
-                        ShehnatDisplayValue(
-                          copy.infoProfitLoss,
-                          usdFromCents(row.profitLossCents),
-                          numeric: true,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: ShehnatSpace.space1),
-                    Text(
-                      formatInstantText(context, row.postedAt),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    PostedAllocationFigures(row),
                     if (onOpenHolding != null)
                       ShehnatButton(
                         label: InvestorStrings.of(context).viewContribution,

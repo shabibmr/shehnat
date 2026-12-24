@@ -17,7 +17,53 @@ final class _ActivitySourceCubit extends Cubit<AccountEventKind?> {
 }
 
 class AccountActivityPanel extends StatelessWidget {
-  const AccountActivityPanel({super.key});
+  const AccountActivityPanel({
+    super.key,
+    this.compact = false,
+    this.hideAmounts = false,
+  });
+
+  final bool compact;
+  final bool hideAmounts;
+
+  /// The page that holds this kind of record. The feed has no status.
+  static String _recordPage(AccountEventKind kind) => switch (kind) {
+    AccountEventKind.wallet => '/wallet',
+    AccountEventKind.topUpRequest => '/wallet/add',
+    AccountEventKind.withdrawalRequest => '/wallet/withdraw',
+    AccountEventKind.inbox => '/profile/notifications',
+  };
+
+  Widget _recent(BuildContext context, List<AccountEvent> events) {
+    final copy = InvestorStrings.of(context);
+    // The activity reader validates descending timestamp order.
+    final ordered = events;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ordered.isEmpty) ShehnatEmptyState(title: copy.emptyActivity),
+        for (final event in ordered.take(3))
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              key: ValueKey('home-activity-${event.kind.name}-${event.id}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(copy.activityLabel(event.kind)),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(formatInstant(context, event.occurredAt)),
+                  if (!hideAmounts && event.amountCents != null)
+                    Text(usdFromCents(event.amountCents!)),
+                ],
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go(_recordPage(event.kind)),
+            ),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,8 +79,9 @@ class AccountActivityPanel extends StatelessWidget {
         child: InvestorReadView(
           quietForKyc: true,
           bloc: scope.activity,
-          builder: (events) =>
-              BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
+          builder: (events) => compact
+              ? _recent(context, events)
+              : BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
                 builder: (context, source) {
                   final visible = events
                       .where((event) => source == null || event.kind == source)
@@ -83,14 +130,22 @@ class AccountActivityPanel extends StatelessWidget {
                         Text(InvestorStrings().noMatchingEventsInThis),
                       for (final event in visible) ...[
                         const Divider(height: 1),
-                        if (event.amountCents case final amount?)
-                          ShehnatTransactionTile(
+                        Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            key: ValueKey(
+                              'activity-${event.kind.name}-${event.id}',
+                            ),
+                            onTap: () => context.go(_recordPage(event.kind)),
+                            child: event.amountCents != null
+                          ? ShehnatTransactionTile(
                             title: copy.activityLabel(event.kind),
-                            amount: copy.usd(usdAmountFromCents(amount)),
+                            amount: copy.usd(
+                              usdAmountFromCents(event.amountCents!),
+                            ),
                             timestamp: formatInstant(context, event.occurredAt),
                           )
-                        else
-                          Padding(
+                          : Padding(
                             padding: const EdgeInsets.symmetric(
                               vertical: ShehnatSpace.space1,
                             ),
@@ -105,6 +160,8 @@ class AccountActivityPanel extends StatelessWidget {
                               ],
                             ),
                           ),
+                          ),
+                        ),
                       ],
                       if (source == null ||
                           source == AccountEventKind.wallet ||

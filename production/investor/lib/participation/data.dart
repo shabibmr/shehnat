@@ -7,6 +7,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 import 'package:shehnat_investor/features/discovery/data/approved_listing_page.dart';
+import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
@@ -781,6 +782,9 @@ final class InvestorReadRepository {
 
   Future<String> unreadNotifications() async =>
       InboxPage.fromJson(await _api.notifications()).unreadCount;
+
+  Future<DiscoveryOptions> listingOptions() =>
+      DiscoveryRepository(_api).loadOptions();
 
   Future<List<ListingSummary>> listings() async =>
       readApprovedListingPage(await _api.listings()).$1;

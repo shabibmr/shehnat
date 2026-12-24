@@ -98,3 +98,37 @@ A01 authoritative KYC recovery (B03-09/10/15, REG-10/11/12, GAP-018): preserve s
 ### A01 exact-head engineering evidence — ac39face
 
 Investor run 49178298481/job 151284907099: strict analysis passed, 282/283 tests passed, all nine new A01 auth/KYC regressions individually passed (two auth, seven KYC). The sole failure is participation_test.dart:201 expecting the obsolete wallet pagination notice 'Unable to load older records'; runtime deliberately uses 'Unable to load more records' because reference ordering is not chronological. Correct assertion and additionally check retained posted row, exact cursor on failure/retry and cleared error. No production behavior or financial safeguards changed. Demo 49178298486/job 151284857864 passed; Deal Broker 49178298517 succeeded with non-applicable app builds; Android/iOS on 49178298530 pending at inspection. Full suite/Web and exact-head native verification remain open. Findings classifications unchanged; no skipped checks treated as passes.
+
+## Redesign reconciliation, 24 December 2026 (IR-18.01)
+
+Counted by script against the [redesign task register](redesign/TASK_REGISTER.md). This checks that nothing is unaccounted for; it does not change any disposition above, several of which predate the redesign work.
+
+| Set | Result |
+|---|---|
+| Product screens | 71 in this mapping, 71 in the register's trace table; none missing or extra |
+| Findings | 134 in the findings register, 134 in the trace table; none missing or extra |
+| Redesign tasks | 94 unique IDs |
+| Old IDs | 118: 76 kept their number, 32 moved to the keep-working checklist or screen gate, 10 `IR-P` IDs became CO-1–3 |
+
+The 18 parent tasks in [TASKS.md](../TASKS.md) map to the redesign groups below. A parent ID such as `INV-01` in this table is a parent task, not the product screen with the same ID.
+
+| Parent | Feature | Redesign tasks |
+|---|---|---|
+| INV-01 | Flutter BLoC architecture | IR-01, KEEP-02 |
+| INV-02 | Firebase and Google authentication | IR-04, KEEP-02 |
+| INV-03 | CI and HTTPS staging hosting | IR-18 |
+| INV-04 | Registration and legal consent | IR-04, KEEP-03 |
+| INV-05 | KYC form, evidence, submission | IR-05, KEEP-04 |
+| INV-06 | KYC status and access control | IR-03, IR-05 |
+| INV-07 | Profile | IR-12, KEEP-09 |
+| INV-08 | Dashboard and discovery | IR-06, IR-07 |
+| INV-09 | Participation hardening | IR-08, KEEP-05 |
+| INV-10 | Portfolio and returns | IR-09, KEEP-07 |
+| INV-11 | Wallet statements | IR-10, KEEP-08 |
+| INV-12 | Add funds | IR-10, KEEP-08 |
+| INV-13 | Bank accounts and withdrawals | IR-10, KEEP-08 |
+| INV-14 | Inbox and delivery | IR-11, KEEP-09 |
+| INV-15 | Equity and Treasury | IR-13, KEEP-10 |
+| INV-16 | Demo | IR-15, KEEP-11 |
+| INV-17 | Design and accessibility | IR-02, IR-16, IR-17, screen gate |
+| INV-18 | Release acceptance | IR-18 |

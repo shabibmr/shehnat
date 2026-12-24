@@ -40,7 +40,18 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   bool _registrationQueued = false;
   AuthRegistrationRequired? _registrationOrigin;
   int? _registrationGeneration;
-  bool _googleQueued = false;
+  bool _interactiveQueued = false;
+
+  /// Commands started by a tap. Only one may be queued or running at a time.
+  static bool _interactive(AuthEvent event) => switch (event) {
+    AuthGoogleRequested() ||
+    AuthEmailSignInRequested() ||
+    AuthEmailRegistrationRequested() ||
+    AuthPasswordResetRequested() ||
+    AuthEmailConfirmationChecked() ||
+    AuthEmailConfirmationResent() => true,
+    _ => false,
+  };
 
   void _clearRegistrationIntent() {
     _registrationQueued = false;
@@ -102,9 +113,9 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
     // A registration command is bound to the identity state that queued it.
     if (isClosed) return;
-    if (event is AuthGoogleRequested) {
-      if (_googleQueued || _logoutRequested || _logoutPending) return;
-      _googleQueued = true;
+    if (_interactive(event)) {
+      if (_interactiveQueued || _logoutRequested || _logoutPending) return;
+      _interactiveQueued = true;
     }
     if (event is AuthRegistrationSubmitted) {
       final origin = state;
@@ -147,7 +158,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _handleEvent(event, emit);
     } finally {
-      if (event is AuthGoogleRequested) _googleQueued = false;
+      if (_interactive(event)) _interactiveQueued = false;
       if (event is AuthRegistrationSubmitted) _clearRegistrationIntent();
     }
   }
@@ -199,6 +210,7 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       final expected = switch (current) {
         AuthAuthenticated(:final account) => account.providerUid,
         AuthRegistrationRequired(:final providerUid) => providerUid,
+        AuthEmailConfirmationRequired(:final providerUid) => providerUid,
         _ => null,
       };
       if (expected != null && (repository.currentIdentity != expected || _publishedGeneration != _identityGeneration)) {
@@ -242,6 +254,10 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
       return;
     }
+    if (event is AuthEmailConfirmationChecked || event is AuthEmailConfirmationResent) {
+      await _handleConfirmation(event, emit, generation);
+      return;
+    }
     emit(const AuthLoading());
     try {
       switch (event) {
@@ -266,6 +282,32 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
             return;
           }
           _publishAccount(await repository.signInWithGoogle(),emit,generation,allowIdentityChange:true);
+        case AuthEmailSignInRequested(:final email, :final password):
+          final repository = _repository;
+          if (repository is! EmailSessionRepository) {
+            throw const SignInFailure(SignInFailureReason.methodUnavailable);
+          }
+          _publishAccount(
+            await repository.signInWithEmail(email: email.trim(), password: password),
+            emit, generation, allowIdentityChange: true);
+        case AuthEmailRegistrationRequested(:final email, :final password):
+          final repository = _repository;
+          if (repository is! EmailSessionRepository) {
+            throw const SignInFailure(SignInFailureReason.methodUnavailable);
+          }
+          await repository.registerWithEmail(email: email.trim(), password: password);
+          emit(const AuthSignedOut());
+        case AuthPasswordResetRequested(:final email):
+          final repository = _repository;
+          if (repository is! EmailSessionRepository) {
+            throw const SignInFailure(SignInFailureReason.methodUnavailable);
+          }
+          await repository.sendPasswordReset(email.trim());
+          emit(const AuthPasswordResetSent());
+        case AuthEmailConfirmationChecked():
+          return;
+        case AuthEmailConfirmationResent():
+          return;
         case AuthRegistrationSubmitted():
           return;
         case AuthSessionRevoked():
@@ -286,7 +328,11 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
         logoutPending: true,
       ));
     } on SessionRevoked {
-      emit(const AuthSignedOut());
+      // A tap that ends in a refused login needs an explanation; an automatic
+      // restore or a requested sign-out does not.
+      emit(_interactive(event) && !_logoutRequested
+        ? AuthFailure(const InvestorStrings().signInEnded)
+        : const AuthSignedOut());
       // A provider may have switched while an old credential was checked.
       // Do not sign out a different provider identity on a stale exception.
       if(_repository is! ObservableGoogleSessionRepository) {
@@ -295,20 +341,75 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } on GoogleSignInCancelled {
       emit(const AuthSignedOut());
     } on RegistrationRequired catch (registration) {
-      if (!_validOutcome(registration.providerUid, generation, allowIdentityChange: true)) {
+      _publishRegistration(registration, emit, generation);
+    } on EmailConfirmationRequired catch (required) {
+      if (!_validOutcome(required.providerUid, generation, allowIdentityChange: true)) {
         emit(const AuthSignedOut());
       } else {
         _publishedGeneration = _identityGeneration;
-        emit(AuthRegistrationRequired(registration.providerUid));
+        emit(AuthEmailConfirmationRequired(required.providerUid, required.email,
+          error: required.sendFailed ? const InvestorStrings().confirmationNotSent : null));
       }
-    } catch (_) {
+    } catch (error) {
       // A failed restore never authenticates or needs a manual retry.
       // Pending logout and verified registration are handled separately.
       if (event is AuthRestoreRequested) {
         emit(const AuthSignedOut());
+      } else if (_logoutRequested) {
+        emit(const AuthSignedOut());
       } else {
-        emit(AuthFailure(const InvestorStrings().unableToCompleteTheSession));
+        emit(AuthFailure(_failureMessage(error)));
       }
+    }
+  }
+
+  void _publishRegistration(RegistrationRequired registration, Emitter<AuthState> emit, int generation) {
+    if (!_validOutcome(registration.providerUid, generation, allowIdentityChange: true)) {
+      emit(const AuthSignedOut());
+      return;
+    }
+    _publishedGeneration = _identityGeneration;
+    emit(AuthRegistrationRequired(registration.providerUid));
+  }
+
+  static String _failureMessage(Object error) {
+    const copy = InvestorStrings();
+    return error is SignInFailure
+        ? copy.signInFailure(error.reason.name)
+        : copy.unableToCompleteTheSession;
+  }
+
+  /// Check and resend keep the confirmation screen and its exact identity.
+  Future<void> _handleConfirmation(AuthEvent event, Emitter<AuthState> emit, int generation) async {
+    final current = state;
+    final repository = _repository;
+    if (current is! AuthEmailConfirmationRequired || repository is! EmailSessionRepository) return;
+    final uid = current.providerUid;
+    if (!_validOutcome(uid, _publishedGeneration)) {
+      emit(const AuthSignedOut());
+      return;
+    }
+    const copy = InvestorStrings();
+    void show({String? notice, String? error}) => emit(
+      _validOutcome(uid, generation)
+        ? AuthEmailConfirmationRequired(uid, current.email, notice: notice, error: error)
+        : const AuthSignedOut());
+    emit(AuthEmailConfirmationRequired(uid, current.email, submitting: true));
+    try {
+      if (event is AuthEmailConfirmationResent) {
+        await repository.resendEmailConfirmation(uid);
+        show(notice: copy.confirmationSentAgain);
+      } else {
+        _publishAccount(await repository.checkEmailConfirmation(uid), emit, generation);
+      }
+    } on RegistrationRequired catch (registration) {
+      _publishRegistration(registration, emit, generation);
+    } on EmailConfirmationRequired {
+      show(error: copy.emailStillUnconfirmed);
+    } on SessionRevoked {
+      emit(_logoutRequested ? const AuthSignedOut() : AuthFailure(copy.signInEnded));
+    } catch (error) {
+      show(error: _failureMessage(error));
     }
   }
 }

@@ -5,14 +5,42 @@ import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 void main() {
-  test('catalog is 17 investor screens plus 3 equity screens', () {
-    expect(investorScreens, hasLength(17));
+  test('catalog is 18 investor screens plus 3 equity screens', () {
+    expect(investorScreens, hasLength(18));
     expect(equityScreens, hasLength(3));
     final ids = [
       ...investorScreens,
       ...equityScreens,
     ].map((screen) => screen.id);
-    expect(ids.toSet(), hasLength(20));
+    expect(ids.toSet(), hasLength(21));
+    final paths = {
+      for (final screen in [...investorScreens, ...equityScreens])
+        screen.path: screen.destination,
+    };
+    expect(paths, {
+      '/welcome': ScreenDestination.entry,
+      '/login': ScreenDestination.entry,
+      '/register': ScreenDestination.onboarding,
+      '/kyc': ScreenDestination.onboarding,
+      '/kyc/status': ScreenDestination.onboarding,
+      '/home': ScreenDestination.home,
+      '/shipments': ScreenDestination.explore,
+      '/shipments/:id': ScreenDestination.explore,
+      '/shipments/:id/invest': ScreenDestination.explore,
+      '/portfolio': ScreenDestination.investments,
+      '/portfolio/:id': ScreenDestination.investments,
+      '/wallet': ScreenDestination.wallet,
+      '/wallet/add': ScreenDestination.wallet,
+      '/wallet/withdraw': ScreenDestination.wallet,
+      '/profile': ScreenDestination.account,
+      '/profile/bank-accounts': ScreenDestination.account,
+      '/profile/documents': ScreenDestination.account,
+      '/profile/notifications': ScreenDestination.account,
+      '/profile/equity': ScreenDestination.account,
+      '/profile/equity/capital': ScreenDestination.account,
+      '/profile/equity/treasury': ScreenDestination.account,
+    });
+    expect(screenById('PROF-03').path, '/profile/documents');
     expect(
       equityScreens.every((screen) => screen.group == ScreenGroup.equity),
       isTrue,

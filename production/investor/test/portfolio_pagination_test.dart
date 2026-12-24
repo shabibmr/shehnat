@@ -149,7 +149,7 @@ void main() {
     var calls = 0;
     final late = Completer<int>();
     final bloc = ReadBloc<int>(() async => 1, loadMore: (value) async {
-      if (++calls == 1) throw StateError('offline');
+      if (++calls == 1) throw TimeoutException('offline');
       return late.future;
     });
     addTearDown(bloc.close);

@@ -108,6 +108,34 @@ void main() {
     expect(selected,0);
   });
 
+  testWidgets('wide rail supports keyboard selection without touching the body', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    var selected = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: investorTheme(),
+      localizationsDelegates: const [InvestorStrings.delegate],
+      home: StatefulBuilder(builder: (context, setState) => AdaptiveInvestorShell(
+        selectedIndex: selected, labels: names,
+        onSelected: (i) => setState(() => selected = i),
+        body: const SizedBox.shrink(),
+      )),
+    ));
+    await tester.pumpAndSettle();
+    final focus = tester.widget<Focus>(find.byKey(const Key('investor-rail-keyboard')));
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    // Exercise the actual registered handler at the rail boundary.
+    expect(focus.onKeyEvent!(node, const KeyDownEvent(
+      physicalKey: PhysicalKeyboardKey.arrowDown,
+      logicalKey: LogicalKeyboardKey.arrowDown,
+      timeStamp: Duration.zero,
+    )), KeyEventResult.handled);
+    await tester.pumpAndSettle();
+    expect(selected, 1);
+  });
+
   testWidgets('switching shell branches preserves the original holding version and portfolio filters', (tester) async {
     final fixture = InvestorFixture();
     final router = await start(tester,fixture);

@@ -28,6 +28,28 @@ ThemeData shehnatLightTheme() => investorTheme();
 /// Modern V2 families, including headline amounts and navigation labels.
 ThemeData investorTheme({bool mint = false}) {
   final base = shehnatTheme(mint: mint);
+  // Investor-only accessible variants. Shared package and Deal Broker
+  // retain their existing palette until separately reviewed.
+  final original = mint ? ShehnatTokens.mint : ShehnatTokens.light;
+  final t = mint
+      ? original.copyWith(
+          inkMuted: const Color(0xFFCAE7D0),
+          lineStrong: const Color(0xFF8FC29E),
+          statusPositive: const Color(0xFFA0E6B2),
+          statusAttention: const Color(0xFFFFD588),
+          statusNegative: const Color(0xFFFFC8C0),
+        )
+      : original.copyWith(
+          inkMuted: const Color(0xFF58655D),
+          statusPositive: const Color(0xFF226540),
+          statusAttention: const Color(0xFF86520E),
+        );
+  OutlineInputBorder border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(ShehnatRadius.control),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
   final text = base.textTheme;
   final body = text.bodyMedium!;
   final title = text.titleLarge!;
@@ -40,6 +62,33 @@ ThemeData investorTheme({bool mint = false}) {
   );
   return base.copyWith(
     textTheme: complete,
+    extensions: [t],
+    colorScheme: base.colorScheme.copyWith(
+      onSurfaceVariant: t.inkMuted,
+      outline: t.lineStrong,
+      error: t.statusNegative,
+      onError: t.onStatusNegative,
+    ),
+    inputDecorationTheme: base.inputDecorationTheme.copyWith(
+      border: border(t.lineStrong),
+      enabledBorder: border(t.lineStrong),
+      focusedBorder: border(t.focusRing, 2),
+      errorBorder: border(t.statusNegative),
+      focusedErrorBorder: border(t.statusNegative, 2),
+      hintStyle: complete.bodyLarge?.copyWith(color: t.inkMuted),
+    ),
+    chipTheme: base.chipTheme.copyWith(side: BorderSide(color: t.lineStrong)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: base.outlinedButtonTheme.style?.copyWith(
+        side: WidgetStatePropertyAll(BorderSide(color: t.lineStrong)),
+      ),
+    ),
+    // 12 keeps "Investments" on one line in a fifth of a 390-wide phone.
+    navigationBarTheme: base.navigationBarTheme.copyWith(
+      labelTextStyle: WidgetStatePropertyAll(
+        complete.bodySmall?.copyWith(fontSize: 12),
+      ),
+    ),
     navigationRailTheme: base.navigationRailTheme.copyWith(
       selectedLabelTextStyle: complete.labelLarge,
       unselectedLabelTextStyle: complete.bodySmall,

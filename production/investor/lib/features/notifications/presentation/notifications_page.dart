@@ -9,7 +9,11 @@ import '../data/inbox.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
-    show BlocProvider, BlocBuilder, ReadContext, WatchContext;
+    show BlocProvider, BlocBuilder, BlocListener, ReadContext, WatchContext;
+import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -17,6 +21,9 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 
 import 'inbox_cubit.dart';
+
+// Shareable widgets each live in a separately named part file.
+part 'widget_parts/recorded_notice_card.dart';
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
@@ -40,7 +47,21 @@ class NotificationsPage extends StatelessWidget {
       create: (_) =>
           InboxCubit(api, current: () => auth.isCurrentSession(session.account))
             ..refresh(),
-      child: _InboxView(current: () => auth.isCurrentSession(session.account)),
+      // Keeps the Home badge in step with what the inbox has just read.
+      child: BlocListener<InboxCubit, InboxState>(
+        listenWhen: (previous, next) =>
+            next.unreadCount != null &&
+            next.unreadCount != previous.unreadCount,
+        listener: (context, state) {
+          final scope = context.read<FinancialScope?>();
+          if (scope != null && !scope.isClosed) {
+            scope.unreadNotifications.add(const ReadRequested(silent: true));
+          }
+        },
+        child: _InboxView(
+          current: () => auth.isCurrentSession(session.account),
+        ),
+      ),
     );
   }
 }
@@ -54,6 +75,19 @@ class _InboxView extends StatelessWidget {
       if (!current()) return const SizedBox.shrink();
       final cubit = context.read<InboxCubit>();
       final copy = InvestorStrings.of(context);
+      final verified =
+          context.watch<AccessBloc?>()?.state.canOpenWalletCommands ?? false;
+      VoidCallback? open(InboxItem item) {
+        final target = item.target;
+        if (target == null || (!verified && !target.startsWith('/kyc'))) {
+          return null;
+        }
+        return () {
+          if (current()) context.go(target);
+        };
+      }
+
+      String day(InboxItem item) => formatDateText(item.deliveredAt);
       return ScaffoldPage(
         illustration: ShehnatArt.notification,
         layout: InvestorPageLayout.detail,
@@ -92,6 +126,7 @@ class _InboxView extends StatelessWidget {
           ),
           ScreenButton(
             label: InvestorStrings.of(context).refreshNotifications,
+            variant: ShehnatButtonVariant.secondary,
             onPressed: state.busy ? null : () => cubit.refresh(),
           ),
           if (state.loading || state.busy)
@@ -108,18 +143,24 @@ class _InboxView extends StatelessWidget {
                   : InvestorStrings.of(context).noNotifications,
               illustration: ShehnatArt.notification,
             ),
-          for (final item in state.items)
+          // Day headings only; the server's order is kept.
+          for (final (i, item) in state.items.indexed) ...[
+            if (i == 0 || day(state.items[i - 1]) != day(item))
+              ShehnatSectionHeader(title: day(item)),
             Padding(
               key: ValueKey(item.id),
               padding: const EdgeInsets.only(bottom: 12),
               child: RecordedNoticeCard(
                 item: item,
                 onMarkRead: state.busy ? null : () => cubit.markRead(item.id),
+                onOpen: open(item),
               ),
             ),
+          ],
           if (state.cursor != null)
             ScreenButton(
               label: InvestorStrings.of(context).loadOlderNotifications,
+              variant: ShehnatButtonVariant.secondary,
               onPressed: state.busy ? null : cubit.more,
             ),
         ],
@@ -128,41 +169,4 @@ class _InboxView extends StatelessWidget {
   );
 }
 
-class RecordedNoticeCard extends StatelessWidget {
-  const RecordedNoticeCard({super.key, required this.item, this.onMarkRead});
-  final InboxItem item;
-  final VoidCallback? onMarkRead;
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    return InvestorCompactPanel(
-      title: item.label,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShehnatMetricGroup(
-            minimumCellWidth: 136,
-            maxColumns: 2,
-            items: [
-              ShehnatDisplayValue(
-                copy.infoNoticeState,
-                item.readAt == null ? copy.unreadLabel : copy.read,
-              ),
-              ShehnatDisplayValue(
-                copy.infoNoticeDeliveredAt,
-                formatInstantText(context, item.deliveredAt),
-              ),
-              if (item.readAt case final readAt?)
-                ShehnatDisplayValue(
-                  copy.infoNoticeReadAt,
-                  formatInstantText(context, readAt),
-                ),
-            ],
-          ),
-          if (item.readAt == null)
-            TextButton(onPressed: onMarkRead, child: Text(copy.markAsRead)),
-        ],
-      ),
-    );
-  }
-}
+

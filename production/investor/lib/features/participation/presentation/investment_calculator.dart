@@ -8,18 +8,8 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 
-String _usd(BigInt cents) {
-  // Group digits without floating-point formatting.
-  final parts = cents.abs().toString().padLeft(3, '0');
-  final whole = parts.substring(0, parts.length - 2);
-  final grouped = StringBuffer();
-  for (var i = 0; i < whole.length; i++) {
-    if (i != 0 && (whole.length - i) % 3 == 0) grouped.write(',');
-    grouped.write(whole[i]);
-  }
-  return '${cents.isNegative ? '-' : ''}\$$grouped.${parts.substring(parts.length - 2)}';
-}
-String _amount(BigInt cents) => usdAmountFromCents(cents.toString());
+String _usd(BigInt cents) => usdFromCents(cents.toString());
+String _amount(BigInt cents) => usdEditableAmountFromCents(cents.toString());
 
 class InvestmentCalculator extends StatefulWidget {
   const InvestmentCalculator({super.key, required this.detail, required this.funding});
@@ -69,9 +59,13 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
       builder: (context, state) {
         final cubit = context.read<InvestmentCalculatorCubit>();
         InvestmentProjection? p;
+        InvestmentProjection? expected;
+        InvestmentProjection? loss;
         var exceptional = false;
         try {
           p = cubit.evaluate(terms);
+          expected = cubit.evaluate(terms, lossScenario: false);
+          loss = cubit.evaluate(terms, lossScenario: true);
         } on ExceptionalProjectedLoss {
           exceptional = true;
         }
@@ -191,6 +185,28 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 ),
               ),
               const SizedBox(height: 12),
+              // Both outcomes stay visible whichever scenario is selected.
+              if (expected != null && loss != null)
+                InvestorCompactPanel(
+                  title: copy.calculatorCompare,
+                  child: ShehnatMetricGroup(
+                    minimumCellWidth: 136,
+                    maxColumns: 2,
+                    items: [
+                      for (final (label, result) in [
+                        (copy.calculatorCompareExpected, expected.yourResult),
+                        (copy.calculatorCompareLoss, loss.yourResult),
+                      ])
+                        ShehnatDisplayValue(
+                          label,
+                          _usd(result),
+                          numeric: true,
+                          metadata: copy.profitOrLossWord('$result'),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
               _Breakdown(
                 title: copy.calculatorCapital,
                 chart: _AllocationBar(parts: [
@@ -246,7 +262,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                   child: Text(copy.calculatorShareholderNote, style: text.bodySmall)),
             ],
             const SizedBox(height: 12),
-            Text(copy.calculatorPinnedRule(widget.detail.ruleCode, widget.detail.ruleRevision),
+            Text(copy.calculatorTermsVersion(widget.detail.ruleRevision),
               style: text.bodySmall),
             Text(copy.calculatorRuleNote, style: text.bodySmall),
             const SizedBox(height: 8),

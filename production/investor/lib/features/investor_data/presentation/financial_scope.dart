@@ -3,6 +3,7 @@ import 'package:shehnat_investor/features/activity/domain/account_event.dart';
 import 'dart:async';
 
 import 'package:shehnat_investor/models/records.dart';
+import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_event.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -31,6 +32,12 @@ final class FinancialScope {
   }
 
   ReadBloc<List<ListingSummary>>? _listings;
+  ReadBloc<DiscoveryOptions>? _listingOptions;
+  ReadBloc<DiscoveryOptions> get listingOptions {
+    _ensureOpen();
+    return _listingOptions ??= _start(_repository.listingOptions);
+  }
+
   ReadBloc<List<AccountEvent>>? _activity;
   ReadBloc<List<AccountEvent>> get activity {
     _ensureOpen();
@@ -237,6 +244,7 @@ final class FinancialScope {
     _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
     _listings?.add(const ReadRequested());
+    _listingOptions?.add(const ReadRequested());
     _portfolio?.add(const ReadRequested());
     _returns?.add(const ReadRequested());
     _returnsSummary?.add(const ReadRequested());
@@ -276,7 +284,7 @@ final class FinancialScope {
     const read = ReadRequested(silent: true);
     _discovery?.add(const DiscoveryRefreshRequested(silent: true));
     for (final bloc in <ReadBloc<Object?>?>[
-      _listings, _portfolio, _returns, _returnsSummary,
+      _listings, _listingOptions, _portfolio, _returns, _returnsSummary,
       ..._details.values, ..._funding.values, ..._progress.values,
       ..._holdings.values, ..._participations.values, ..._quantities.values,
       ..._summaries.values,
@@ -318,6 +326,7 @@ final class FinancialScope {
     await Future.wait<void>([
       if (_discovery != null) _discovery!.close(),
       if (_listings != null) _listings!.close(),
+      if (_listingOptions != null) _listingOptions!.close(),
       if (_activity != null) _activity!.close(),
       if (_unread != null) _unread!.close(),
       if (_wallet != null) _wallet!.close(),
@@ -341,6 +350,7 @@ final class FinancialScope {
     _participations.clear();
     _discovery = null;
     _listings = null;
+    _listingOptions = null;
     _activity = null;
     _unread = null;
     _wallet = null;

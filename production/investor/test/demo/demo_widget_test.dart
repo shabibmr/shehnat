@@ -16,6 +16,8 @@ import 'package:shehnat_investor/demo/demo_app.dart';
 import 'package:shehnat_investor/demo/demo_engine.dart';
 import 'package:shehnat_investor/demo/demo_stores.dart';
 
+import '../investor_states.dart';
+
 class _UnverifiedRealFixture extends DemoBackend {
   _UnverifiedRealFixture(super.engine, {required super.clock});
 
@@ -28,7 +30,7 @@ class _UnverifiedRealFixture extends DemoBackend {
     final body = jsonDecode(
       await response.stream.bytesToString(),
     ) as Map<String, dynamic>;
-    body['kyc_status'] = 'draft';
+    body.addAll(blockedPartyStates['draft']!);
     body['equity_eligible'] = false;
     return http.StreamedResponse(
       Stream.value(utf8.encode(jsonEncode(body))),
@@ -211,7 +213,7 @@ void main() {
       expect(find.byKey(const Key('try-demo')), findsOneWidget);
       await tester.tap(find.byKey(const Key('try-demo')));
       await settle(tester);
-      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      expect(find.byKey(const Key('demo-banner')), findsOneWidget);
       await go(tester, '/profile');
       await tester.tap(find.byKey(const Key('demo-mode-switch')));
       await settle(tester);
@@ -222,7 +224,7 @@ void main() {
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
       await tester.tap(toggle);
       await settle(tester);
-      expect(find.byKey(const Key('demo-banner')), findsNothing);
+      expect(find.byKey(const Key('demo-banner')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -230,7 +232,7 @@ void main() {
   testWidgets('enter, survive a refresh, exit, then reset', (tester) async {
     await tall(tester);
     await enter(tester);
-    expect(find.byKey(const Key('demo-banner')), findsNothing);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
     expect(find.byKey(const Key('screen-AUTH-02')), findsNothing);
     final saved = DemoEngine.restore(
       prefs.getString('${demoPrefixFor(demoAccountId)}state'),
@@ -239,7 +241,7 @@ void main() {
     // A rebuild from storage, as after a page refresh.
     await tester.pumpWidget(root(key: UniqueKey()));
     await settle(tester);
-    expect(find.byKey(const Key('demo-banner')), findsNothing);
+    expect(find.byKey(const Key('demo-banner')), findsOneWidget);
     expect(
       DemoEngine.restore(
         prefs.getString('${demoPrefixFor(demoAccountId)}state'),
@@ -308,7 +310,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: location);
       expect(
         find.byKey(const Key('demo-banner')),
-        findsNothing,
+        findsOneWidget,
         reason: location,
       );
       expect(
@@ -360,11 +362,11 @@ void main() {
       ),
       '1000',
     );
-    await tester.tap(find.text('Review contribution'));
+    await tester.tap(find.text('Review investment'));
     await settle(tester);
     await tester.tap(find.byType(Checkbox));
     await settle(tester);
-    await tester.tap(find.text('Confirm contribution'));
+    await tester.tap(find.text('Confirm investment'));
     await settle(tester);
     expect(
       DemoEngine.restore(
@@ -383,6 +385,63 @@ void main() {
     )!;
     expect(done.deal(id)['status'], 'completed');
     expect(done.wallet, greaterThan(5000000));
+    expect(await const FlutterSecureStorage().readAll(), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('deposit proof uploads in the demo, twice in a row', (
+    tester,
+  ) async {
+    await tall(tester);
+    await enter(tester);
+    DemoEngine saved() => DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
+    final before = saved().wallet;
+    await go(tester, '/wallet/add');
+    for (var turn = 1; turn <= 2; turn++) {
+      await tester.enterText(find.byType(TextField), '250');
+      await tester.tap(find.text('Get transfer reference'));
+      await settle(tester);
+      expect(saved().list('topups'), hasLength(turn));
+      expect(saved().list('topups').last['status'], 'pending');
+      await tester.tap(find.text('Upload transfer proof'));
+      await settle(tester);
+      // Proof received is not money received.
+      expect(saved().list('topups').last['status'], 'review');
+      expect(saved().wallet, before + (turn - 1) * 25000);
+      expect(find.textContaining('Proof received.'), findsOneWidget);
+      expect(find.text('We are checking your proof.'), findsWidgets);
+      expect(find.text('Upload transfer proof'), findsNothing);
+      now = now.add(const Duration(minutes: 5));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Refresh history'));
+      await settle(tester);
+      expect(saved().wallet, greaterThanOrEqualTo(before + turn * 25000));
+      expect(find.text('Added to your wallet.'), findsNWidgets(turn));
+      expect(find.textContaining('Proof received.'), findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a demo withdrawal shows its recorded amount and hold', (
+    tester,
+  ) async {
+    await tall(tester);
+    await enter(tester);
+    DemoEngine saved() => DemoEngine.restore(
+      prefs.getString('${demoPrefixFor(demoAccountId)}state'),
+    )!;
+    final before = saved().wallet;
+    await go(tester, '/wallet/withdraw');
+    await tester.enterText(find.byType(TextField), '100');
+    await tester.tap(find.text('Review request'));
+    await settle(tester);
+    await tester.tap(find.text('Confirm request'));
+    await settle(tester);
+    expect(saved().wallet, before - 10000);
+    expect(find.text('Request recorded'), findsOneWidget);
+    expect(find.textContaining('hold:'), findsWidgets);
     expect(await const FlutterSecureStorage().readAll(), isEmpty);
     await tester.pumpWidget(const SizedBox());
   });

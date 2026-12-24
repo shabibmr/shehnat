@@ -36,7 +36,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NavigationRail), size.width >= 840 ? findsOneWidget : findsNothing);
       expect(find.byType(NavigationBar), size.width < 840 ? findsOneWidget : findsNothing);
-      expect(find.text(r'$90071992547409.93'), findsOneWidget);
+      expect(find.text(r'$90,071,992,547,409.93'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
     } finally {

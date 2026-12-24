@@ -87,7 +87,7 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const Key('screen-DASH-01')), findsOneWidget);
 
-    await _openTab(tester, 'Shipments');
+    await _openTab(tester, 'Explore');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
     await Scrollable.ensureVisible(tester.element(find.text('View opportunity')), alignment: .5);
     await tester.pumpAndSettle();
@@ -104,10 +104,10 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await _openTab(tester, 'Portfolio');
+    await _openTab(tester, 'Investments');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
-    await reveal(tester, find.text('View contribution'));
-    await tester.tap(find.text('View contribution'));
+    await reveal(tester, find.text('View investment'));
+    await tester.tap(find.text('View investment'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-INV-03')), findsOneWidget);
     await tester.pageBack();
@@ -128,7 +128,7 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await _openTab(tester, 'Profile');
+    await _openTab(tester, 'Account');
     expect(find.byKey(const Key('screen-PROF-01')), findsOneWidget);
     await reveal(tester, find.text('Bank accounts'));
     await tester.tap(find.text('Bank accounts'));
@@ -161,8 +161,8 @@ void main() {
     expect(find.byKey(const Key('screen-EQ-04')), findsOneWidget);
     final capital = tester.widget<ShehnatSummaryCard>(find.byType(ShehnatSummaryCard));
     expect(capital.primary.label, 'Recorded capital balance');
-    expect(capital.primary.value, r'$7500.00');
-    expect(find.text('-\$2500.00'), findsOneWidget);
+    expect(capital.primary.value, r'$7,500.00');
+    expect(find.text('-\$2,500.00'), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
     await reveal(tester, find.text('Posted treasury distributions'));

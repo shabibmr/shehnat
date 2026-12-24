@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
@@ -12,7 +11,7 @@ final class _FilterCubit extends Cubit<ListingGroup> {
   void select(ListingGroup value) => emit(value);
 }
 
-class HoldingFilter extends StatelessWidget {
+class HoldingFilter extends StatefulWidget {
   const HoldingFilter({super.key, required this.portfolio, required this.tile,
     this.initialGroup = ListingGroup.all, this.onSelected});
   final ListingGroup initialGroup;
@@ -21,15 +20,47 @@ class HoldingFilter extends StatelessWidget {
   final Widget Function(Holding) tile;
 
   @override
+  State<HoldingFilter> createState() => _HoldingFilterState();
+}
+
+class _HoldingFilterState extends State<HoldingFilter> {
+  late final _filter = _FilterCubit(widget.initialGroup);
+
+  // A new address changes the group in place, so the chip keeps keyboard focus.
+  @override
+  void didUpdateWidget(HoldingFilter old) {
+    super.didUpdateWidget(old);
+    if (old.initialGroup != widget.initialGroup) {
+      _filter.select(widget.initialGroup);
+    }
+  }
+
+  @override
+  void dispose() {
+    _filter.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final portfolio = widget.portfolio;
     final copy = InvestorStrings.of(context);
-    return BlocProvider(
-      create: (_) => _FilterCubit(initialGroup),
+    return BlocProvider.value(
+      value: _filter,
       child: BlocBuilder<_FilterCubit, ListingGroup>(
         builder: (context, group) {
           final visible = portfolio.items
               .where((h) => group.includes(h.status))
               .toList();
+          final summary = portfolio.summary;
+          // The server counts cancelled and other listings together, so those
+          // two filters have no total of their own.
+          final total = switch (group) {
+            ListingGroup.all => summary?.holdingCount,
+            ListingGroup.active => summary?.statusCounts?.live,
+            ListingGroup.completed => summary?.statusCounts?.completed,
+            ListingGroup.cancelled || ListingGroup.other => null,
+          };
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -45,15 +76,22 @@ class HoldingFilter extends StatelessWidget {
                       selected: group == option,
                       onSelected: (_) {
                         context.read<_FilterCubit>().select(option);
-                        onSelected?.call(option);
+                        widget.onSelected?.call(option);
                       },
                     ),
                 ],
               ),
+              if (portfolio.hasMore) ...[
+                const SizedBox(height: ShehnatSpace.space1),
+                ShehnatCallout(message: copy.partialHoldings(
+                  portfolio.items.length, summary?.holdingCount)),
+              ],
+              const SizedBox(height: ShehnatSpace.space1),
+              Text(total == null
+                ? copy.holdingsInFilter(visible.length)
+                : copy.holdingsShownOfTotal(visible.length, total)),
               if (visible.isEmpty) ShehnatEmptyState(title: copy.noMatchingHoldings, illustration: ShehnatArt.portfolio),
               if (visible.isNotEmpty) ...[
-                ShehnatSectionHeader(title: copy.infoVisibleHoldings),
-                Text(copy.infoVisibleCount(visible.length, portfolio.items.length)),
                 const SizedBox(height: ShehnatSpace.space1),
                 LayoutBuilder(builder: (context, box) {
                   final columns = box.maxWidth >= 860 &&
@@ -63,7 +101,7 @@ class HoldingFilter extends StatelessWidget {
                     children: [
                       for (final holding in visible)
                         SizedBox(key: ValueKey((holding.id, holding.versionId)),
-                          width: width, child: tile(holding)),
+                          width: width, child: widget.tile(holding)),
                     ]);
                 }),
               ],
