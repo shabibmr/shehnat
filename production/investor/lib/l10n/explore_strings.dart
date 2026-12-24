@@ -44,6 +44,9 @@ mixin ExploreStrings {
   String get noMatchingOpportunities => 'No matching opportunities';
   String get refreshOrChangeYourFilters => 'Refresh or change your filters.';
   String get fundingUnavailable => 'Funding unavailable';
+  String get fundingOpen => 'Funding open';
+  String get opportunityRouteUnavailable => 'Trade route unavailable';
+  String get opportunityCapitalAtRisk => 'Capital is at risk.';
   String get fundsRaised => 'Funds raised';
   String get retryMoreOpportunities => 'Retry more opportunities';
   String get loadMoreOpportunities => 'Load more opportunities';
@@ -86,5 +89,5 @@ mixin ExploreStrings {
   String get cardFrom => 'From';
   String get cardTo => 'To';
   String homeListingTerms(String minimum, String days) =>
-      'Min $minimum · $days days';
+      'Min $minimum · $days days after full funding';
 }

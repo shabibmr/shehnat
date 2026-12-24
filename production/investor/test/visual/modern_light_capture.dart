@@ -355,7 +355,7 @@ void main() {
           'candidates/${viewport.key}-gallery-${section.name}.png'));
       }
       for (final section in [GallerySection.cards, GallerySection.shipment, GallerySection.financial]) {
-        cubit.change(section: section, dark: true, arabic: true, scale: 2, reduced: true);
+        cubit.change(section: section, dark: true, arabic: true, rtl: true, scale: 2, reduced: true);
         await tester.pumpAndSettle();
         final preview = find.byKey(const Key('gallery-preview'));
         await tester.ensureVisible(preview);

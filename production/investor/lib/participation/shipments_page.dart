@@ -282,19 +282,22 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                         SizedBox(
                           key: ValueKey(item.id),
                           width: width,
-                          child: OpportunityCard(
-                            item,
-                            quantities: CardQuantities([
-                              for (final card in data.listings)
-                                (listingId: card.id, versionId: null),
-                            ], index),
-                            categoryName:
-                                data.options.categories[item.categoryId],
-                            origin:
-                                data.options.countries[item.originCountryId],
-                            destination: data
-                                .options
-                                .countries[item.destinationCountryId],
+                          child: DetailReadLease(
+                            listingId: item.id,
+                            child: OpportunityCard(
+                              item,
+                              quantities: CardQuantities([
+                                for (final card in data.listings)
+                                  (listingId: card.id, versionId: null),
+                              ], index),
+                              categoryName:
+                                  data.options.categories[item.categoryId],
+                              origin:
+                                  data.options.countries[item.originCountryId],
+                              destination: data
+                                  .options
+                                  .countries[item.destinationCountryId],
+                            ),
                           ),
                         ),
                     ],

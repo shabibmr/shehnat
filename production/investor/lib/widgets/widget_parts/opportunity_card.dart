@@ -40,6 +40,11 @@ class OpportunityCard extends StatelessWidget {
           ),
           if (categoryName case final name? when name.trim().isNotEmpty)
             Text(copy.productCategory(name), style: text.bodySmall),
+          if (origin != null && destination != null) ...[
+            const SizedBox(height: ShehnatSpace.space1),
+            OpportunityJourney(origin: origin!, destination: destination!),
+          ] else
+            Text(copy.opportunityRouteUnavailable, style: text.bodySmall),
           if (compact)
             ShehnatFitText(
               copy.homeListingTerms(
@@ -49,10 +54,6 @@ class OpportunityCard extends StatelessWidget {
               style: text.bodySmall,
             )
           else ...[
-            if (origin != null && destination != null) ...[
-              const SizedBox(height: ShehnatSpace.space2),
-              OpportunityJourney(origin: origin!, destination: destination!),
-            ],
             const SizedBox(height: ShehnatSpace.space1),
             Text(
               copy.plannedCycleDaysAfterFull('${listing.cycleDays}'),
@@ -67,18 +68,39 @@ class OpportunityCard extends StatelessWidget {
             style: text.bodySmall,
           ),
           ?quantities,
+          Text(copy.opportunityCapitalAtRisk, style: text.bodySmall),
           const SizedBox(height: ShehnatSpace.space2),
           InvestorReadView(
             quietForKyc: true,
             bloc: context.watch<FinancialScope>().fundingAllocation(listing.id),
-            builder: (allocation) => ShehnatFundingProgress(
-              basisPoints: fundingBasisPoints(
-                allocation.progress.raisedCents,
-                allocation.progress.targetCents,
-              ),
-              label: copy.fundingProgressRoundedDown,
-              unavailableLabel: copy.fundingProgressUnavailable,
-            ),
+            builder: (allocation) {
+              final progress = allocation.progress;
+              final status = switch (progress.status) {
+                'live' when BigInt.parse(progress.remainingCents) > BigInt.zero =>
+                  copy.fundingOpen,
+                'live' => copy.fundingFull,
+                'expired' => copy.fundingExpired,
+                'cancelled' => copy.fundingCancelled,
+                'sold' => copy.fundingSold,
+                'completed' || 'funded' => copy.fundingClosed,
+                _ => copy.fundingUnavailable,
+              };
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShehnatSpace.space1,
+                children: [
+                  Text(status, style: text.labelLarge),
+                  ShehnatFundingProgress(
+                    basisPoints: fundingBasisPoints(
+                      progress.raisedCents,
+                      progress.targetCents,
+                    ),
+                    label: copy.fundingProgressRoundedDown,
+                    unavailableLabel: copy.fundingProgressUnavailable,
+                  ),
+                ],
+              );
+            },
           ),
           if (!compact) ...[
             const SizedBox(height: ShehnatSpace.space2),

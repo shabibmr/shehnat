@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
+import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'participation_test.dart' show start, reveal;
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
@@ -65,6 +66,22 @@ void main(){
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path,'/wallet');
     expect(fixture.postedKeys,isEmpty);
+  });
+  testWidgets('Home preview uses authoritative route, status and risk copy', (tester) async {
+    final fixture = InvestorFixture();
+    await start(tester, fixture);
+    final card = find.byType(OpportunityCard).first;
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    final journey = tester.widget<OpportunityJourney>(
+      find.descendant(of: card, matching: find.byType(OpportunityJourney)),
+    );
+    expect(journey.origin, 'India');
+    expect(journey.destination, 'United Arab Emirates');
+    expect(find.descendant(of: card, matching: find.text('Funding open')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Capital is at risk.')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.textContaining('after full funding')), findsOneWidget);
+    expect(fixture.postedKeys, isEmpty);
   });
   testWidgets('unverified Home omits money command shortcuts',(tester)async{
     final fixture=InvestorFixture(verified:false);

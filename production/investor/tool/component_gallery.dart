@@ -97,7 +97,7 @@ class GalleryCubit extends Cubit<GallerySettings> {
   }) => emit((
     dark: dark ?? state.dark,
     arabic: arabic ?? state.arabic,
-    rtl: rtl ?? arabic ?? state.rtl,
+    rtl: rtl ?? state.rtl,
     demo: demo ?? state.demo,
     reduced: reduced ?? state.reduced,
     width: width ?? state.width,
@@ -212,7 +212,7 @@ class _Gallery extends StatelessWidget {
                       selected: s.width == width,
                       onSelected: (_) => cubit.change(width: width),
                     ),
-                  for (final scale in [1.0, 1.15, 2.0])
+                  for (final scale in [1.0, 1.15, 1.5, 2.0])
                     ChoiceChip(
                       key: ValueKey('gallery-scale-$scale'),
                       label: Text('${(scale * 100).round()}%'),

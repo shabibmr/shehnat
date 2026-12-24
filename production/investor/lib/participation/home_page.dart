@@ -1,4 +1,6 @@
 import 'package:shehnat_investor/widgets/card_quantities.dart';
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
+import 'package:shehnat_investor/features/discovery/data/discovery_repository.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/models/records.dart';
@@ -254,29 +256,44 @@ class _HomePageState extends State<HomePage> {
                     body: InvestorStrings.of(c)
                         .newApprovedOpportunitiesWillAppear,
                   )
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 12,
-                      children: [
-                        for (final (index, item) in items.take(3).indexed)
-                          SizedBox(
-                            width: 272,
-                            child: DetailReadLease(
-                              listingId: item.id,
-                              child: OpportunityCard(
-                                item,
-                                compact: true,
-                                quantities: CardQuantities([
-                                  for (final card in items.take(3))
-                                    (listingId: card.id, versionId: null),
-                                ], index),
-                              ),
-                            ),
+                : BlocBuilder<ReadBloc<DiscoveryOptions>,
+                    ReadState<DiscoveryOptions>>(
+                    bloc: scope.listingOptions,
+                    builder: (context, metadata) {
+                      final options = metadata is ReadReady<DiscoveryOptions>
+                          ? metadata.value
+                          : null;
+                      return LayoutBuilder(
+                        builder: (context, bounds) => SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 12,
+                            children: [
+                              for (final (index, item) in items.take(3).indexed)
+                                SizedBox(
+                                  key: ValueKey(item.id),
+                                  width: bounds.maxWidth.clamp(0.0, 272.0).toDouble(),
+                                  child: DetailReadLease(
+                                    listingId: item.id,
+                                    child: OpportunityCard(
+                                      item,
+                                      compact: true,
+                                      categoryName: options?.categories[item.categoryId],
+                                      origin: options?.countries[item.originCountryId],
+                                      destination: options?.countries[item.destinationCountryId],
+                                      quantities: CardQuantities([
+                                        for (final card in items.take(3))
+                                          (listingId: card.id, versionId: null),
+                                      ], index),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
+                        ),
+                      );
+                    },
                   ),
           ),
           ShehnatButton(

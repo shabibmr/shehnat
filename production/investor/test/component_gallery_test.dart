@@ -28,8 +28,19 @@ void main() {
         (dark: false, arabic: false, rtl: true, demo: true, scale: 2.0),
         (dark: false, arabic: true, rtl: false, demo: false, scale: 1.15),
         (dark: true, arabic: true, rtl: true, demo: false, scale: 2.0),
+        (dark: false, arabic: false, rtl: false, demo: true, scale: 1.5),
+        (dark: true, arabic: false, rtl: false, demo: false, scale: 1.5),
+        (dark: false, arabic: false, rtl: false, demo: false, scale: 2.0),
+        (dark: true, arabic: false, rtl: false, demo: true, scale: 2.0),
+        (dark: true, arabic: false, rtl: false, demo: false, scale: 1.0),
+        (dark: false, arabic: false, rtl: false, demo: false, scale: 1.15),
       ];
       for (final appearance in appearances) {
+        // Test the same component width on a short, landscape-like host too.
+        tester.view.physicalSize = Size(
+          width,
+          appearance.scale == 1.5 ? 480 : 900,
+        );
         cubit.change(
           width: width,
           arabic: appearance.arabic,
@@ -135,7 +146,8 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await toggle('gallery-arabic');
+      cubit.change(arabic: true);
+      await tester.pumpAndSettle();
       expect(cubit.state.arabic, isTrue);
       expect(cubit.state.rtl, isFalse);
       await toggle('gallery-rtl');

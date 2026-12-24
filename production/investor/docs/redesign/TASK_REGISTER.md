@@ -65,6 +65,16 @@ Starting exact head `740ace1ab540f6c5ad7e916c67011fa92327a4eb`. Five task source
 
 No discretionary analyzer, test, build or gallery capture result claimed. 94 rows and all 118 historical IDs retained; IR-02.11/.12/.13, C0 reconciliation, CO-2 and C2 remain open. No broader migration or later stream started. Existing mandatory CI and owner gates unchanged.
 
+### Consolidated foundation/pilot checkpoint candidate (24 December 2026)
+
+Starting exact head `e65f8ecb7adf3f18e60b3c0034f7695d4552c645`. Supplemental exact-head run [51495524341 / job 159141402675](https://github.com/shabibmr/shehnat/actions/runs/51495524341/job/159141402675) failed analysis on two missing Home compact-panel references and the deprecated ticker API; tests and captures were skipped. The new source fixes those diagnostics and adds:
+- IR-06.04 / IR-07.02: existing Home/Explore card reports authoritative funding status, capital risk and the full-funding timing qualification. Home draws route/category names from the same existing metadata API, using a session-scoped read and explicit unavailable route fallback; the compact card is constrained to the actual viewport. Explore leases listing reads using the existing detail lease.
+- IR-02.02 / IR-06.02: Home wallet action layout stacks at narrow or enlarged-text widths using the same approved controls and routing.
+- IR-03 / G6 / KEEP-02: background read invalidation no longer retains an old projection after access denial, revocation or contract/snapshot conflict; transient refresh behavior and existing generation fences are retained. No permission, backend, money or command rules changed.
+- IR-02.11: gallery direction is independent of fixture language, 150% text is selectable, and regression matrix includes separate Light/Mint/text and shorter viewport cases. Capture selection is explicit. New widget/unit regression sources cover status, route and read invalidation.
+
+This is a source candidate for the existing consolidated checkpoint; current status counts and all 94 unchecked acceptance rows remain unchanged until exact-source verification. Owner gallery, catalogue freeze and pilot review remain separate. No later streams, staging, release or financial changes.
+
 ## Component-first development gates
 
 C1A records the implemented and scoped-verified component foundation (IR-02.08–10). C1B completes the remaining IR-02/IR-03/IR-17 foundations, IR-02.11 visual/accessibility approval, and IR-02.13 shared-package compatibility/architecture checks; confirm owner gallery acceptance and freeze the catalogue under CO-2 **before bulk migration**. IR-02.12 is an ongoing adoption task attached to C2 then each feature stream, not a demand to finish all screens before C2. The owner reviews the actual Home/Explore/Details pilot at C2; sync main before starting the four streams. A new shared widget requires inventory entry, owner, separate named Dart file, supported states and a gallery example/test; use a stable compatibility export/part for existing callers. Feature-specific logic, authorization, session and financial producers remain in their existing owners. Never conflate isolated gallery examples with live route or Normal/Demo acceptance.

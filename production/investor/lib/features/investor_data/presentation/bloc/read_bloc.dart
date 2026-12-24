@@ -26,9 +26,7 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
     } catch (error) {
       if (!emit.isDone && generation == _generation) {
         // A denied or no-longer-owned page must not preserve previously visible financial records.
-        if (error is FormatException || error is SessionRevoked || (error is ApiException &&
-            (error.status == 401 || error.status == 403 || error.status == 404 ||
-             error.code == 'portfolio_version_conflict' || error.code == 'financial_snapshot_changed'))) {
+        if (_invalidatesRead(error)) {
           emit(ReadFailed<T>(error));
         } else {
           emit(ReadReady<T>(current.value, pageError: error));
@@ -36,6 +34,16 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
       }
     }
   }
+
+  // An access denial, revoked session, or contradictory projection must
+  // invalidate visible records even when refreshing silently in the background.
+  bool _invalidatesRead(Object error) =>
+      error is FormatException ||
+      error is SessionRevoked ||
+      (error is ApiException &&
+          (error.status == 401 || error.status == 403 || error.status == 404 ||
+              error.code == 'portfolio_version_conflict' ||
+              error.code == 'financial_snapshot_changed'));
 
   final Future<T> Function() _load;
   int _generation = 0;
@@ -50,7 +58,8 @@ final class ReadBloc<T> extends Bloc<ReadEvent, ReadState<T>> {
         emit(ReadReady<T>(value));
       }
     } catch (error) {
-      if (!quiet && !emit.isDone && generation == _generation) {
+      if ((!quiet || _invalidatesRead(error)) &&
+          !emit.isDone && generation == _generation) {
         emit(ReadFailed<T>(error));
       }
     }

@@ -62,7 +62,7 @@ final class DiscoveryRepository {
     DiscoveryFilters filters = allOpportunities,
     DiscoveryOptions? cachedOptions,
   }) async {
-    final options = cachedOptions ?? await _loadOptions();
+    final options = cachedOptions ?? await loadOptions();
     final available = options.available(filters);
     final (rows, more) = await _page(available, 0);
     return DiscoveryData(
@@ -73,7 +73,7 @@ final class DiscoveryRepository {
     );
   }
 
-  Future<DiscoveryOptions> _loadOptions() async {
+  Future<DiscoveryOptions> loadOptions() async {
     final result = await Future.wait([api.categories(), api.countries()]);
     Map<String, String> names(Map<String, dynamic> json) => {
       for (final item in json['items'] as List)

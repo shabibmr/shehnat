@@ -283,26 +283,37 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                   ],
                   if (allowed) ...[
                     const SizedBox(height: ShehnatSpace.space2),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ShehnatButton(
+                    LayoutBuilder(
+                      builder: (context, bounds) {
+                        final actions = <Widget>[
+                          ShehnatButton(
                             label: copy.addFunds,
                             variant: ShehnatButtonVariant.signature,
                             onPressed: () => context.push('/wallet/add'),
                           ),
-                        ),
-                        if (!w.withdrawalRestricted) ...[
-                          const SizedBox(width: ShehnatSpace.space2),
-                          Expanded(
-                            child: ShehnatButton(
+                          if (!w.withdrawalRestricted)
+                            ShehnatButton(
                               label: copy.withdraw,
                               variant: ShehnatButtonVariant.secondary,
                               onPressed: () => context.push('/wallet/withdraw'),
                             ),
-                          ),
-                        ],
-                      ],
+                        ];
+                        final stacked = bounds.maxWidth < 300 ||
+                            MediaQuery.textScalerOf(context).scale(16) > 22;
+                        return stacked
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: ShehnatSpace.space2,
+                                children: actions,
+                              )
+                            : Row(
+                                spacing: ShehnatSpace.space2,
+                                children: [
+                                  for (final action in actions)
+                                    Expanded(child: action),
+                                ],
+                              );
+                      },
                     ),
                   ],
                   TextButton(

@@ -31,7 +31,7 @@ class _InvestorDecorativeMotionState extends State<InvestorDecorativeMotion>
   }
 
   bool get _canAnimate => widget.enabled && _foreground &&
-      !MediaQuery.of(context).disableAnimations && TickerMode.of(context);
+      !MediaQuery.of(context).disableAnimations && TickerMode.valuesOf(context).enabled;
 
   @override
   void initState() {
