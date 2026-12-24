@@ -1,6 +1,6 @@
 # BE-02 IAM slice
 
-Apply migration 041 using the reviewed migration owner before deploying the new backend. No new runtime role membership is required: the reviewer picker is granted to the existing staff-review capability only.
+Applied identity is `047_staff_iam.sql`. The closed branch file `041_staff_iam.sql` is not reapplied: it is identical to 047, and prefix 041 is `041_registration_lifecycle.sql`. No new runtime role membership is required: the reviewer picker is granted to the existing staff-review capability only.
 
 GET /api/v1/staff/approvals/:id/reviewers returns {items:[{id,email}],hasMore}. It uses the authenticated actor, requires application.review and the current request assignment authority, excludes inactive users, wrong workflow roles, makers and users missing listing.review for listing requests. Results are capped at 100. Existing assignment POST rechecks eligibility inside its transaction. Treasury uses its existing separate workflow.
 

@@ -1,3 +1,5 @@
+import 'broker_registration.dart';
+
 typedef Json = Map<String, dynamic>;
 
 String requireUuid(Object? value) {
@@ -19,11 +21,14 @@ final class RegistrationApplication {
         type = json['application_type'] as String,
         status = json['status'] as String,
         version = json['version'] as int,
-        reason = json['decision_reason'] as String? {
-    if (version < 1) throw const FormatException('Invalid version');
+        reason = json['decision_reason'] as String?,
+        revision = json['current_revision'] as int? {
+    if (version < 1 || (revision != null && revision! < 0)) throw const FormatException('Invalid version');
   }
   final String id, type, status;
   final int version;
+  /// Immutable submitted revision count (own_registration_states.current_revision).
+  final int? revision;
   final String? reason;
   bool get editable => status == 'draft' || status == 'returned';
   bool get finalRejection => status == 'rejected';
@@ -49,11 +54,12 @@ final class IdentityReview {
 }
 
 final class ScannedEvidence {
-  ScannedEvidence.fromJson(this.type, Json result)
+  ScannedEvidence.fromJson(this.type, Json result, {this.filename})
       : versionId = requireUuid(result['documentVersionId']) {
     if (result['scanStatus'] != 'clean') throw StateError('Evidence not verified');
   }
   final String type, versionId;
+  final String? filename;
 }
 
 final class BrokerRegistrationDraft {
@@ -160,8 +166,19 @@ String? approvedExposureUsd(Object? value) {
 }
 
 final class OnboardingSnapshot {
-  OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered,{this.identityReview});
+  OnboardingSnapshot(this.apps,this.profile,this.identity,this.legal,this.countries,this.recovered,
+    {this.identityReview,this.agreement,this.agreementConsent,this.progress});
   final IdentityReview? identityReview;
+  /// Effective Deal Broker agreement, or null when none is configured/published.
+  final BrokerAgreement? agreement;
+  final AgreementConsent? agreementConsent;
+  /// Locally saved trading form progress for the manager application.
+  final RegistrationProgress? progress;
+  bool get agreementAccepted=>agreement!=null&&agreementConsent?.confirms(agreement!)==true;
+  OnboardingSnapshot withConsent(AgreementConsent consent)=>OnboardingSnapshot(apps,profile,identity,legal,countries,recovered,
+    identityReview:identityReview,agreement:agreement,agreementConsent:consent,progress:progress);
+  OnboardingSnapshot withProgress(RegistrationProgress? value)=>OnboardingSnapshot(apps,profile,identity,legal,countries,recovered,
+    identityReview:identityReview,agreement:agreement,agreementConsent:agreementConsent,progress:value);
   final List<RegistrationApplication> apps;
   final Json profile,identity,legal;
   final List<Json> countries,recovered;

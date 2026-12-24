@@ -30,6 +30,13 @@ Regression source: portfolio_pagination_test.dart (exact BigInt aggregate and du
 
 PR #114 merged at `842b5801ed31d0bd4c666606642d28e6aedbb9d9` from `dd3f7fefdcd4efcf01c45174df224fd636f2325b`. Exact final Web 49031784944 (217 tests), native 49031785030, restricted backend 49031308331 and PG18 49031308318 (219 tests each), database 49031308386 (14 jobs), and API drift 49031308290 passed. The scoped B06-04 count improvement is merged; other open requirements and real browser/staging acceptance remain.
 
+### Latest reconciliation — continuation cycle 5
+
+PR #129 merged four-category account activity (B06-06), not merely a candidate. Retain #112 net contribution/posted returns, #113 search and #114 account-wide counts; no aggregate, forecast, schedule or full snapshot acceptance inferred. B06-16 candidate enforces the existing server category, origin and destination predicates on every page, rejects oversized or duplicate-ID pages and invalidates inconsistent continuations rather than broadening displayed results. Free-text matching remains authoritative server behavior. Two regression cases authored; fresh CI pending. All original 25 requirements remain tracked.
+
+### Continuation cycle 14 candidate
+
+B06-04, DASH-04/05: dashboard account-wide live/completed counts now link directly to corresponding loaded portfolio filters via allowlisted group query. Invalid group falls back to All. Filter selection updates the route; same group persists as pages append. Explicit loaded-record scope remains and a missing match does not mean no account-wide holdings. No financial status or aggregate inferred. One route/widget regression authored. Two actual KYC strict-analysis brace diagnostics corrected; new CI pending.
 
 ### A03 iteration 02
 

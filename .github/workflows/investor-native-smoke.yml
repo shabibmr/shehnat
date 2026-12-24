@@ -102,8 +102,14 @@ jobs:
   ios:
     needs: native-policy
     if: needs.native-policy.outputs.run_ios == 'true'
-    runs-on: macos-latest
+    # Hosted macOS runners are unavailable (jobs cancelled unacquired); use the
+    # trusted self-hosted Mac mini, as the owner directed on 2026-12-15.
+    runs-on: [self-hosted, macOS, ARM64, shehnat-mac-mini]
     timeout-minutes: 60
+    # Serialize with other work on the shared Mac mini (Deal Broker verification).
+    concurrency:
+      group: shehnat-mac-mini-deal-broker
+      cancel-in-progress: false
     defaults:
       run:
         working-directory: production/investor
@@ -112,10 +118,22 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          clean: true
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version: '3.50.2'
           channel: stable
+          architecture: arm64
+          cache: false
+      - name: Verify self-hosted Mac mini tools
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          command -v flutter
+          command -v python3
+          command -v xcodebuild
+          flutter --version
+          xcodebuild -version
       - run: flutter pub get --enforce-lockfile
       - name: Reject missing iOS build options
         run: |

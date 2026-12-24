@@ -505,6 +505,8 @@ class InvestorStrings {
       'Unable to load notifications. Try again.$p1';
   String readStatusNotConfirmedRefresh(String p1) =>
       'Read status not confirmed. Refresh or retry.$p1';
+  String readAcknowledgedCountRefreshFailed(String p1) =>
+      'Read acknowledged. The unread count could not be refreshed. Refresh notifications.$p1';
   String companionGreeting(String name) => 'Welcome, $name';
   String get companionWelcome => 'Investment overview';
   String get companionOverview =>

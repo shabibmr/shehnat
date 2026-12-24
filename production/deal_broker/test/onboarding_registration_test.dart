@@ -22,7 +22,7 @@ void main() {
       expect(() => draft.payload(application(status), evidence, acknowledged: true), throwsStateError);
     }
   });
-  test('trader submission fails closed at repository boundary without deed contract', () async {
+  test('trader submission fails closed at repository boundary without an approved agreement', () async {
     final api = BrokerApiClient('https://example.test',
         SessionLease(() async => 'test-token'), MockClient((_) async {
       fail('No HTTP request may be dispatched');

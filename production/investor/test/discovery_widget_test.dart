@@ -58,6 +58,26 @@ void main() {
       expectMetric(tester, 'Other', '1');
     },
   );
+ testWidgets('portfolio group links select the loaded holding filter',(tester)async{
+  final f=InvestorFixture()
+    ..portfolioHasMore=true
+    ..portfolioSummary={
+      'contributedCents':'15000','refundedCents':'0','holdingCount':'5',
+      'statusCounts':{'live':'2','completed':'2','other':'1'},
+    };
+  final router=await start(tester,f);
+  router.go('/portfolio?group=completed');await tester.pumpAndSettle();
+  expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip,'Completed')).selected,isTrue);
+  expect(find.textContaining('No matching holdings in the loaded records'),findsOneWidget);
+  // The rest of the list stays reachable from an empty filter result.
+  expect(find.text('Load more'),findsOneWidget);
+  expect(find.text('Agricultural goods'),findsNothing);
+  router.go('/portfolio?group=active');await tester.pumpAndSettle();
+  expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip,'Active')).selected,isTrue);
+  expect(find.text('Agricultural goods'),findsOneWidget);
+  router.go('/portfolio?group=unrecognized');await tester.pumpAndSettle();
+  expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip,'All')).selected,isTrue);
+ });
   testWidgets('dashboard distinguishes posted loss from projected proceeds', (
     tester,
   ) async {

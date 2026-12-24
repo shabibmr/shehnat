@@ -104,6 +104,10 @@ class Holding {
   /// Total planned trade cost of the version held; null if not reported.
   final String? dealAmountCents;
   (String, String?) get key => (id, versionId);
+
+  /// Every authoritative field. Pages of one holding must agree on all of them.
+  Object get projection => (key, name, dealAmountCents, status, contributedCents,
+      refundedCents, count, stage, lastContributionAt);
 }
 
 String? _readSnapshot(Map<String, dynamic> json) {
@@ -302,6 +306,9 @@ class HoldingData {
       throw ApiException(409, 'portfolio_version_conflict');
     }
     _verifyPageSnapshot(snapshot, page.snapshot);
+    if (holding.projection != page.holding.projection) {
+      throw ApiException(409, 'financial_snapshot_changed');
+    }
     final combined = [...contributions, ...page.contributions];
     if (!hasMore ||
         page.contributions.isEmpty ||
@@ -589,6 +596,10 @@ class PostedReturn {
       payoutCents,
       postedAt;
   final String? versionId;
+
+  /// A posted allocation is immutable, so a repeated row must match exactly.
+  Object get projection => (id, listingId, versionId, contributionId,
+      capitalCents, profitLossCents, payoutCents, postedAt);
 }
 
 class PostedReturns {
@@ -605,9 +616,8 @@ class PostedReturns {
     this.snapshot,
   }) : items = List.unmodifiable(rows),
        nextOffset = offset ?? rows.length {
-    if (snapshot != null &&
-        ((hasMore && rows.isEmpty) ||
-            rows.map((row) => row.id).toSet().length != rows.length)) {
+    if ((snapshot != null && hasMore && rows.isEmpty) ||
+        rows.map((row) => row.id).toSet().length != rows.length) {
       throw const FormatException('Invalid posted returns page');
     }
   }
@@ -650,11 +660,16 @@ class PostedReturns {
         throw ApiException(409, 'financial_snapshot_changed');
       }
     }
+    final merged = {for (final row in items) row.id: row};
+    for (final row in page.items) {
+      final prior = merged[row.id];
+      if (prior != null && prior.projection != row.projection) {
+        throw ApiException(409, 'financial_snapshot_changed');
+      }
+      merged[row.id] = row;
+    }
     return PostedReturns._(
-      {
-        ...{for (final row in items) row.id: row},
-        for (final row in page.items) row.id: row,
-      }.values.toList(),
+      merged.values.toList(),
       page.hasMore && page.items.isNotEmpty,
       offset: nextOffset + page.items.length,
       snapshot: snapshot,
