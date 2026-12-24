@@ -44,6 +44,9 @@ class TopUpRequest {
   static final _journalId = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
+  /// Still awaiting the investor, the bank or staff.
+  bool get isOpen => const {'pending', 'processing', 'review'}.contains(status);
+
   // Describes only the recorded server state, never provider finality or a credit command.
   String get statusExplanation {
     if (paymentReference != null && status == 'pending') {

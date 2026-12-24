@@ -26,6 +26,14 @@ class AccountActivityPanel extends StatelessWidget {
   final bool compact;
   final bool hideAmounts;
 
+  /// The page that holds this kind of record. The feed has no status.
+  static String _recordPage(AccountEventKind kind) => switch (kind) {
+    AccountEventKind.wallet => '/wallet',
+    AccountEventKind.topUpRequest => '/wallet/add',
+    AccountEventKind.withdrawalRequest => '/wallet/withdraw',
+    AccountEventKind.inbox => '/profile/notifications',
+  };
+
   Widget _recent(BuildContext context, List<AccountEvent> events) {
     final copy = InvestorStrings.of(context);
     // The activity reader validates descending timestamp order.
@@ -50,8 +58,7 @@ class AccountActivityPanel extends StatelessWidget {
                 ],
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go(event.kind == AccountEventKind.inbox
-                  ? '/profile/notifications' : '/wallet'),
+              onTap: () => context.go(_recordPage(event.kind)),
             ),
           ),
       ],
@@ -123,14 +130,22 @@ class AccountActivityPanel extends StatelessWidget {
                         Text(InvestorStrings().noMatchingEventsInThis),
                       for (final event in visible) ...[
                         const Divider(height: 1),
-                        if (event.amountCents case final amount?)
-                          ShehnatTransactionTile(
+                        Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            key: ValueKey(
+                              'activity-${event.kind.name}-${event.id}',
+                            ),
+                            onTap: () => context.go(_recordPage(event.kind)),
+                            child: event.amountCents != null
+                          ? ShehnatTransactionTile(
                             title: copy.activityLabel(event.kind),
-                            amount: copy.usd(usdAmountFromCents(amount)),
+                            amount: copy.usd(
+                              usdAmountFromCents(event.amountCents!),
+                            ),
                             timestamp: formatInstant(context, event.occurredAt),
                           )
-                        else
-                          Padding(
+                          : Padding(
                             padding: const EdgeInsets.symmetric(
                               vertical: ShehnatSpace.space1,
                             ),
@@ -145,6 +160,8 @@ class AccountActivityPanel extends StatelessWidget {
                               ],
                             ),
                           ),
+                          ),
+                        ),
                       ],
                       if (source == null ||
                           source == AccountEventKind.wallet ||

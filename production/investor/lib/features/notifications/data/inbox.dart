@@ -61,6 +61,17 @@ final class InboxItem {
   final String? readAt;
   static bool validId(String value)=>RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(value);
   String get label=>noticeLabels[notice]!;
+  /// The one page a notice opens. Fixed here: the server sends no link, and
+  /// everything else stays in the inbox.
+  String? get target=>switch(notice){
+    'contribution.refunded'=>'/wallet',
+    'listing.funded'=>'/portfolio',
+    _ when notice.startsWith('kyc.')=>'/kyc/status',
+    _ when notice.startsWith('withdrawal.')=>'/wallet/withdraw',
+    _ when notice.startsWith('wallet.topup_')=>'/wallet/add',
+    _ when notice.startsWith('shipment.')=>'/portfolio',
+    _=>null,
+  };
   static void validateTimestamp(String value) {
     final parsed=DateTime.tryParse(value);
     if(parsed==null||!parsed.isUtc)throw const FormatException('Invalid notification timestamp');

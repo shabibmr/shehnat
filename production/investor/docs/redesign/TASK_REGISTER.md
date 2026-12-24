@@ -4,7 +4,7 @@
 
 **94 tasks:** the previous 88 (76 of the original 108, 9 new ones, and 3 coordination tasks replacing IR-P01–10) plus six owner-authorized component foundation tasks IR-02.08–13. The other 32 original tasks are not dropped: 27 became the [keep-working checklist](#keep-working-checklist) and 5 became the [screen gate](#screen-gate). [Where every old ID went](#where-every-old-id-went) lists them all. IDs are never reused or renumbered.
 
-**Current status count:** 52 Pending · 6 In progress · 25 Implemented · 11 Verified (scoped) · 0 Accepted.
+**Current status count:** 22 Pending · 9 In progress · 52 Implemented · 11 Verified (scoped) · 0 Accepted.
 
 **How to read a row**
 
@@ -63,7 +63,23 @@ This section is the current state. Where an older section below says something d
 | C1B | Not passed. Catalogue approved and frozen; IR-02.11 accessibility exceptions and pinned Deal Broker tests (IR-02.13) are open. |
 | C2 | Owner visual approval granted at `a1072294`. |
 | Main sync | Stopped by the owner; not integrated (IR-01.09). `manual-test` is the base. |
-| C3 streams | The owner started Batch D (IR-04/05/12) and Batch E (IR-08/09/13) from `97b8cd2f` on 24 December 2026, with the C1B accessibility exceptions still open and without the main sync. Their task rows change when their code is reviewed and merged. The other streams are not opened. |
+| C3 streams | Batch E (IR-08/09/13, [#221](https://github.com/shabibmr/shehnat/pull/221), `f05707bf`) and Batch D (IR-04/05/12, [#222](https://github.com/shabibmr/shehnat/pull/222), `39042e36`) are reviewed and merged. See the Batch D and E evidence below. |
+
+### Batch D and E evidence (merged after `97b8cd2f`)
+
+| Check | Source | Flutter | Result |
+| --- | --- | --- | --- |
+| Investor suite after Batch E | `f05707bf` | 3.50.0, local | 878 passed |
+| Investor analyzer after Batch E | `f05707bf` | 3.50.2, local | Clean |
+| Investor suite after Batch D | `39042e36` | 3.50.0, local | 953 passed |
+| Investor analyzer after Batch D | `39042e36` | 3.50.2, local | Clean |
+
+Neither commit has a hosted run. Implemented rows are not owner-accepted.
+
+- **IR-04.07, IR-04.08** stay In progress: email sign-in, confirmation and reset are tested with fakes only. The owner must enable Email/Password in Firebase.
+- **IR-05.07** is blocked on server PR [#217](https://github.com/shabibmr/shehnat/pull/217), released together with both apps.
+- **IR-09.06** stays In progress: the server has no investor-level late-recovery record (GAP-038).
+- **IR-13** screens EQ-02, 03, 05, 06, 08, 10 and 11 have no server data to show.
 
 ## Earlier checkpoints and evidence (24 December 2026)
 
@@ -257,72 +273,72 @@ Current work: #215 integrated; card and detail candidates use common components,
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-04.01 | Simplify welcome and sign-in, with room for Google and email/password | `screens/auth_pages.dart` | AUTH-01–03 | Both methods are offered; phone code, PIN and biometrics are not shown (deferred by POL-01) |
-| [ ] | Pending | IR-04.03 | Show clear loading, error and retry, and block double taps | `screens/auth_pages.dart`, `features/authentication/presentation/bloc/auth_bloc.dart` | AUTH-02, AUTH-03 | Every failure has a message and a way forward |
-| [ ] | Pending | IR-04.06 | Test failed, late, revoked and switched-account sign-ins | `test/auth_bloc_test.dart`, `test/auth_onboarding_test.dart` | GAP-007, GAP-008, DEF-13 | Tests pass for both sign-in methods |
-| [ ] | Pending | IR-04.07 | **New (POL-01).** Email/password registration and sign-in. Owner: Stream A lead. Needs the repository owner to enable the Email/Password provider in Firebase | `features/authentication/data/repositories/firebase_session_repository.dart`, `features/authentication/presentation/bloc/auth_bloc.dart`, `screens/auth_pages.dart` | AUTH-03, REG-01 · GAP-001 | A new investor can register, confirm their email and sign in on web, Android and iOS; wrong password, unconfirmed email and disabled account each have a clear message |
-| [ ] | Pending | IR-04.08 | **New (POL-01).** Forgot password. Owner: Stream A lead. Follows IR-04.07 | Same | AUTH-05 · GAP-004 | The reset email works end to end, and the message does not reveal whether an account exists |
+| [ ] | Implemented | IR-04.01 | Simplify welcome and sign-in, with room for Google and email/password | `screens/auth_pages.dart` | AUTH-01–03 | Both methods are offered; phone code, PIN and biometrics are not shown (deferred by POL-01) |
+| [ ] | Implemented | IR-04.03 | Show clear loading, error and retry, and block double taps | `screens/auth_pages.dart`, `features/authentication/presentation/bloc/auth_bloc.dart` | AUTH-02, AUTH-03 | Every failure has a message and a way forward |
+| [ ] | Implemented | IR-04.06 | Test failed, late, revoked and switched-account sign-ins | `test/auth_bloc_test.dart`, `test/auth_onboarding_test.dart` | GAP-007, GAP-008, DEF-13 | Tests pass for both sign-in methods |
+| [ ] | In progress | IR-04.07 | **New (POL-01).** Email/password registration and sign-in. Owner: Stream A lead. Needs the repository owner to enable the Email/Password provider in Firebase | `features/authentication/data/repositories/firebase_session_repository.dart`, `features/authentication/presentation/bloc/auth_bloc.dart`, `screens/auth_pages.dart` | AUTH-03, REG-01 · GAP-001 | A new investor can register, confirm their email and sign in on web, Android and iOS; wrong password, unconfirmed email and disabled account each have a clear message |
+| [ ] | In progress | IR-04.08 | **New (POL-01).** Forgot password. Owner: Stream A lead. Follows IR-04.07 | Same | AUTH-05 · GAP-004 | The reset email works end to end, and the message does not reveal whether an account exists |
 
 ### IR-05 — Verification (KYC) · Stream A
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-05.01 | Show verification as clear steps with the next action | `features/kyc/presentation/verification_stepper.dart`, `features/kyc/presentation/kyc_page.dart` | REG-02–06, REG-08–10 · GAP-009 | Each step shows its state and one next action |
-| [ ] | Pending | IR-05.04 | Show pending, returned, rejected, approved and restricted exactly as the server reports | `features/kyc/presentation/kyc_page.dart`, `features/kyc/presentation/kyc_review_comments.dart` | REG-11, REG-12 · GAP-011 | Each state has its own message and test |
-| [ ] | Pending | IR-05.06 | Test upload in demo and normal mode, interruption, rejection and redirects | `test/kyc_journey_test.dart`, `test/kyc_widget_test.dart` | REG-04 · GAP-018 | Tests pass in both modes |
+| [ ] | Implemented | IR-05.01 | Show verification as clear steps with the next action | `features/kyc/presentation/verification_stepper.dart`, `features/kyc/presentation/kyc_page.dart` | REG-02–06, REG-08–10 · GAP-009 | Each step shows its state and one next action |
+| [ ] | Implemented | IR-05.04 | Show pending, returned, rejected, approved and restricted exactly as the server reports | `features/kyc/presentation/kyc_page.dart`, `features/kyc/presentation/kyc_review_comments.dart` | REG-11, REG-12 · GAP-011 | Each state has its own message and test |
+| [ ] | Implemented | IR-05.06 | Test upload in demo and normal mode, interruption, rejection and redirects | `test/kyc_journey_test.dart`, `test/kyc_widget_test.dart` | REG-04 · GAP-018 | Tests pass in both modes |
 | [ ] | Pending | IR-05.07 | **New (POL-02).** Ask for the ID expiry date and reject expired IDs. Owner: Stream A lead for the app, Backend KYC owner for the field and the rule; no expiry field was found in the backend or migrations, so this needs a separate backend PR first | `features/kyc/domain/kyc_data.dart`, `features/kyc/presentation/kyc_page.dart`, `production/backend/src/kyc-routes.ts` | REG-03 · GAP-010 | The date is required, a past date is refused in the app, and the server refuses it too |
 
 ### IR-12 — Account, legal and support · Stream A
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-12.01 | Group profile and settings into clear sections | `features/profile/presentation/profile_details.dart`, `screens/investor_pages.dart` | GAP-094 | Every existing destination is still reachable |
-| [ ] | Pending | IR-12.03 | Link documents, receipts, agreements, legal and privacy pages | `features/documents/presentation/document_inventory_page.dart`, `registration/legal_documents_view.dart` | GAP-016, GAP-017 | Each link opens a real, permitted document or says it is not available |
-| [ ] | Pending | IR-12.06 | Test settings, appearance, legal access, invalid fields and logout | `test/profile_widget_test.dart`, `test/document_inventory_test.dart` | — | Tests pass, including after switching account |
+| [ ] | Implemented | IR-12.01 | Group profile and settings into clear sections | `features/profile/presentation/profile_details.dart`, `screens/investor_pages.dart` | GAP-094 | Every existing destination is still reachable |
+| [ ] | Implemented | IR-12.03 | Link documents, receipts, agreements, legal and privacy pages | `features/documents/presentation/document_inventory_page.dart`, `registration/legal_documents_view.dart` | GAP-016, GAP-017 | Each link opens a real, permitted document or says it is not available |
+| [ ] | Implemented | IR-12.06 | Test settings, appearance, legal access, invalid fields and logout | `test/profile_widget_test.dart`, `test/document_inventory_test.dart` | — | Tests pass, including after switching account |
 
 ### IR-08 — Calculator and investing · Stream B
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-08.02 | Guide the investor through amount, review, consent and confirmation | `participation/invest_page.dart`†, `features/participation/presentation/investment_calculator.dart` | SHP-11–15 · GAP-026, GAP-031 | One step at a time; risk and terms are visible before confirming; loss is shown as clearly as profit |
-| [ ] | Pending | IR-08.06 | Test rounding limits, low balance, lost eligibility, double tap, unknown result and account switch | `test/participation_bloc_test.dart`, `test/investment_calculator_widget_test.dart` | SHP-11–15 · DEF-14 | Tests pass, and an unknown result never creates a second investment |
+| [ ] | Implemented | IR-08.02 | Guide the investor through amount, review, consent and confirmation | `participation/invest_page.dart`†, `features/participation/presentation/investment_calculator.dart` | SHP-11–15 · GAP-026, GAP-031 | One step at a time; risk and terms are visible before confirming; loss is shown as clearly as profit |
+| [ ] | Implemented | IR-08.06 | Test rounding limits, low balance, lost eligibility, double tap, unknown result and account switch | `test/participation_bloc_test.dart`, `test/investment_calculator_widget_test.dart` | SHP-11–15 · DEF-14 | Tests pass, and an unknown result never creates a second investment |
 
 ### IR-09 — Investments and shipment progress · Stream B
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-09.01 | Simplify the investments list with status, filters and exact amounts | `participation/portfolio_page.dart`†, `features/portfolio/presentation/holding_filter.dart` | INV-01, INV-04 · DEF-08, DEF-09 | Filters match the server totals, and a partly loaded list says so |
-| [ ] | Pending | IR-09.02 | Show the shipment timeline using the #211 widget | `participation/investment_detail_page.dart`†, `participation/shipment_timeline.dart` | INV-02, INV-03 · GAP-030 | It shows only recorded milestones, with no estimated position |
-| [ ] | Pending | IR-09.03 | Separate money invested, returned, pending and settled | `features/portfolio/presentation/posted_statement.dart`, `participation/investment_detail_page.dart`† | INV-04–08 · GAP-032–039 | Each figure comes from one server value and none is counted twice |
-| [ ] | Pending | IR-09.06 | Test active, settled, loss, refund, cancelled, late recovery and unavailable holdings | `test/posted_statement_test.dart`, `test/portfolio_overview_test.dart` | INV-01–08 | Each state has a passing test |
+| [ ] | Implemented | IR-09.01 | Simplify the investments list with status, filters and exact amounts | `participation/portfolio_page.dart`†, `features/portfolio/presentation/holding_filter.dart` | INV-01, INV-04 · DEF-08, DEF-09 | Filters match the server totals, and a partly loaded list says so |
+| [ ] | Implemented | IR-09.02 | Show the shipment timeline using the #211 widget | `participation/investment_detail_page.dart`†, `participation/shipment_timeline.dart` | INV-02, INV-03 · GAP-030 | It shows only recorded milestones, with no estimated position |
+| [ ] | Implemented | IR-09.03 | Separate money invested, returned, pending and settled | `features/portfolio/presentation/posted_statement.dart`, `participation/investment_detail_page.dart`† | INV-04–08 · GAP-032–039 | Each figure comes from one server value and none is counted twice |
+| [ ] | In progress | IR-09.06 | Test active, settled, loss, refund, cancelled, late recovery and unavailable holdings | `test/posted_statement_test.dart`, `test/portfolio_overview_test.dart` | INV-01–08 | Each state has a passing test |
 
 ### IR-13 — Equity (read-only) · Stream B
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-13.01 | List the equity screens and who may see them | `features/equity/`, `features/access/` | EQ-01–12 | The list matches the server's permissions |
-| [ ] | Pending | IR-13.02 | Simplify the equity overview | `features/equity/presentation/equity_pages.dart` | EQ-01, 04, 07, 09, 12 · GAP-068, GAP-071, GAP-078 | It shows only the investor's own recorded data, with no top-up or payout action |
-| [ ] | Pending | IR-13.05 | Show clear "not available" and "no access" states | Same | EQ-02, 03, 05, 06, 08, 10, 11 · GAP-069, 070, 072–077, 079 | No estimated value is shown |
-| [ ] | Pending | IR-13.06 | Test people with and without access, empty data and exact amounts | `test/equity_access_test.dart`, `test/equity_capital_test.dart` | EQ-01–12 | Tests pass |
+| [ ] | Implemented | IR-13.01 | List the equity screens and who may see them | `features/equity/`, `features/access/` | EQ-01–12 | The list matches the server's permissions |
+| [ ] | Implemented | IR-13.02 | Simplify the equity overview | `features/equity/presentation/equity_pages.dart` | EQ-01, 04, 07, 09, 12 · GAP-068, GAP-071, GAP-078 | It shows only the investor's own recorded data, with no top-up or payout action |
+| [ ] | Implemented | IR-13.05 | Show clear "not available" and "no access" states | Same | EQ-02, 03, 05, 06, 08, 10, 11 · GAP-069, 070, 072–077, 079 | No estimated value is shown |
+| [ ] | Implemented | IR-13.06 | Test people with and without access, empty data and exact amounts | `test/equity_access_test.dart`, `test/equity_capital_test.dart` | EQ-01–12 | Tests pass |
 
 ### IR-10 — Wallet · Stream C
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-10.01 | Show available and held balances, with a clear way to the statement | `participation/wallet_page.dart`†, `features/wallet_statement/presentation/wallet_statement_view.dart` | WAL-01, WAL-07–10 · GAP-049–051, DEF-10 | Available and held are never added together without a label |
-| [ ] | Pending | IR-10.02 | Guide a deposit by **USD bank wire only** (POL-04), including uploading proof of the transfer | `features/top_up/presentation/top_up_page.dart` | WAL-02–04 · GAP-040–048 | No cash, card or gateway option appears; the known demo upload fault is reproduced and fixed; "proof received" is never shown as money credited |
-| [ ] | Pending | IR-10.04 | Guide a withdrawal to the investor's own verified bank account (POL-06, POL-07) | `features/withdrawal/presentation/withdrawal_page.dart`, `features/withdrawal/presentation/bank_accounts_page.dart` | WAL-05, WAL-06, WAL-11, REG-07 · GAP-015, GAP-052–059, DEF-11 | Amount, hold and approval status are shown, and a bank account is asked for only before the first withdrawal |
-| [ ] | Pending | IR-10.06 | Test failed upload, interruption, double tap, restriction and holds | `test/top_up_page_test.dart`, `test/withdrawal_cubit_test.dart` | WAL-01–11 | Tests pass in both modes |
+| [ ] | Implemented | IR-10.01 | Show available and held balances, with a clear way to the statement | `participation/wallet_page.dart`†, `features/wallet_statement/presentation/wallet_statement_view.dart` | WAL-01, WAL-07–10 · GAP-049–051, DEF-10 | Available and held are never added together without a label |
+| [ ] | Implemented | IR-10.02 | Guide a deposit by **USD bank wire only** (POL-04), including uploading proof of the transfer | `features/top_up/presentation/top_up_page.dart` | WAL-02–04 · GAP-040–048 | No cash, card or gateway option appears; the known demo upload fault is reproduced and fixed; "proof received" is never shown as money credited |
+| [ ] | Implemented | IR-10.04 | Guide a withdrawal to the investor's own verified bank account (POL-06, POL-07) | `features/withdrawal/presentation/withdrawal_page.dart`, `features/withdrawal/presentation/bank_accounts_page.dart` | WAL-05, WAL-06, WAL-11, REG-07 · GAP-015, GAP-052–059, DEF-11 | Amount, hold and approval status are shown, and a bank account is asked for only before the first withdrawal |
+| [ ] | Implemented | IR-10.06 | Test failed upload, interruption, double tap, restriction and holds | `test/top_up_page_test.dart`, `test/withdrawal_cubit_test.dart` | WAL-01–11 | Tests pass in both modes |
 
 ### IR-11 — Inbox and activity · Stream C
 
 | Accepted | Status | ID | Task | Files | Screens · findings | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [ ] | Pending | IR-11.01 | Simplify the inbox with unread status and useful groups | `features/notifications/presentation/notifications_page.dart` | GAP-060, GAP-061 | Unread counts match the server |
-| [ ] | Pending | IR-11.03 | Open the right page from a notification, with a safe fallback | `features/notifications/data/inbox.dart`, `router/app_router.dart` | GAP-062, GAP-064, GAP-066 | An invalid or forbidden target opens the inbox, not an error |
-| [ ] | Pending | IR-11.04 | Show each event's true status, date and receipt | `features/activity/presentation/account_activity_panel.dart` | DASH-07 · GAP-022, GAP-067 | Nothing is inferred beyond the record |
-| [ ] | Pending | IR-11.05 | Refresh without showing the previous account's content | `features/notifications/presentation/inbox_cubit.dart` | DEF-12 | An account-switch test passes |
-| [ ] | Pending | IR-11.06 | Test empty, unread, expired, deleted and invalid items | `test/notification_inbox_test.dart`, `test/account_activity_test.dart` | GAP-063, GAP-065 | Tests pass; email delivery and preferences stay with their own findings |
+| [ ] | Implemented | IR-11.01 | Simplify the inbox with unread status and useful groups | `features/notifications/presentation/notifications_page.dart` | GAP-060, GAP-061 | Unread counts match the server |
+| [ ] | Implemented | IR-11.03 | Open the right page from a notification, with a safe fallback | `features/notifications/data/inbox.dart`, `router/app_router.dart` | GAP-062, GAP-064, GAP-066 | An invalid or forbidden target opens the inbox, not an error |
+| [ ] | Implemented | IR-11.04 | Show each event's true status, date and receipt | `features/activity/presentation/account_activity_panel.dart` | DASH-07 · GAP-022, GAP-067 | Nothing is inferred beyond the record |
+| [ ] | Implemented | IR-11.05 | Refresh without showing the previous account's content | `features/notifications/presentation/inbox_cubit.dart` | DEF-12 | An account-switch test passes |
+| [ ] | Implemented | IR-11.06 | Test empty, unread, expired, deleted and invalid items | `test/notification_inbox_test.dart`, `test/account_activity_test.dart` | GAP-063, GAP-065 | Tests pass; email delivery and preferences stay with their own findings |
 
 ### IR-14 — Help and guidance · Stream D
 

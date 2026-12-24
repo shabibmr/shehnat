@@ -20,8 +20,15 @@ import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_s
 
 import 'journey_page.dart';
 
-class WalletPage extends StatelessWidget {
+class WalletPage extends StatefulWidget {
   const WalletPage({super.key});
+  @override
+  State<WalletPage> createState() => _WalletPageState();
+}
+
+class _WalletPageState extends State<WalletPage> {
+  final _statement = GlobalKey();
+
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'WAL-01',
@@ -48,6 +55,7 @@ class WalletPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Text(InvestorStrings.of(c).holdsNotAvailable),
                     InvestorLedgerRow(
                       label: InvestorStrings.of(c).withdrawalHold,
                       cents: w.withdrawalHoldCents,
@@ -71,20 +79,6 @@ class WalletPage extends StatelessWidget {
           ),
         ),
         sectionGap,
-        sectionGap,
-        ShehnatSectionHeader(
-          title: InvestorStrings.of(c).walletTransactionHistory,
-        ),
-        const SizedBox(height: 16),
-        WalletStatementView(
-          key: ObjectKey(c.watch<FinancialScope>().walletStatement),
-          quietForKyc: true,
-          bloc: c.watch<FinancialScope>().walletStatement,
-          onExport: (from, through, format) => c
-              .read<InvestorApi>()
-              .walletStatement(from: from, through: through, format: format),
-        ),
-        sectionGap,
         ShehnatButton(
           label: InvestorStrings.of(c).addFunds,
           illustration: ShehnatArt.addFunds,
@@ -101,6 +95,30 @@ class WalletPage extends StatelessWidget {
               ? () => c.push('/wallet/withdraw')
               : null,
           variant: ShehnatButtonVariant.secondary,
+        ),
+        const SizedBox(height: 12),
+        ShehnatButton(
+          label: InvestorStrings.of(c).viewWalletStatement,
+          variant: ShehnatButtonVariant.secondary,
+          onPressed: () {
+            final target = _statement.currentContext;
+            if (target != null) Scrollable.ensureVisible(target);
+          },
+        ),
+        sectionGap,
+        sectionGap,
+        ShehnatSectionHeader(
+          key: _statement,
+          title: InvestorStrings.of(c).walletTransactionHistory,
+        ),
+        const SizedBox(height: 16),
+        WalletStatementView(
+          key: ObjectKey(c.watch<FinancialScope>().walletStatement),
+          quietForKyc: true,
+          bloc: c.watch<FinancialScope>().walletStatement,
+          onExport: (from, through, format) => c
+              .read<InvestorApi>()
+              .walletStatement(from: from, through: through, format: format),
         ),
       ],
     ),

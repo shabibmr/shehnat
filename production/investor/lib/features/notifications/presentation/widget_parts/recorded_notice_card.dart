@@ -1,9 +1,14 @@
 part of '../notifications_page.dart';
 
 class RecordedNoticeCard extends StatelessWidget {
-  const RecordedNoticeCard({super.key, required this.item, this.onMarkRead});
+  const RecordedNoticeCard({
+    super.key,
+    required this.item,
+    this.onMarkRead,
+    this.onOpen,
+  });
   final InboxItem item;
-  final VoidCallback? onMarkRead;
+  final VoidCallback? onMarkRead, onOpen;
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
@@ -31,6 +36,8 @@ class RecordedNoticeCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (onOpen != null)
+            TextButton(onPressed: onOpen, child: Text(copy.openNotice)),
           if (item.readAt == null)
             TextButton(onPressed: onMarkRead, child: Text(copy.markAsRead)),
         ],
