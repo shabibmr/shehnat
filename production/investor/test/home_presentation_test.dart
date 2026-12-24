@@ -1,3 +1,6 @@
+import 'information_assertions.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -90,6 +93,52 @@ void main(){
     expect(find.descendant(of: panel, matching: find.text('Posted profit / loss')), findsOneWidget);
     expect(find.descendant(of: panel, matching: find.text(r'-$1.01')), findsOneWidget);
     expect(fixture.postedKeys, isEmpty);
+  });
+  testWidgets('Home shows the settlement summary once', (tester) async {
+    await start(tester, InvestorFixture());
+    expect(find.text('Posted settlement summary'), findsOneWidget);
+    expect(find.text('No posted settlements'), findsOneWidget);
+    expect(find.text('View posted settlements'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-wallet-privacy')));
+    await tester.pumpAndSettle();
+    expect(find.text('Posted settlement summary'), findsNothing);
+    expect(find.text('View posted settlements'), findsOneWidget);
+  });
+  testWidgets('Home keeps settled figures when the wallet fails', (tester) async {
+    final fixture = InvestorFixture()
+      ..statementJourney = true
+      ..intercept = (request) async => request.url.path == '/api/v1/me/wallet'
+          ? http.Response('{"code":"unavailable"}', 503)
+          : null;
+    await start(tester, fixture);
+    expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
+    expectMetric(tester, 'Posted capital', r'$50.00', count: 1);
+    expect(find.text('View posted settlements'), findsOneWidget);
+  });
+  testWidgets('Home still warns when settled records disagree', (tester) async {
+    final fixture = InvestorFixture()
+      ..statementJourney = true
+      ..intercept = (request) async =>
+          request.url.path == '/api/v1/me/returns/summary'
+          ? http.Response(
+              jsonEncode({
+                'allocationCount': '1',
+                'capitalCents': '5000',
+                'profitLossCents': '-101',
+                'payoutCents': '4899',
+                'snapshot': List.filled(64, 'f').join(),
+              }),
+              200,
+            )
+          : null;
+    await start(tester, fixture);
+    expect(
+      find.textContaining('do not match your statement yet'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('home-wallet-privacy')));
+    await tester.pumpAndSettle();
+    expect(find.text('Posted capital'), findsNothing);
   });
   testWidgets('unverified Home omits money command shortcuts',(tester)async{
     final fixture=InvestorFixture(verified:false);

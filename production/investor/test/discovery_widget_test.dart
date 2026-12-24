@@ -153,6 +153,14 @@ void main() {
   ) async {
     final f = InvestorFixture()..statementJourney = true;
     await start(tester, f);
+    // Home gives the result once; the rest is on the settlement page.
+    expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
+    expect(find.text('Posted capital'), findsNothing);
+    final link = find.text('View posted settlements');
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pumpAndSettle();
     expectMetric(tester, 'Posted capital', r'$50.00');
     expectMetric(tester, 'Posted profit / loss', r'-$1.01');
     expectMetric(tester, 'Recorded payout', r'$48.99');

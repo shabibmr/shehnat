@@ -303,22 +303,13 @@ class _HomePageState extends State<HomePage> {
             variant: ShehnatButtonVariant.secondary,
           ),
           sectionGap,
-          if (_hideAmounts)
-            InvestorCompactPanel(
-              title: InvestorStrings.of(c).postedStatementTitle,
-              child: ShehnatButton(
-                label: InvestorStrings.of(c).viewPostedSettlements,
-                onPressed: () => c.go('/portfolio?statement=posted'),
-                variant: ShehnatButtonVariant.secondary,
-              ),
-            )
-          else
-            BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
-              bloc: scope.wallet,
-              builder: (context, wallet) => HomePostedOverview(
-                showProfitLoss: wallet is! ReadReady<WalletSnapshot>,
-              ),
+          BlocBuilder<ReadBloc<WalletSnapshot>, ReadState<WalletSnapshot>>(
+            bloc: scope.wallet,
+            builder: (context, wallet) => HomePostedOverview(
+              hideAmounts: _hideAmounts,
+              shownInWallet: wallet is! ReadFailed<WalletSnapshot>,
             ),
+          ),
           sectionGap,
           AccountActivityPanel(compact: true, hideAmounts: _hideAmounts),
         ],
