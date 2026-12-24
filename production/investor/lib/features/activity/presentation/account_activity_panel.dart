@@ -35,21 +35,24 @@ class AccountActivityPanel extends StatelessWidget {
       children: [
         if (ordered.isEmpty) ShehnatEmptyState(title: copy.emptyActivity),
         for (final event in ordered.take(3))
-          ListTile(
-            key: ValueKey('home-activity-${event.kind.name}-${event.id}'),
-            contentPadding: EdgeInsets.zero,
-            title: Text(copy.activityLabel(event.kind)),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(formatInstant(context, event.occurredAt)),
-                if (!hideAmounts && event.amountCents != null)
-                  Text(usdFromCents(event.amountCents!)),
-              ],
+          Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              key: ValueKey('home-activity-${event.kind.name}-${event.id}'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(copy.activityLabel(event.kind)),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(formatInstant(context, event.occurredAt)),
+                  if (!hideAmounts && event.amountCents != null)
+                    Text(usdFromCents(event.amountCents!)),
+                ],
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go(event.kind == AccountEventKind.inbox
+                  ? '/profile/notifications' : '/wallet'),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go(event.kind == AccountEventKind.inbox
-                ? '/profile/notifications' : '/wallet'),
           ),
       ],
     );

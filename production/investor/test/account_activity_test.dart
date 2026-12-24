@@ -51,8 +51,13 @@ void main() {
     await reveal(tester, wallet);
     expect(wallet, findsOneWidget);
     expect(inbox, findsOneWidget);
+    expect(find.descendant(of: wallet, matching: find.text(r'-$90,071,992,547,409.93')), findsOneWidget);
     final toggle = find.byKey(const Key('home-wallet-privacy'));
-    await reveal(tester, toggle);
+    // The previous assertion scrolled down to the recent activity, so return
+    // to the wallet hero rather than dragging only in the forward direction.
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    expect(toggle.hitTestable(), findsOneWidget);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(find.descendant(of: wallet, matching: find.text(r'-$90,071,992,547,409.93')), findsNothing);

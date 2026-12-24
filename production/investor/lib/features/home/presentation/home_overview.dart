@@ -371,13 +371,19 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
               held == null ? '—' : usdFromCents('$held'),
               numeric: true,
             ),
-            ShehnatDisplayValue(
-              copy.infoPostedProfitLoss,
-              returns is ReadReady<PostedReturnsSummary>
-                  ? usdFromCents(returns.value.profitLossCents)
-                  : '—',
-              numeric: true,
-            ),
+            if (returns is ReadReady<PostedReturnsSummary>)
+              ShehnatDisplayValue(
+                copy.infoPostedProfitLoss,
+                usdFromCents(returns.value.profitLossCents),
+                numeric: true,
+              )
+            else
+              ShehnatDisplayValue(
+                copy.postedStatementTitle,
+                returns is ReadFailed<PostedReturnsSummary>
+                    ? copy.homePostedUnavailable
+                    : copy.loading,
+              ),
             ShehnatDisplayValue(
               copy.overviewActive,
               count('live', counts?.live),

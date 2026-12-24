@@ -91,9 +91,8 @@ void main() {
       copy.navAccount,
     ];
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
-
-    for (final (width, scale, safeInsets, expectCaption) in [
+    try {
+      for (final (width, scale, safeInsets, expectCaption) in [
       (390.0, 1.15, EdgeInsets.zero, true),
       (390.0, 1.3, EdgeInsets.zero, true),
       (600.0, 1.3, EdgeInsets.zero, false),
@@ -163,7 +162,10 @@ void main() {
         }
         expect(tester.takeException(), isNull);
       }
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      }
+    } finally {
+      semantics.dispose();
     }
   });
 
