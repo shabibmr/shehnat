@@ -68,7 +68,7 @@ export function registerKycAdmin(app:FastifyInstance,pool:Pool,verify:Verify,sto
  if(a.id===x.submitted_by||a.id===x.requested_by)throw new ApiError(403,'maker_checker');
  const snapshot=b.action==='approve'?kycDecisionSnapshot(x.submitted_data_encrypted,x.encryption_key_id,x.content_hash.trim()):null;
  try{return (await c.query('SELECT public.kyc_decide_identity($1,$2,$3,$4,$5,$6,$7,$8) result',[a.id,req.params.id,b.version,b.action,b.reason??null,snapshot?.dateOfBirth??null,snapshot?.nationalityId??null,snapshot?.residenceId??null])).rows[0].result}
- catch(e){const err=e as {code?:string;message?:string};if(err.code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(err.code==='40001'||err.code==='P0001')throw new ApiError(409,'decision_rejected');if(err.code==='P0002')throw new ApiError(404,'not_found');if(err.code==='22023')throw new ApiError(400,'invalid_decision');if(err.code==='23514')throw new ApiError(422,['kyc_eligibility_failed','compliance_checks_required','required_evidence_missing'].includes(err.message??'')?err.message!:'decision_rejected');throw e}
+ catch(e){const err=e as {code?:string;message?:string};if(err.code==='42501')throw new ApiError(403,'assigned_reviewer_required');if(err.code==='40001'||err.code==='P0001')throw new ApiError(409,'decision_rejected');if(err.code==='P0002')throw new ApiError(404,'not_found');if(err.code==='22023')throw new ApiError(400,'invalid_decision');if(err.code==='23514')throw new ApiError(422,['kyc_eligibility_failed','compliance_checks_required','required_evidence_missing','id_expired'].includes(err.message??'')?err.message!:'decision_rejected');throw e}
 
  });
  });

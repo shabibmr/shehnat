@@ -11,6 +11,6 @@ BEGIN
  denied:=false;
  BEGIN PERFORM public.kyc_read_own_application(uid,uuidv7()); EXCEPTION WHEN no_data_found THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'unknown application exposed'; END IF;
- IF has_function_privilege('shehnat_api_onboarding','public.kyc_submit_identity(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text)','EXECUTE') OR NOT has_function_privilege('shehnat_api_onboarding','public.kyc_submit_complete(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text,text,text,text,jsonb,uuid[],text)','EXECUTE') THEN RAISE EXCEPTION 'unexpected KYC grants'; END IF;
+ IF has_function_privilege('shehnat_api_onboarding','public.kyc_submit_identity(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text)','EXECUTE') OR has_function_privilege('shehnat_api_onboarding','public.kyc_submit_complete(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text,text,text,text,jsonb,uuid[],text)','EXECUTE') OR NOT has_function_privilege('shehnat_api_onboarding','public.kyc_submit_complete(uuid,uuid,integer,date,uuid,uuid,text,text,uuid[],boolean,bytea,text,text,text,text,text,jsonb,uuid[],text,date)','EXECUTE') THEN RAISE EXCEPTION 'unexpected KYC grants'; END IF;
 END $$;
 ROLLBACK;
