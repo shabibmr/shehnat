@@ -29,9 +29,12 @@ class ShehnatTransactionTile extends StatelessWidget {
         ),
         if (status != null) status!,
         if (reference != null)
-          SelectableText(
-            reference!,
-            style: Theme.of(context).textTheme.bodySmall,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: SelectableText(
+              reference!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
       ],
     ),

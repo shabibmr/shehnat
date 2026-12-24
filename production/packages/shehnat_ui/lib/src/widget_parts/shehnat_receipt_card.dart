@@ -31,7 +31,11 @@ class ShehnatReceiptCard extends StatelessWidget {
         for (final detail in details) _InformationRow(detail),
         if (referenceLabel != null)
           Text(referenceLabel!, style: Theme.of(context).textTheme.bodySmall),
-        if (reference != null) SelectableText(reference!),
+        if (reference != null)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: SelectableText(reference!),
+          ),
       ],
     ),
   );
