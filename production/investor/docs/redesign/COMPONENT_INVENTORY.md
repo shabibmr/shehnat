@@ -411,3 +411,28 @@ The canonical production declaration inventory and component ownership remain un
 - Opportunity Details: replace one-off decorated overview surface with existing InvestorCompactPanel, same heading, financial numbers, disclosures and artwork. Review/recovery remains a route, not a financial action.
 - InvestorDecorativeMotion now suppresses replay following disabled motion, inactive ticker, or app background. Public constructor/export unchanged; only the private state class added. Gallery continues using explicitly keyed synthetic replay.
 - Investor-only accessible theme overrides; shared package and Deal Broker unchanged. This is scoped source adoption, not a frozen catalogue or owner acceptance. Formal component counts and visual checks remain part of the consolidated checkpoint.
+
+## IR-02.11 gallery checks (2026-12-24, branch `redesign/pr212-gallery` on `472b7d0f`)
+
+Flutter 3.50.2, local macOS. Candidate evidence only: no owner approval, catalogue freeze, device or screen-reader run, or CI result is claimed.
+
+Automated in `test/component_gallery_acceptance_test.dart`:
+
+| Check | Scope | Result |
+|---|---|---|
+| Overflow, truncation, mid-word breaks | All ten sections; 320×640, 640×320, 390×844, 844×390, 768×1024, 1024×768, 1200×800, 800×1200; light and Mint; English LTR, English RTL, Arabic RTL; 100/115/150/200% | Pass, except the shared amount fault below |
+| Text contrast, 48 px targets, labelled targets | Same sections, appearances, languages and scales at 390 wide, plus the confirmation dialog | Pass, except the selectable reference below |
+| Keyboard | Tap actions are focusable; Tab and Enter operate a button; Escape closes the dialog | Pass |
+| States and semantics | Error, empty, restricted, success are worded; error notice is a live region; loading is named; artwork adds no image nodes | Pass |
+| Reduced motion | No running animation except loading indicators; appearance changes without a fade | Pass |
+
+Navigation thresholds (`test/navigation_label_fit_test.dart`): no side-menu label breaks inside a word at 840, 1024, 1200 or with 44 px side insets (IR-03.07).
+
+Fixed: side menu now widens to fit its longest label and side insets; gallery offers 150%; its dialog follows the chosen text size and motion setting; reduced motion removes the theme fade.
+
+Open, owned by `shehnat_ui` (not changed here):
+
+- `ShehnatKpiCard` and `ShehnatMoneyRow` break an amount mid-number (for example `$12,500.` / `00` at 390 px and 150%). The acceptance test lists both as known exceptions; remove them when fixed.
+- The selectable reference in `ShehnatReceiptCard` / `ShehnatTransactionTile` is a long-press target below 48 px.
+
+Review captures: `flutter test --update-goldens test/visual/gallery_review_capture.dart`, then open `test/visual/candidates/gallery-review/index.html` (PNGs are not committed).

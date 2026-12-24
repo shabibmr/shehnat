@@ -169,6 +169,76 @@ void main() {
     }
   });
 
+  // The side menu once had a fixed width, so enlarged labels broke mid-word.
+  for (final (size, inset) in const [
+    (Size(840, 480), 0.0),
+    (Size(1024, 768), 0.0),
+    (Size(1200, 800), 0.0),
+    (Size(844, 500), 44.0),
+  ]) {
+    testWidgets('side menu never breaks a word at ${size.width.round()} wide '
+        'with ${inset.round()} inset', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      const english = ['Home', 'Explore', 'Investments', 'Wallet', 'Account'];
+      const arabic = [
+        'الرئيسية',
+        'استكشاف',
+        'الاستثمارات',
+        'المحفظة',
+        'الحساب',
+      ];
+      for (final (labels, theme) in [
+        (english, investorTheme()),
+        (arabic, shehnatTheme(arabic: true)),
+      ]) {
+        for (final scale in [1.0, 1.15, 1.5, 2.0]) {
+          for (var selected = 0; selected < labels.length; selected++) {
+            await tester.pumpWidget(const SizedBox());
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                localizationsDelegates: const [InvestorStrings.delegate],
+                home: Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(scale),
+                      padding: EdgeInsets.symmetric(horizontal: inset),
+                    ),
+                    child: AdaptiveInvestorShell(
+                      selectedIndex: selected,
+                      onSelected: (_) {},
+                      labels: labels,
+                      body: const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            // Only the selected label is drawn unless the menu is extended.
+            final extended = tester
+                .widget<NavigationRail>(find.byType(NavigationRail))
+                .extended;
+            for (final label in extended ? labels : [labels[selected]]) {
+              final paragraph = tester.renderObject<RenderParagraph>(
+                find.text(label).first,
+              );
+              final lines = paragraph
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: 0, extentOffset: label.length),
+                  )
+                  .map((box) => box.top.round())
+                  .toSet();
+              expect(lines, hasLength(1), reason: '$label at scale $scale');
+            }
+          }
+        }
+      }
+    });
+  }
+
   testWidgets('Arabic RTL fixture keeps readable selected caption', (
     tester,
   ) async {

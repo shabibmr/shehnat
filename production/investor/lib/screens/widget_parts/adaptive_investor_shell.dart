@@ -37,27 +37,50 @@ class AdaptiveInvestorShell extends StatelessWidget {
         );
     final available =
         (width - media.padding.horizontal) / labels.length - padding.horizontal;
-    for (final label in labels) {
-      for (final states in <Set<WidgetState>>[
-        const <WidgetState>{},
-        const <WidgetState>{WidgetState.selected},
-      ]) {
-        final style =
+    return _widestLabel(context, [
+          for (final states in <Set<WidgetState>>[
+            const <WidgetState>{},
+            const <WidgetState>{WidgetState.selected},
+          ])
             navigationTheme.labelTextStyle?.resolve(states) ??
-            theme.textTheme.labelMedium;
+                theme.textTheme.labelMedium,
+        ]) <=
+        available;
+  }
+
+  /// Width of the longest label on one line at the user's text scale.
+  double _widestLabel(BuildContext context, List<TextStyle?> styles) {
+    var widest = 0.0;
+    for (final label in labels) {
+      for (final style in styles) {
         final painter = TextPainter(
           text: TextSpan(text: label, style: style),
-          textDirection: direction,
-          textScaler: media.textScaler,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
           locale: Localizations.maybeLocaleOf(context),
           maxLines: 1,
         )..layout();
-        final fits = painter.width <= available;
+        if (painter.width > widest) widest = painter.width;
         painter.dispose();
-        if (!fits) return false;
       }
     }
-    return true;
+    return widest;
+  }
+
+  /// The side menu grows past its usual width rather than break a label. The
+  /// extended menu also holds an 80 wide icon column beside each label.
+  double _railWidth(BuildContext context, {required bool extended}) {
+    final rail = NavigationRailTheme.of(context);
+    final text = Theme.of(context).textTheme;
+    final label = _widestLabel(context, [
+      rail.selectedLabelTextStyle ?? text.labelMedium,
+      rail.unselectedLabelTextStyle ?? text.labelMedium,
+      text.bodyMedium,
+    ]);
+    final needed = (label + (extended ? 96 : 16)).ceilToDouble();
+    final usual = extended ? 200.0 : 104.0;
+    return (needed > usual ? needed : usual) +
+        MediaQuery.paddingOf(context).horizontal;
   }
 
   KeyEventResult _selectWithKeyboard(KeyEvent event, {required bool rail, required bool rtl}) {
@@ -90,6 +113,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
       final largeText = MediaQuery.textScalerOf(context).scale(14) >= 25;
       final enlargedPhone = constraints.maxWidth <= 430 &&
           MediaQuery.textScalerOf(context).scale(12) > 12.01;
+      final extended = constraints.maxWidth >= 1200 && !largeText;
       final showLabels =
           !largeText && !enlargedPhone &&
           constraints.maxWidth >= 390 &&
@@ -99,9 +123,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
         body: Row(
           children: [
             SizedBox(
-              width: wide
-                  ? (constraints.maxWidth >= 1200 && !largeText ? 200 : 104)
-                  : 0,
+              width: wide ? _railWidth(context, extended: extended) : 0,
               child: wide
                   ? Semantics(
                       container: true,
@@ -117,7 +139,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
                           indicatorColor: tokens.surfaceSubtle,
                           selectedIndex: selectedIndex,
                           onDestinationSelected: onSelected,
-                          extended: constraints.maxWidth >= 1200 && !largeText,
+                          extended: extended,
                           leading: largeText
                               ? Padding(
                                   padding: const EdgeInsets.all(8),
@@ -128,9 +150,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
                                   ),
                                 )
                               : null,
-                          labelType:
-                              largeText ||
-                                  constraints.maxWidth >= 1200 && !largeText
+                          labelType: largeText || extended
                               ? NavigationRailLabelType.none
                               : NavigationRailLabelType.selected,
                           scrollable: true,
