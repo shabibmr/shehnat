@@ -31,11 +31,34 @@ String registrationStatusLabel(String status) => switch (status) {
   _ => const InvestorStrings().statusUnavailable,
 };
 
-String registrationActionMessage(KycApplication application) => switch (application.status) {
-  'draft' => const InvestorStrings().completeTheIdentityApplicationBefore,
-  'returned' => const InvestorStrings().correctTheRequestedDetailsAnd,
-  'rejected' => const InvestorStrings().resubmissionIsUnavailableContactSupport,
-  'submitted' || 'under_review' => const InvestorStrings().awaitTheReviewDecision,
-  'approved' => const InvestorStrings().identityVerificationCompleted,
-  _ => const InvestorStrings().noSubmissionActionIsAvailable,
-};
+/// The state shown first: the party's own outcome wins once it is final.
+String effectiveVerificationStatus(RegistrationStates states) {
+  final party = states.party.kycStatus;
+  if (states.applications.isEmpty || party == 'approved' || party == 'expired') {
+    return party;
+  }
+  return states.applications.first.status;
+}
+
+String verificationMessage(InvestorStrings copy, String status) =>
+    switch (status) {
+      'not_submitted' => copy.verificationNotStarted,
+      'draft' => copy.completeTheIdentityApplicationBefore,
+      'submitted' => copy.applicationReceived,
+      'pending' || 'under_review' => copy.applicationBeingReviewed,
+      'returned' => copy.correctTheRequestedDetailsAnd,
+      'rejected' => copy.resubmissionIsUnavailableContactSupport,
+      'approved' => copy.identityVerificationCompleted,
+      'withdrawn' => copy.applicationWithdrawnContact,
+      'expired' => copy.verificationExpiredContact,
+      _ => copy.noSubmissionActionIsAvailable,
+    };
+
+/// Null when the investor has nothing to do in the application.
+String? verificationActionLabel(InvestorStrings copy, String status) =>
+    switch (status) {
+      'not_submitted' => copy.startIdentityVerification,
+      'draft' => copy.kycContinueApplication,
+      'returned' => copy.kycCorrectApplication,
+      _ => null,
+    };

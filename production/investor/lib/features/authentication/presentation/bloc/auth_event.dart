@@ -43,3 +43,28 @@ final class AuthRegistrationSubmitted extends AuthEvent {
   final String firstName;
   final String displayName;
 }
+
+final class AuthEmailSignInRequested extends AuthEvent {
+  const AuthEmailSignInRequested({required this.email, required this.password});
+  final String email;
+  final String password;
+}
+
+final class AuthEmailRegistrationRequested extends AuthEvent {
+  const AuthEmailRegistrationRequested({required this.email, required this.password});
+  final String email;
+  final String password;
+}
+
+final class AuthPasswordResetRequested extends AuthEvent {
+  const AuthPasswordResetRequested(this.email);
+  final String email;
+}
+
+final class AuthEmailConfirmationChecked extends AuthEvent {
+  const AuthEmailConfirmationChecked();
+}
+
+final class AuthEmailConfirmationResent extends AuthEvent {
+  const AuthEmailConfirmationResent();
+}

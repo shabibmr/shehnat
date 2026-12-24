@@ -56,7 +56,8 @@ String kycSectionLabel(InvestorStrings copy, KycSection section) => switch (sect
   KycSection.review => copy.kycReviewSection,
 };
 
-/// The section links navigate only within the current in-memory form.
+/// One row per section: its state and one action. The next section to finish
+/// is marked. Rows navigate only within the current in-memory form.
 class VerificationStepper extends StatelessWidget {
   const VerificationStepper({super.key,required this.journey,required this.onSection});
   final KycJourney journey;
@@ -65,8 +66,43 @@ class VerificationStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
+    final tokens = ShehnatTokens.of(context);
+    final text = Theme.of(context).textTheme;
     final count=journey.entered.length;
     final total=KycJourney.preparation.length;
+    final next=KycJourney.preparation.firstWhere(
+      (section)=>!journey.entered.contains(section),orElse:()=>KycSection.review);
+    Widget row(KycSection section) {
+      final done=journey.entered.contains(section);
+      final current=section==next;
+      final status=section==KycSection.review
+        ?(current?copy.kycStepReady:copy.kycStepWaiting)
+        :!done?copy.kycNeedsAttention
+        :section==KycSection.evidence?copy.kycEvidenceSelected
+        :section==KycSection.legal?copy.kycLegalSelected:copy.kycFieldsEntered;
+      final action=done?copy.kycStepEdit
+        :current&&section!=KycSection.review?copy.kycStepComplete:copy.kycStepOpen;
+      return Padding(padding:const EdgeInsets.only(top:ShehnatSpace.space1),
+        child:OutlinedButton(key:ValueKey('kyc-step-${section.name}'),
+          onPressed:onSection==null?null:()=>onSection!(section),
+          style:OutlinedButton.styleFrom(
+            minimumSize:const Size(48,56),
+            padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
+            side:BorderSide(color:current?tokens.accentText:tokens.line,width:current?2:1),
+            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(ShehnatRadius.panel))),
+          child:Row(children:[
+            Icon(done?Icons.check_circle_outline:current?Icons.arrow_circle_right_outlined:Icons.circle_outlined,
+              color:done?tokens.statusPositive:null),
+            const SizedBox(width:ShehnatSpace.space1),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(kycSectionLabel(copy,section),style:text.bodyMedium?.copyWith(color:tokens.ink,fontWeight:FontWeight.w700)),
+              Wrap(spacing:ShehnatSpace.space1,children:[
+                Text(status,style:text.bodySmall?.copyWith(color:tokens.inkMuted)),
+                Text(action,style:text.bodySmall?.copyWith(color:tokens.accentText,fontWeight:FontWeight.w700)),
+              ]),
+            ])),
+          ])));
+    }
     return ShehnatPanel(title:copy.kycJourneyTitle,child:Column(
       crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Semantics(liveRegion:true,child:Text(copy.kycJourneyProgress(count,total),
@@ -74,19 +110,8 @@ class VerificationStepper extends StatelessWidget {
         const SizedBox(height:ShehnatSpace.space1),
         LinearProgressIndicator(value:count/total),
         const SizedBox(height:ShehnatSpace.space1),
-        Wrap(spacing:8,runSpacing:8,children:[
-          for(final section in KycSection.values)
-            OutlinedButton(key:ValueKey('kyc-step-${section.name}'),
-              onPressed:onSection==null?null:()=>onSection!(section),
-              child:Text(kycSectionLabel(copy,section))),
-        ]),
-        ShehnatMetricGroup(maxColumns:2,items:[
-          for(final section in KycJourney.preparation)
-            ShehnatDisplayValue(kycSectionLabel(copy,section),
-              !journey.entered.contains(section)?copy.kycNeedsAttention:
-              section==KycSection.evidence?copy.kycEvidenceSelected:
-              section==KycSection.legal?copy.kycLegalSelected:copy.kycFieldsEntered),
-        ]),
+        Text(copy.kycNextStep(kycSectionLabel(copy,next)),key:const Key('kyc-next-step')),
+        for(final section in KycSection.values)row(section),
       ]));
   }
 }

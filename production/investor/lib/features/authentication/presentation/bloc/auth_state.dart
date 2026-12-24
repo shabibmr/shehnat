@@ -34,3 +34,19 @@ final class AuthRegistrationRequired extends AuthState {
   final bool submitting;
   final String providerUid;
 }
+
+/// A provider login whose email address is not confirmed. Not a session.
+final class AuthEmailConfirmationRequired extends AuthState {
+  const AuthEmailConfirmationRequired(this.providerUid, this.email,
+      {this.submitting = false, this.notice, this.error});
+  final String providerUid;
+  final String email;
+  final bool submitting;
+  final String? notice;
+  final String? error;
+}
+
+/// The reset request finished. Says nothing about whether an account exists.
+final class AuthPasswordResetSent extends AuthState {
+  const AuthPasswordResetSent();
+}

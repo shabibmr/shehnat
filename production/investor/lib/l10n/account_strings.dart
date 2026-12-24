@@ -45,7 +45,7 @@ mixin AccountStrings {
       'Verified identity fields are read-only. Use the authorized verification process to request corrections.';
   String get developmentSignInUseA => 'Enter your access token.';
   String get googleIdentityVerifiedCreateYour =>
-      'Google identity verified. Create your investor profile. Identity verification and legal consent will be required before investment.';
+      'Your sign-in is verified. Create your investor profile. Identity verification and legal consent will be required before investment.';
   String get noIdentityApplicationHasBeen =>
       'No identity application has been submitted.';
   String get legalDocuments => 'Legal documents';
@@ -164,9 +164,21 @@ mixin AccountStrings {
       'Complete the identity application before submitting.';
   String get correctTheRequestedDetailsAnd =>
       'Correct the requested details and evidence before resubmission.';
+  String get applicationReceived =>
+      'Your application has been received and is waiting for a reviewer.';
+  String get applicationBeingReviewed =>
+      'A reviewer is checking your application. No action is needed now.';
+  String get applicationWithdrawnContact =>
+      'This application was withdrawn. Contact support to start again.';
+  String get verificationExpiredContact =>
+      'Your identity verification has expired. Contact support to renew it.';
+  String get verificationNotStarted =>
+      'Verify your identity to add money and invest.';
+  String get accountRestricted => 'Account restricted';
+  String get accountRestrictedBody =>
+      'Your account is restricted, so verification cannot be changed here. Contact support.';
   String get resubmissionIsUnavailableContactSupport =>
       'Resubmission is unavailable. Contact support for exceptional owner reopening.';
-  String get awaitTheReviewDecision => 'Await the review decision.';
   String get identityVerificationCompleted =>
       'Identity verification completed.';
   String get noSubmissionActionIsAvailable =>
@@ -232,7 +244,7 @@ mixin AccountStrings {
   String get signInCredentialIsMissing => 'Sign-in credential is missing.';
   String get googleSignInIsNot => 'Google sign-in is not configured.';
   String get unableToCompleteTheSession =>
-      'Unable to complete the session operation.';
+      'Sign-in could not be completed. Try again.';
   String get retrySignOut => 'Retry sign-out';
   String get retrySession => 'Retry session';
   String get enterYourFirstName => 'Enter your first name';
@@ -255,4 +267,95 @@ mixin AccountStrings {
   String get noMatchingRecordedDocuments => 'No matching recorded documents.';
   String recordedStatus(String a) => 'Recorded status: $a';
   String get application => 'Application';
+
+  String get signInWithEmail => 'Sign in with email';
+  String get createAccountWithEmail => 'Create account with email';
+  String get emailAddress => 'Email address';
+  String get password => 'Password';
+  String get confirmPassword => 'Confirm password';
+  String get showPassword => 'Show password';
+  String get hidePassword => 'Hide password';
+  String get signIn => 'Sign in';
+  String get forgotPassword => 'Forgot password?';
+  String get resetPassword => 'Reset your password';
+  String get resetPasswordGuide =>
+      'Enter your email address and we will send a link to set a new password.';
+  String get sendResetLink => 'Send reset link';
+
+  /// Shown for every address, so it never reveals whether an account exists.
+  String get resetLinkSent =>
+      'If an account uses this email address, a reset link is on its way. Check your inbox and spam folder.';
+  String get backToSignIn => 'Back to sign in';
+  String get otherSignInOptions => 'Other sign-in options';
+  String get enterYourEmail => 'Enter a valid email address';
+  String get enterYourPassword => 'Enter your password';
+  String get chooseAPassword => 'Choose a password';
+  String get passwordsDoNotMatch => 'The passwords do not match';
+  String get confirmYourEmail => 'Confirm your email';
+  String confirmYourEmailBody(String email) =>
+      'Open the confirmation link sent to $email, then return here.';
+  String get iConfirmedMyEmail => 'I have confirmed my email';
+  String get resendConfirmation => 'Send the email again';
+  String get useAnotherAccount => 'Use another account';
+  String get confirmationSentAgain =>
+      'Confirmation email sent. Check your inbox and spam folder.';
+  String get confirmationNotSent =>
+      'The confirmation email could not be sent. Send it again.';
+  String get emailStillUnconfirmed =>
+      'This email address is not confirmed yet. Open the link in the email, then try again.';
+  String get signInEnded => 'This sign-in is no longer valid. Sign in again.';
+
+  /// Keyed by the domain reason name; an unknown reason stays generic.
+  String signInFailure(String reason) => switch (reason) {
+    'wrongCredentials' =>
+      'The email or password is not correct. Try again or reset your password.',
+    'invalidEmail' => 'Enter a valid email address.',
+    'weakPassword' => 'Choose a longer, stronger password.',
+    'emailNotAccepted' =>
+      'An account could not be created with this email. Sign in or reset your password instead.',
+    'emailUnconfirmed' =>
+      'Your email address is not confirmed. Confirm it, then sign in again.',
+    'accountDisabled' => 'This account is not active. Contact support.',
+    'notInvestorAccount' =>
+      'This login is not an investor account. Sign in with another account.',
+    'otherMethod' =>
+      'This email uses a different sign-in method. Choose that method instead.',
+    'methodUnavailable' =>
+      'This sign-in method is not available right now. Use another method.',
+    'popupBlocked' =>
+      'Your browser blocked the sign-in window. Allow pop-ups, then try again.',
+    'tooManyAttempts' => 'Too many attempts. Wait a few minutes, then try again.',
+    'connection' =>
+      'Shehnat could not be reached. Check your connection and try again.',
+    _ => unableToCompleteTheSession,
+  };
+
+  String get kycStepComplete => 'Complete';
+  String get kycStepEdit => 'Edit';
+  String get kycStepOpen => 'Open';
+  String get kycStepReady => 'Ready to review';
+  String get kycStepWaiting => 'Complete the steps above first';
+  String kycNextStep(String step) => 'Next: $step';
+
+  String get accountVerification => 'Identity and verification';
+  String get accountMoney => 'Payout details';
+  String get accountDocuments => 'Documents and legal';
+  String get accountMessages => 'Messages';
+  String get accountShareholder => 'Shareholder';
+  String get accountActivity => 'Recent activity';
+  String get accountSession => 'Session';
+
+  String get uploadedDocuments => 'Uploaded documents';
+  String get uploadedDocumentsScope =>
+      'This list shows the status of each file you uploaded. Files do not open from here.';
+  String get legalAndAgreements => 'Legal and agreements';
+  String get viewTermsAndPrivacy => 'View terms and privacy notice';
+  String get hideTermsAndPrivacy => 'Hide terms and privacy notice';
+  String get receiptsAndStatements => 'Receipts and statements';
+  String get openWalletStatement => 'Wallet statement';
+  String get openInvestmentReceipts => 'Investment receipts';
+  String get openSettlementStatement => 'Settlement statement';
+  String get investmentAgreements => 'Investment agreements';
+  String get investmentAgreementsMissing =>
+      'Separate agreement files are not available in the app yet. The terms you accepted are listed under recorded acceptance receipts.';
 }

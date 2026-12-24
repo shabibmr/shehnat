@@ -7,6 +7,9 @@ import 'package:shehnat_investor/features/authentication/domain/repositories/ses
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/features/authentication/presentation/widgets/email_confirmation_panel.dart';
+import 'package:shehnat_investor/features/authentication/presentation/widgets/email_registration_form.dart';
+import 'package:shehnat_investor/features/authentication/presentation/widgets/email_sign_in_form.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
@@ -16,20 +19,22 @@ import 'package:shehnat_investor/widgets/login_svg_logo.dart';
 
 bool _locked(AuthState state) {
   if (state is AuthRegistrationRequired) return state.submitting;
+  if (state is AuthEmailConfirmationRequired) return state.submitting;
   if (state is AuthFailure) return state.logoutPending;
   return state is AuthInitial || state is AuthLoading;
 }
 
 /// Entry visibility is a repository capability, not authorization.
 class AuthEntryCapabilities {
-  const AuthEntryCapabilities({required this.google,required this.registration,required this.development});
+  const AuthEntryCapabilities({required this.google,required this.registration,required this.development,this.email=false});
   factory AuthEntryCapabilities.forRepository(SessionRepository repository,{required bool allowDevelopment}) {
     final provider=repository is GoogleSessionRepository;
     return AuthEntryCapabilities(google:provider,
+      email:repository is EmailSessionRepository,
       registration:repository is InvestorRegistrationRepository,
       development:allowDevelopment&&!provider&&repository is! UnconfiguredSessionRepository);
   }
-  final bool google,registration,development;
+  final bool google,email,registration,development;
 }
 
 class _SessionNotice extends StatelessWidget {
@@ -64,10 +69,11 @@ class _SessionNotice extends StatelessWidget {
 /// keyboards, and accessibility text sizes.
 class _AuthViewport extends StatelessWidget {
   const _AuthViewport({required this.screenId, required this.introduction,
-    required this.actions, this.minimalLogin = false});
+    required this.actions, this.minimalLogin = false,
+    this.fitEntry = true});
   final String screenId;
   final Widget introduction, actions;
-  final bool minimalLogin;
+  final bool minimalLogin, fitEntry;
 
   @override
   Widget build(BuildContext context) => minimalLogin
@@ -75,6 +81,7 @@ class _AuthViewport extends StatelessWidget {
           screenId: screenId,
           introduction: introduction,
           actions: actions,
+          fitEntry: fitEntry,
         )
       : Scaffold(
     key: Key('screen-$screenId'),
@@ -113,10 +120,15 @@ class _LoginReferenceViewport extends StatelessWidget {
     required this.screenId,
     required this.introduction,
     required this.actions,
+    required this.fitEntry,
   });
 
   final String screenId;
   final Widget introduction, actions;
+
+  /// False while a form is open: the switch back to natural height when the
+  /// keyboard appears would otherwise rebuild the form and lose its input.
+  final bool fitEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +138,7 @@ class _LoginReferenceViewport extends StatelessWidget {
     // Only the settled provider-entry screen needs the single-viewport fit.
     // Loading/error notices, debug credentials and the keyboard keep their
     // existing natural-height scrolling rather than imposing a height limit.
-    final fitEntry =
+    final fitEntry = this.fitEntry &&
         context.watch<AuthBloc>().state is AuthSignedOut &&
         context.read<SessionRepository>() is GoogleSessionRepository &&
         MediaQuery.viewInsetsOf(context).bottom == 0;
@@ -315,8 +327,16 @@ class _LoginFooterWaves extends CustomPainter {
       oldDelegate.screenWidth != screenWidth;
 }
 
-class WelcomePage extends StatelessWidget {
+class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
+
+  @override
+  State<WelcomePage> createState() => _WelcomePageState();
+}
+
+class _WelcomePageState extends State<WelcomePage> {
+  bool _emailOpen = false;
+
   @override
   Widget build(BuildContext context) {
     final copy=InvestorStrings.of(context);
@@ -356,8 +376,16 @@ class WelcomePage extends StatelessWidget {
         Text(copy.secureSignIn, style: text.bodySmall),
         const SizedBox(height: 8),
         _SessionNotice(state, 'welcome-auth-error', allowSessionRetry: false),
+        if (state is AuthEmailConfirmationRequired)
+          EmailConfirmationPanel(state: state)
+        else if (_emailOpen)
+          EmailSignInForm(locked: locked, onClose: () => setState(() => _emailOpen = false))
+        else ...[
         if (methods.google) ScreenButton(label: copy.continueWithGoogle,
           onPressed: locked ? null : () => context.read<AuthBloc>().add(const AuthGoogleRequested())),
+        if (methods.email) ScreenButton(label: copy.signInWithEmail,
+          variant: ShehnatButtonVariant.secondary,
+          onPressed: locked ? null : () => setState(() => _emailOpen = true)),
         if (methods.development) ScreenButton(label: copy.authDevelopmentEntry,
           onPressed: locked ? null : () => context.push('/login')),
         if (methods.registration) ScreenButton(label: copy.createAnAccount,
@@ -365,6 +393,7 @@ class WelcomePage extends StatelessWidget {
           onPressed: locked ? null : () => context.push('/register')),
         if (!methods.google && !methods.development)
           ShehnatCallout(message: copy.authUnavailable),
+        ],
         Text(copy.welcomeTerms, textAlign: TextAlign.center, style: text.bodySmall),
       ]),
     );
@@ -380,6 +409,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _credential = TextEditingController();
+  bool _emailOpen = false;
 
   @override
   void dispose() {
@@ -401,6 +431,7 @@ class _LoginPageState extends State<LoginPage> {
     return _AuthViewport(
       screenId: 'AUTH-03',
       minimalLogin: true,
+      fitEntry: !_emailOpen,
       introduction: Column(
         children: [
           Semantics(
@@ -438,6 +469,14 @@ class _LoginPageState extends State<LoginPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _SessionNotice(state, 'login-auth-error', allowSessionRetry: false),
+          if (state is AuthEmailConfirmationRequired)
+            EmailConfirmationPanel(state: state)
+          else if (_emailOpen)
+            EmailSignInForm(
+              locked: locked,
+              onClose: () => setState(() => _emailOpen = false),
+            )
+          else ...[
           if (methods.google)
             OutlinedButton(
               key: const Key('login-google'),
@@ -485,8 +524,19 @@ class _LoginPageState extends State<LoginPage> {
                 ],
               ),
             ),
+          if (methods.email) ...[
+            const SizedBox(height: 12),
+            ScreenButton(
+              key: const Key('login-email'),
+              label: copy.signInWithEmail,
+              variant: ShehnatButtonVariant.secondary,
+              onPressed: locked
+                  ? null
+                  : () => setState(() => _emailOpen = true),
+            ),
+          ],
           if (methods.registration) ...[
-            const SizedBox(height: 20),
+            SizedBox(height: methods.email ? 8 : 20),
             FilledButton(
               key: const Key('login-create-account'),
               onPressed: locked ? null : () => context.push('/register'),
@@ -553,6 +603,7 @@ class _LoginPageState extends State<LoginPage> {
               variant: ShehnatButtonVariant.secondary,
               onPressed: locked ? null : () => context.go('/welcome'),
             ),
+          ],
         ],
       ),
     );
@@ -645,9 +696,12 @@ class RegisterPage extends StatelessWidget {
       children:[
         if(repo is InvestorRegistrationRepository&&state is AuthRegistrationRequired&&repo.currentIdentity==state.providerUid)
           _ProfileRegistration(key:ValueKey(state.providerUid),state:state)
+        else if(state is AuthEmailConfirmationRequired)
+          EmailConfirmationPanel(state:state)
         else ...[
           _SessionNotice(state,'register-auth-error'),
           if(permitted)ScreenButton(label:copy.continueWithGoogle,onPressed:_locked(state)?null:()=>context.read<AuthBloc>().add(const AuthGoogleRequested())),
+          if(repo is EmailSessionRepository)EmailRegistrationForm(locked:_locked(state)),
         ],
         ScreenButton(label:copy.cancelRegistration,variant:ShehnatButtonVariant.secondary,onPressed:_locked(state)?null:(){
           context.read<AuthBloc>().add(const AuthSignOutRequested());
