@@ -23,6 +23,7 @@ import 'features/authentication/presentation/bloc/auth_state.dart';
 import 'features/investor_data/presentation/financial_scope.dart';
 import 'demo/demo_controls.dart';
 import 'demo/demo_app.dart';
+import 'demo/demo_tag.dart';
 import 'demo/demo_stores.dart';
 import 'features/documents/pick_file.dart';
 import 'features/withdrawal/data/withdrawal_data.dart';
@@ -401,7 +402,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
             routerConfig: _router.router,
             builder: (context, child) {
               final media = MediaQuery.of(context);
-              final body = widget.builder?.call(context, child) ?? child!;
+              var body = widget.builder?.call(context, child) ?? child!;
+              if (widget.demo != null) body = DemoTagged(child: body);
               return media.size.width >= 360
                   ? body
                   : MediaQuery(

@@ -1,6 +1,7 @@
 
 /// Copy used only by the demo screens.
 mixin DemoStrings {
+  String get demoTag => 'Demo';
   String companionGreeting(String name) => 'Welcome, $name';
   String get companionWelcome => 'Investment overview';
   String get companionOverview =>
