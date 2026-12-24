@@ -99,6 +99,46 @@ Prior exact HEAD `9bd2d4e8b4ea922efd09782e626b4d1e24524608`: PG17 151337008392 a
 ### PR #141 — A05 scoped pre-final evidence
 HEAD a141191789c556bc0394cb026cf473608b480122: Investor job 151338316510 strict analysis and Flutter tests passed; Web skipped, Android 151338197252 cancelled, iOS skipped. HEAD fd3ea78f57eed1acca05c6f5787c0c8ad2e499e7: Investor 49195371514/job 151340023241 strict analysis passed, tests running at inspection; native 49195371518/iOS 151340154643 running, Android 151340156325 skipped; Deal Broker 49195371574/gate 151340118570 passed inapplicable. Main e46a855b1f5a92c2bf78a7412cae1ef38c038568 at inspection. Final exact-head three-platform acceptance still required after tracker commit. All IBD-14–21, browser acceptance and staging UAT retained; no deployment or financial activation.
 
+### PR #135 cycle 9 — exact draft evidence
+
+HEAD `46a9ce425f212a1a6297929dece6199bc9dc8888`: Investor 49173027246 / 151268063367 passed strict analysis, 269/269 tests and actual Web compilation; final Web gate deferred. Demo 49173027288 / 151268012693 and 49173020825 / 151267991860 each 9 passed, 2 failed: existing notice/withdrawal and remaining safe journeys widget tests hit obscured/lazy dropdown items after expansion to 12 choices. Both new Demo regressions passed. Candidate corrects test viewport and scroll settling without removing assertions; actual compact-size tests retained, fresh acceptance required. Android 49173027240 / 151268095785 failed before compilation twice at Kotlin BOM 2.2.20 Maven Central HTTP 429. iOS 151268095828 running at initial inspection. No speculative dependencies, reruns, bypass or release claim. Prior b02c29b4 passed all three actual platform builds. Main 7481f055 unchanged, staging deployment unverified.
+
+### Cycle 13 — consolidated checkpoint
+
+Prior exact 0d2c25ce: strict analysis and 270/270 tests (151272392871), both Demo 11/11 plus Web and static-only browser isolation (151272304861/151272296172); Android 151272407800 passed actual debug and synthetic-signed release APK (56.4 MB), missing-key rejection verified, iOS skipped, final gates 151273191943/151274535985 explicitly deferred. No final acceptance. Retain KYC and equity candidates. WAL-07/10: inspected wallet.ts ORDER BY journal UUID DESC; expose applied direction/kind separately from draft input, all-date scope and reference-not-time ordering; add live-region summary and accessible direction label, correct pagination wording, update existing widget assertions and add one regression. No financial calculations or API changes. #131 c16e4735 read-only: preceding 55126d145 PG17/18 274/274 and ten engineering workflows passed; 18 overlapping scope acquisitions verified, not production throughput; concurrent monetary/zero execution regression authored, fresh CI pending. No merged settlement read API. All 134 findings (9/59/20/46), 71 mapping rows, 18 parents, 15 batches, 25 residuals and 35 dependencies retained. Cycles 11–13 batched for one branch advance only after prior CI completed; three regressions authored, fresh CI required. No deployment, live migrations, activation, manual CI dispatch/rerun or bypass.
+
+### Cycle 14 — actual analyzer fixes and dashboard navigation candidate
+
+Exact 157ab715: Investor 49175191737/job151275003254 failed strict analysis solely on two KYC picker multiline-if brace lints (lines 72/84), tests not executed. Corrected both without changing guards. Demo 49175191756/job151274951826 passed 11 tests, analysis, Web and isolated browser (28 requests). Native 49175191824/job151275036329 built actual debug and synthetic signed release APK (56.4 MB), iOS skipped, draft final gates not passed. B06-04/DASH-04/05: add dashboard links to active/completed holding filters, allowlisted route query, invalid query defaults All; local loaded-only filtering and settlement distinctions preserved. One integration widget regression authored. #131 observed unchanged c16e4735 read-only; no new merged contract. All 134 findings, 71 screens, 18 parents, 15 batches, 25 residuals and 35 dependencies retained. Candidate not yet tested; accumulate before next consolidated push. No deployment, live migration, financial activation, manual CI dispatch or bypass.
+
+
+### Accelerated A01 — KYC recovery checkpoint
+
+B03-04/09/10/15/21, REG-04/10/11, GAP-018: retain selected evidence after refresh only when its version is unique and its document type still matches; use the fresh server-listed metadata. Unconfirmed uploads require authoritative refresh before retry and clear consent; consent changes require an editable application. Failed refresh preserves an already validated submission acknowledgement without implying approval. Three regression cases authored in test/kyc_bloc_test.dart; fresh exact-head CI required. No policy, backend contract, migration, financial gate or release acceptance change. POL-01/02/03, live provider/scanner, Admin review and staging acceptance remain open. All existing IDs and classifications retained.
+
+
+A01 CI correction: exact d4505347 Investor run 49177348416/job 151281872862 failed strict analysis on holding_filter.dart:10 use_super_parameters. Replace forwarding constructor with super parameter; no behavior change. Tests not run on failed revision; fresh acceptance required.
+
+
+### Accelerated A01 — authentication intent isolation
+
+B02-12/13/15/17/19, B03-10, DEF-13/GAP-008, AUTH-03/REG-01: bind queued registration to the exact eligible UI state and identity generation observed on submission; reject stale intent after restore or session change before any registration command. Always clear queued intent on handler exit, including logout/revocation early returns. Coalesce concurrent Google sign-in requests and reject interactive dispatch while logout is pending. Two regression cases authored in test/auth_bloc_test.dart. Prior d4505347 Demo run 49177348540 passed; strict analysis failure already corrected; iOS selected compilation ongoing at inspection. Fresh exact-head acceptance required. No new provider, policy, contract, migration or financial behavior; existing findings classifications and staging gates retained.
+
+
+A01 revision-bound correction form (B03-09/10/15; REG-02/10/12; GAP-018): same application revision preserves unsaved in-memory edits across refresh; changed application identity/version/status clears obsolete form values and resets dropdown state from the owned server profile. Widget regression authored for same-version and changed-version refresh. No persistent local KYC data, policy or contract change. Exact-head acceptance pending.
+
+
+A01 authoritative KYC recovery (B03-09/10/15, REG-10/11/12, GAP-018): preserve server newest-first terminal history from migration 043, prefer the single unresolved identity application under migration 041, fail closed on contradictory unresolved/duplicate IDs, and reject reads behind a confirmed submission receipt. A genuinely newer returned revision can resume corrections with fresh consent. Three regressions authored; exact-head execution pending. No new business policy, endpoint, migration or financial activation.
+
+
+### A01 consolidated integration checkpoint
+
+Exact d4505347: native run 49177348361 iOS job 151281879692 completed successful unsigned compilation; Android skipped; gate 151284350450 explicitly DEFERRED. Investor strict analysis failed (49177348416/job 151281872862; holding_filter.dart super-parameter correction retained); tests skipped. Demo 49177348540 and Deal Broker 49177348393 succeeded. Main 10363c478 advances three commits and 21 paths in manual banking/backend/Admin; no overlap with 59 Investor/Demo paths. Integrate exact main blobs and preserve both parents. ADR 0025 requires own-name transfer proof confirmation, independent approval, and no negative wallet on reversals. No financial activation, migration execution, deployment, or final acceptance. Nine new regressions across retained A01 commits require fresh exact-head CI.
+
+
+### A01 exact-head engineering evidence — ac39face
+
+Investor run 49178298481/job 151284907099: strict analysis passed, 282/283 tests passed, all nine new A01 auth/KYC regressions individually passed (two auth, seven KYC). The sole failure is participation_test.dart:201 expecting the obsolete wallet pagination notice 'Unable to load older records'; runtime deliberately uses 'Unable to load more records' because reference ordering is not chronological. Correct assertion and additionally check retained posted row, exact cursor on failure/retry and cleared error. No production behavior or financial safeguards changed. Demo 49178298486/job 151284857864 passed; Deal Broker 49178298517 succeeded with non-applicable app builds; Android/iOS on 49178298530 pending at inspection. Full suite/Web and exact-head native verification remain open. Findings classifications unchanged; no skipped checks treated as passes.
 
 ### A03 draft verification — 14 December 2026
 

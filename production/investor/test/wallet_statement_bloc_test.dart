@@ -156,6 +156,21 @@ void main() {
     expect(next.nextCursor, isNull);
   });
 
+  test('contradictory overlapping journal invalidates the entire statement', () async {
+    final bloc = WalletStatementBloc(({
+      limit, before, kind, direction, period,
+    }) async => before == null
+      ? page([row(3), row(2)], cursor: id(2))
+      : page([row(2, amount: '-101'), row(1)]));
+    addTearDown(bloc.close);
+    await settled(bloc, const WalletStatementRefreshRequested());
+    final result = await settled(bloc, const WalletStatementMoreRequested());
+    expect(result.items, isEmpty);
+    expect(result.nextCursor, isNull);
+    expect(result.error, isA<ApiException>());
+    expect((result.error as ApiException).code, 'financial_snapshot_changed');
+  });
+
   test('filter reset discards stale page response and clears cursor', () async {
     final latePage = Completer<WalletTransactions>();
     final bloc = WalletStatementBloc(({
@@ -273,6 +288,41 @@ void main() {
     );
     expect(wrongKind.items, isEmpty);
     expect(wrongKind.error, isA<FormatException>());
+  });
+
+  testWidgets('invalid UTC date input cannot replace the applied statement filters', (tester) async {
+    final requests=<StatementPeriod?>[];
+    final bloc=WalletStatementBloc(({limit,before,kind,direction,period}) async {
+      requests.add(period);
+      return page([row(3)]);
+    });
+    addTearDown(bloc.close);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(
+      body:SingleChildScrollView(child:WalletStatementView(bloc:bloc)),
+    )));
+    bloc.add(const WalletStatementRefreshRequested());
+    await tester.pumpAndSettle();
+    final from=find.byKey(const Key('statement-from'));
+    final through=find.byKey(const Key('statement-through'));
+    await tester.ensureVisible(from);
+    await tester.enterText(from,'2026-12-10');
+    await tester.ensureVisible(through);
+    await tester.enterText(through,'2026-12-09');
+    final apply=find.text('Apply filters');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(requests,[null]);
+    expect(bloc.state.period,isNull);
+    expect(find.textContaining('Enter both dates'),findsOneWidget);
+    await tester.enterText(through,'2026-12-10');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(requests.length,2);
+    expect(requests.last?.from,'2026-12-10');
+    expect(bloc.state.period?.through,'2026-12-10');
+    expect(find.textContaining('Enter both dates'),findsNothing);
   });
 
   testWidgets('view shows rows, load-older and filtered-empty states', (

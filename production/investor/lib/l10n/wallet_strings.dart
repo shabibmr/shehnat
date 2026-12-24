@@ -179,6 +179,8 @@ mixin WalletStrings {
       'Unable to load notifications. Try again.$p1';
   String readStatusNotConfirmedRefresh(String p1) =>
       'Read status not confirmed. Refresh or retry.$p1';
+  String readAcknowledgedCountRefreshFailed(String p1) =>
+      'Read acknowledged. The unread count could not be refreshed. Refresh notifications.$p1';
   String get withdrawalHold => 'Withdrawal hold';
   String get complianceHold => 'Compliance hold';
   String get yourAccountCurrentlyHasA =>

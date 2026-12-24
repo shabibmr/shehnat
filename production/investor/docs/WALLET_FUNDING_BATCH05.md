@@ -59,6 +59,14 @@ Current overlay supersedes the historical table only for manual engineering scop
 
 Prior exact HEAD `9bd2d4e8b4ea922efd09782e626b4d1e24524608`: PG17 151337008392 and PG18 151337009100 each 249/249, including independent approval threshold/audit, receipt/recredit and negative reconciliation. New operator command and receipt screen tests await CI. MB-02/03/46, BE-25-R1, POL-04/05, remaining policies, browser acceptance and staging UAT retained.
 
+
+## Latest merged manual-bank overlay — 14 December 2026
+
+ADR 0025 approves the interim manual USD bank model; PR #133 implements bank proof, staff-recorded top-ups, independent approval, atomic wallet credit, bank reference uniqueness, reversal, audit and history. B05-01 manual model decided, external provider selection remains open. B05-03/04 staff initiation exists, customer instructions/checkout remain incomplete. B05-09/10/11/12 have merged manual foundation; B05-14/16 reversal and status partial, external chargebacks not implemented. B05-17 daily procedure documented, operator tooling and reconciliation acceptance open. B05-18 history/refresh merged; authoritative receipts remain separate. B05-20 manual money switches disabled. B05-02/06/07/08/13/15/19 external provider/recovery and applicable policy requirements remain. All 20 IDs retained; this overlay supersedes stale blocked descriptions only for the specific manual scope. MB-02/03/46 remain open; #134 Admin claim fix merged. No financial activation or staging acceptance.
+
+### Cycle 2 candidate
+
+B05-04/09/18 funding screen explicitly distinguishes authorized staff-recorded and independently verified manual bank top-ups from unavailable payment initiation. No bank coordinates or unsupported instructions, no gate change. Existing recorded status and ledger distinction preserved. Widget assertions added; CI pending. MB-02/03/46 and provider dependencies remain.
 ## Customer transfer request — 16 December 2026
 
 An investor can ask for an exact-cent USD transfer reference and upload one proof when `finance.manual_bank_enabled` is on and an owner has published exactly one active company receiving account. The screen shows the published beneficiary, bank, account number, and SWIFT. It does not show the internal account label, and no account is seeded.

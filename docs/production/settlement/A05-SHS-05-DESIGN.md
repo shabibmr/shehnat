@@ -3,7 +3,7 @@
 Draft 16 December 2026. Design and reservation request only. No SQL, source or gate changes beyond the 221 fix below. The migration number is not assumed.
 
 ## Goal
-SHS-05 in `workstreams/A05.md`: a gated, atomic executor that posts an approved shareholder settlement (SHS-04, migration 221) in one transaction: allocations, distributions, one journal, an immutable receipt, audit, outbox, and listing completion. Replay returns the same receipt. It changes no gate; every gate stays false outside disposable CI transactions.
+SHS-05 in `workstreams/A05.md`: a gated, atomic executor that posts an approved shareholder settlement (SHS-04, migration 224) in one transaction: allocations, distributions, one journal, an immutable receipt, audit, outbox, and listing completion. Replay returns the same receipt. It changes no gate; every gate stays false outside disposable CI transactions.
 
 ## Finding fixed first (221)
 `v11_shareholder_settlement_distribution_plan` labelled the Reserve line `reserve`, but `settlement_distributions.distribution_kind` (007) only accepts `reserve_share`. Any shareholder deal with a positive Reserve amount would have failed at the first distribution insert in SHS-05. 221 is unmerged and unapplied outside this branch, so it is corrected in place: the plan now emits `reserve_share`. The 221 test now asserts a positive Reserve line and that every plan kind is one the table accepts. No other 221 object changes.
