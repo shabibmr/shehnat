@@ -137,7 +137,7 @@ A one-off run of the 18 signed-in demo routes at 8 sizes (320 to 1200 px, both o
 - The shorter receipt card is back, without the 48 px reference area from `bb023521`. The reference can still be selected and copied. A receipt with no details has no divider.
 - Refresh buttons and links are outlined; solid green is kept for the main action.
 - Recorded codes read as labels, such as "Photo ID".
-- The calculator's rule note is in plain words. **This text still needs owner and compliance approval** (IR-14.05).
+- The calculator's rule note is in plain words. The owner approved this text on 25 December 2026; **compliance review is still open** (IR-14.05).
 
 The owner approved the current wording of the four draft help texts on 24 December 2026. Compliance review is still open (IR-14.05).
 
