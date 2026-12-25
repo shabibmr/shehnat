@@ -1,7 +1,7 @@
 part of '../opportunity_card.dart';
 
 /// The Home form of an opportunity: what is traded, how far funding has got on
-/// its route, and the profit expected for all investors together.
+/// its route, and the part of the profit that goes to investors.
 class HomeOpportunityCard extends StatelessWidget {
   const HomeOpportunityCard(
     this.listing, {
@@ -36,29 +36,42 @@ class HomeOpportunityCard extends StatelessWidget {
           child: Text(
             name,
             semanticsLabel: [name, ?categoryName].join(', '),
-            style: text.titleMedium,
+            style: text.titleMedium?.copyWith(fontSize: 16, height: 1.4),
           ),
         ),
         ?quantities,
       ],
     );
-    final art = DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surfaceSubtle,
-        borderRadius: BorderRadius.circular(ShehnatRadius.control),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(ShehnatSpace.space1 / 2),
-        child: InvestorHeroArt(
-          tradeIllustration('${categoryName ?? ''} ${listing.name}'),
-          key: ValueKey('opportunity-card-art-${listing.id}'),
-          size: 80,
+    Widget art(double size) => InvestorHeroArt(
+      tradeIllustration(listing.name, categoryName),
+      key: ValueKey('opportunity-card-art-${listing.id}'),
+      size: size,
+    );
+    final share = shownQuantity(listing.investorProfitPct);
+    final terms = Column(
+      crossAxisAlignment: largeText
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: [
+        Semantics(
+          label: '$share% ${copy.overviewProfitShare}',
+          excludeSemantics: true,
+          child: ShehnatFitText(
+            '$share%',
+            style: text.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ),
-      ),
+        Text(
+          copy.cycleDaysValue('${listing.cycleDays}'),
+          style: text.labelLarge,
+        ),
+      ],
     );
     String usd(String cents) =>
         usdFromCents(cents).replaceFirst(RegExp(r'\.00$'), '');
-    final profit = expectedInvestorsProfit(listing);
     final funding = context.watch<FinancialScope>().fundingAllocation(
       listing.id,
     );
@@ -80,7 +93,7 @@ class HomeOpportunityCard extends StatelessWidget {
             if (points == null) return Divider(height: 20, color: t.line);
             return ShehnatFundingProgress(
               basisPoints: points,
-              percentLabel: copy.fundedPercent,
+              marker: const SailingShip(),
               label: copy.fundingProgressRoundedDown,
               unavailableLabel: copy.fundingProgressUnavailable,
             );
@@ -117,17 +130,25 @@ class HomeOpportunityCard extends StatelessWidget {
                 if (largeText) ...[
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: art,
+                    child: art(80),
                   ),
                   title,
+                  terms,
                 ] else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
-                    children: [
-                      Expanded(child: title),
-                      art,
-                    ],
+                  LayoutBuilder(
+                    builder: (context, bounds) {
+                      // On small phones the picture gives way to the words.
+                      final roomy = bounds.maxWidth >= 270;
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: ShehnatSpace.space1,
+                        children: [
+                          Expanded(flex: roomy ? 1 : 3, child: title),
+                          art(roomy ? 72 : 48),
+                          Expanded(flex: roomy ? 1 : 2, child: terms),
+                        ],
+                      );
+                    },
                   ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -178,49 +199,31 @@ class HomeOpportunityCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                MergeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ShehnatFitText(
-                        usd('$profit'),
-                        style: text.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      Text(
-                        profit.isNegative
-                            ? copy.expectedInvestorsLoss
-                            : copy.expectedInvestorsProfit,
-                        style: text.bodySmall?.copyWith(color: t.inkMuted),
-                      ),
-                    ],
-                  ),
-                ),
                 if (listing.shareholder.isShareholderListing)
                   Text(copy.shareholderListing2),
                 if (listing.shareholder.depositWaived)
                   Text(copy.depositWaived2),
-                Divider(height: 1, color: t.line),
                 Row(
                   spacing: 12,
                   children: [
                     Expanded(
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        spacing: 12,
-                        children: [
-                          Text(
-                            copy.cycleDaysValue('${listing.cycleDays}'),
-                            style: text.labelLarge,
+                      child:
+                          BlocBuilder<
+                            ReadBloc<CurrentFundingAllocation>,
+                            ReadState<CurrentFundingAllocation>
+                          >(
+                            bloc: funding,
+                            builder: (context, state) => Text(switch (state) {
+                              ReadReady(:final value) => copy.fundedOfDeal(
+                                usd(value.progress.raisedCents),
+                                usd(listing.dealAmountCents),
+                              ),
+                              // The deal amount is never hidden.
+                              _ => copy.dealAmountShort(
+                                usd(listing.dealAmountCents),
+                              ),
+                            }, style: text.labelLarge),
                           ),
-                          Text(
-                            copy.dealAmountShort(usd(listing.dealAmountCents)),
-                            style: text.labelLarge,
-                          ),
-                        ],
-                      ),
                     ),
                     Icon(
                       Icons.chevron_right,

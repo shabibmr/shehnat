@@ -30,7 +30,7 @@ void main() {
     expect(
       find.descendant(
         of: card,
-        matching: find.text(r'Deal $1,000'),
+        matching: find.textContaining(r'/$1,000'),
         skipOffstage: false,
       ),
       findsOneWidget,

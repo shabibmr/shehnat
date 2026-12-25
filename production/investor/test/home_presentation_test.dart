@@ -71,7 +71,7 @@ void main(){
     expect(router.routeInformationProvider.value.uri.path,'/wallet');
     expect(fixture.postedKeys,isEmpty);
   });
-  testWidgets('Home preview shows route, funding and expected investors’ profit', (tester) async {
+  testWidgets('Home preview shows goods, route, funding and the investors’ share', (tester) async {
     final fixture = InvestorFixture();
     await start(tester, fixture);
     final card = find.byType(OpportunityCard).first;
@@ -85,11 +85,16 @@ void main(){
     Finder inCard(Finder matching) =>
         find.descendant(of: card, matching: matching);
     expect(inCard(find.text('UAE')), findsOneWidget);
-    expect(inCard(find.textContaining('% funded')), findsOneWidget);
-    // Sale 1,200 less cost 1,000 and the 1% fee of 12; investors get 60%.
-    expect(inCard(find.text(r'$112.80')), findsOneWidget);
-    expect(inCard(find.text('Expected investors’ profit')), findsOneWidget);
-    expect(inCard(find.byType(InvestorHeroArt)), findsOneWidget);
+    expect(inCard(find.text('60%')), findsOneWidget);
+    expect(inCard(find.text('45 days')), findsOneWidget);
+    expect(inCard(find.text(r'Funded: $200/$1,000')), findsOneWidget);
+    // The goods, and the ship on the route: never the same picture twice.
+    expect(
+      tester
+          .widgetList<InvestorHeroArt>(inCard(find.byType(InvestorHeroArt)))
+          .map((art) => art.illustration),
+      [InvestorIllustration.goods, InvestorIllustration.ship],
+    );
     for (final removed in [
       'Capital is at risk.',
       'Minimum contribution',

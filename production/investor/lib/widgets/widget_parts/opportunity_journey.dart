@@ -39,8 +39,7 @@ class OpportunityJourney extends StatelessWidget {
           child: end(place, align),
         );
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
+          spacing: ShehnatSpace.space1,
           children: [
             side(origin, TextAlign.start),
             Expanded(child: progress),

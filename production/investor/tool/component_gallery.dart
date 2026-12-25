@@ -443,8 +443,7 @@ class _Gallery extends StatelessWidget {
                 destination: tr('United Arab Emirates', 'الإمارات'),
                 progress: ShehnatFundingProgress(
                   basisPoints: 8400,
-                  percentLabel: (percent) =>
-                      tr('$percent funded', 'ممول $percent'),
+                  marker: const SailingShip(),
                   label: tr('Funded', 'الممول'),
                   unavailableLabel: tr('Unavailable', 'غير متاح'),
                 ),

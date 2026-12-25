@@ -24,7 +24,7 @@ void main() {
     final art = find.byKey(const Key('opportunity-detail-art'));
     expect(art, findsOneWidget);
     expect(tester.widget<InvestorHeroArt>(art).illustration,
-      InvestorIllustration.ship);
+      InvestorIllustration.goods);
     expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
     expect(find.text('Understand the risk'), findsOneWidget);
     expect(find.text('Investor profit share'), findsOneWidget);

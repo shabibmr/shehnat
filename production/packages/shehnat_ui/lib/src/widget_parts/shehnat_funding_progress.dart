@@ -8,14 +8,14 @@ class ShehnatFundingProgress extends StatelessWidget {
     required this.basisPoints,
     required this.label,
     required this.unavailableLabel,
-    this.percentLabel,
+    this.marker,
   });
 
   final int? basisPoints;
   final String label, unavailableLabel;
 
-  /// When given, the bar comes first with only this text centred beneath it.
-  final String Function(String percent)? percentLabel;
+  /// Shown alone on the bar, without words, at the end of the filled part.
+  final Widget? marker;
 
   @override
   Widget build(BuildContext context) {
@@ -45,17 +45,11 @@ class ShehnatFundingProgress extends StatelessWidget {
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: percentLabel != null
+        children: marker != null
             ? [
-                // One text line tall, so the bar lines up with text beside it.
-                SizedBox(
-                  height: MediaQuery.textScalerOf(context).scale(20),
-                  child: Center(child: bar),
-                ),
-                Text(
-                  percentLabel!(percent),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelLarge,
+                Stack(
+                  alignment: AlignmentDirectional(points / 5000 - 1, 0),
+                  children: [bar, marker!],
                 ),
               ]
             : [

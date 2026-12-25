@@ -4,11 +4,22 @@ import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 void main() {
-  test('illustration uses only known commodity names; other trades use ship', () {
+  test('illustration uses the goods’ own name, then the category, then plain goods', () {
     expect(tradeIllustration('Coffee shipment'), InvestorIllustration.coffee);
     expect(tradeIllustration('Rice shipment'), InvestorIllustration.rice);
-    expect(tradeIllustration('Coffeehouse textiles'), InvestorIllustration.ship);
-    expect(tradeIllustration('Unknown'), InvestorIllustration.ship);
+    for (final (name, category, art) in [
+      ('Black tea', 'Coffee and tea', InvestorIllustration.tea),
+      ('Robusta beans', 'Coffee and tea', InvestorIllustration.coffee),
+      ('Black pepper', null, InvestorIllustration.spices),
+      ('Palm cooking oil', null, InvestorIllustration.oils),
+      ('Shelled groundnuts', null, InvestorIllustration.oils),
+      ('Medjool dates', null, InvestorIllustration.fruit),
+      ('Refined sugar', null, InvestorIllustration.pulses),
+      ('Coffeehouse textiles', null, InvestorIllustration.goods),
+      ('Engine oil', null, InvestorIllustration.goods),
+    ]) {
+      expect(tradeIllustration(name, category), art, reason: name);
+    }
   });
 
   test('pilot navigation labels do not replace canonical product copy', () {
@@ -23,7 +34,7 @@ void main() {
   testWidgets('art is bounded, decorative and loads from bundled assets', (
     tester,
   ) async {
-    expect(InvestorIllustration.values, hasLength(9));
+    expect(InvestorIllustration.values, hasLength(15));
     final handle = tester.ensureSemantics();
     for (final illustration in InvestorIllustration.values) {
       await tester.pumpWidget(MaterialApp(

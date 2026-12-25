@@ -85,14 +85,12 @@ mixin ExploreStrings {
   String get cardTarget => 'Target';
   String get cardMinimum => 'Minimum';
   String get cardMargin => 'Est. margin';
-  String get expectedInvestorsProfit => 'Expected investors’ profit';
-  String get expectedInvestorsLoss => 'Expected investors’ loss';
+  String fundedOfDeal(String funded, String deal) => 'Funded: $funded/$deal';
   String dealAmountShort(String amount) => 'Deal $amount';
   /// Shortens a long country name on small cards; screen readers get it whole.
   String shortCountry(String name) =>
       name == 'United Arab Emirates' ? 'UAE' : name;
   String cycleDaysValue(String days) => '$days days';
-  String fundedPercent(String percent) => '$percent funded';
   String get cardFrom => 'From';
   String get cardTo => 'To';
 }

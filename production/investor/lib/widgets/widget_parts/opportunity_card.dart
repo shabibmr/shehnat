@@ -124,7 +124,7 @@ class OpportunityCard extends StatelessWidget {
 
     return OpportunityCardSurface(
       artwork: InvestorHeroArt(
-        tradeIllustration('${categoryName ?? ''} ${listing.name}'),
+        tradeIllustration(listing.name, categoryName),
         key: ValueKey('opportunity-card-art-${listing.id}'),
         size: 144,
       ),
