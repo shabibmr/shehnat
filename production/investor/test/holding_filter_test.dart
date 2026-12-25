@@ -44,38 +44,35 @@ void main() {
   });
 
   testWidgets(
-    'listing filters survive pagination and never classify unfamiliar states as settlement',
+    'on-going and completed tabs survive pagination and keep unfamiliar states on-going',
     (tester) async {
       Widget view(PortfolioData portfolio) => MaterialApp(
         home: Scaffold(
-          body: HoldingFilter(
-            portfolio: portfolio,
-            tile: (holding) => Text('row-${holding.status}'),
+          body: SingleChildScrollView(
+            child: HoldingFilter(
+              portfolio: portfolio,
+              tile: (holding) => Text('row-${holding.status}'),
+            ),
           ),
         ),
       );
-      final first = page(['live', 'completed', 'unknown'], more: true);
+      final first = page(['live', 'unknown'], more: true);
       await tester.pumpWidget(view(first));
-      await tester.tap(find.text('Cancelled'));
+      expect(find.textContaining('row-'), findsNWidgets(2));
+      await tester.tap(find.text('Completed'));
       await tester.pumpAndSettle();
       expect(find.textContaining('No matching holdings'), findsOneWidget);
-      expect(find.textContaining('Filters apply'), findsNothing);
-      await tester.pumpWidget(view(first.append(page(['cancelled']))));
+      await tester.pumpWidget(
+        view(first.append(page(['completed', 'cancelled']))),
+      );
+      expect(find.text('row-completed'), findsOneWidget);
       expect(find.text('row-cancelled'), findsOneWidget);
-      expect(find.text('row-live'), findsNothing);
-      for (final entry in {
-        'Active': 'live',
-        'Completed': 'completed',
-        'Other': 'unknown',
-      }.entries) {
-        await tester.tap(find.text(entry.key));
-        await tester.pumpAndSettle();
-        expect(find.text('row-${entry.value}'), findsOneWidget);
-        expect(find.textContaining('row-'), findsOneWidget);
-      }
-      await tester.tap(find.text('All'));
+      expect(find.textContaining('row-'), findsNWidgets(2));
+      await tester.tap(find.text('On-going'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('row-'), findsNWidgets(4));
+      expect(find.text('row-live'), findsOneWidget);
+      expect(find.text('row-unknown'), findsOneWidget);
+      expect(find.textContaining('row-'), findsNWidgets(2));
     },
   );
 }

@@ -48,24 +48,29 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorShareholderNote => 'Only positive Treasury profit is split under the disclosed shareholder terms. Beneficiaries are not identified in this view; no shareholder amount is added to your or the broker’s projected margin.';
   String get calculatorEnterAmount => 'Enter a preferred investment amount.';
   String journalTime(String time) => 'Posted · $time';
-  String get listingFilter => 'Filter by listing status';
   String get viewHoldings => 'View holdings';
   String get postedStatementConflict =>
       'These records do not match your statement yet. Refresh before relying on them.';
   String get approvedScheduleChange => 'The shipment schedule was updated.';
   String get recordedMilestones => 'Recorded milestones';
   String get noMilestones => 'No milestones recorded for this shipment.';
+  String get myShipments => 'My Shipments';
+  String get shipmentTracking => 'Shipment tracking';
   String get noMatchingHoldings =>
       'No matching holdings in the loaded records.';
   String listingGroup(ListingGroup group) => switch (group) {
-    ListingGroup.all => 'All',
-    ListingGroup.active => 'Active',
+    ListingGroup.ongoing => 'On-going',
     ListingGroup.completed => 'Completed',
-    ListingGroup.cancelled => 'Cancelled',
-    ListingGroup.other => 'Other',
   };
-  String listingStatus(String status) =>
-      'Listing status · ${listingGroup(ListingGroup.fromStatus(status))}';
+  String listingStatus(String status) {
+    final name = switch (status) {
+      'live' => 'Active',
+      'completed' => 'Completed',
+      'cancelled' => 'Cancelled',
+      _ => 'Other',
+    };
+    return 'Listing status · $name';
+  }
   String get portfolio => 'Portfolio';
   String get accountPortfolioTitle => 'Account-wide portfolio summary';
   String get loadedPortfolioTitle => 'Loaded holdings summary';
@@ -224,9 +229,6 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorCompare => 'Your profit or loss in each case';
   String get calculatorCompareExpected => 'If sales go as expected';
   String get calculatorCompareLoss => 'If sales are 20% below costs';
-  String holdingsShownOfTotal(int shown, String total) =>
-      'Showing $shown of $total';
-  String holdingsInFilter(int shown) => 'Showing $shown';
   String partialHoldings(int loaded, String? total) => total == null
       ? 'This list is only partly loaded: $loaded so far. Load more to see the rest.'
       : 'This list is only partly loaded: $loaded of $total. Load more to see the rest.';
