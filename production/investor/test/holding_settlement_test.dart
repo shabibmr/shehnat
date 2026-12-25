@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/posted_allocation_figures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
@@ -6,7 +7,6 @@ import 'package:shehnat_investor/features/portfolio/presentation/posted_statemen
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
 
-import 'information_assertions.dart';
 import 'participation_fixtures.dart';
 
 String _token(String digit) => List.filled(64, digit).join();
@@ -69,10 +69,10 @@ Future<void> _settlement(
 void main() {
   testWidgets('settled profit and loss keep exact cents and are named alike', (tester) async {
     await _settlement(tester, _holding(status: 'completed'), [_row('a', '-101'), _row('b', '202')]);
-    expectMetric(tester, 'Recorded payout', r'$48.99', count: 1);
-    expectMetric(tester, 'Recorded payout', r'$52.02', count: 1);
-    expect(find.text('Loss'), findsOneWidget);
-    expect(find.text('Profit'), findsOneWidget);
+    expect(find.text(r'$48.99'), findsOneWidget);
+    expect(find.text(r'$52.02'), findsOneWidget);
+    expect(find.textContaining(r'Loss $1.01'), findsOneWidget);
+    expect(find.textContaining(r'Profit $2.02'), findsOneWidget);
     // Rows are never added up on the device.
     expect(find.text(r'$101.01'), findsNothing);
   });
@@ -118,14 +118,13 @@ void main() {
       onOpenHolding: (id, version) => opened.add((id, version)),
     );
     await _show(tester, view('a'));
-    final open = find.text('View investment').last;
+    final open = find.byType(PostedAllocationFigures).last;
     await tester.ensureVisible(open);
     await tester.tap(open);
     expect(opened, [(fixtureListingId, 'version-old')]);
     await _show(tester, view('b'));
-    expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
-    expect(find.text('Loss'), findsOneWidget);
-    expect(find.text('View investment'), findsNothing);
+    expect(find.textContaining(r'Loss $1.01'), findsOneWidget);
+    expect(find.byType(PostedAllocationFigures), findsNothing);
   });
 
   testWidgets('tabs say when the list is partial', (tester) async {

@@ -411,7 +411,7 @@ void main() {
       final sold = all ? findsNothing : findsWidgets;
       final router = await _start(tester, p.fixture);
       await _go(tester, router, '/portfolio?group=completed');
-      expect(find.text('Shipment stage · Sold or written off'), findsOneWidget);
+      expect(find.text('Sold or written off'), findsOneWidget);
       expect(find.textContaining('Goods sold'), findsNothing);
       expect(p.requests, isEmpty, reason: 'a card reads no progress');
       await _go(tester, router, _pinned);

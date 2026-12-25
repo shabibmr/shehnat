@@ -3,10 +3,7 @@ import 'investor_strings.dart';
 /// Structured information labels share the Investor locale boundary.
 /// English only, consistent with InvestorStrings' supported locale policy.
 extension InvestorInformationStrings on InvestorStrings {
-  String get infoNetCapital => 'Net contributed capital';
   String get infoContributions => 'Recorded contributions';
-  String get infoActiveHoldings => 'Active holdings';
-  String get infoCompletedHoldings => 'Completed holdings';
   String get infoOtherHoldings => 'Holdings with other listing statuses';
   String get infoCompletionUnavailable => 'Completion date unavailable.';
   String get infoExpectedMargin => 'Expected listing margin';
@@ -20,13 +17,10 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoWalletDebit => 'Wallet debit';
   String get infoRequestedWalletDebit => 'Requested wallet debit';
   String get infoRecordedPayout => 'Recorded payout';
-  String get infoPostedCapital => 'Posted capital';
   String get infoPostedProfitLoss => 'Posted profit / loss';
-  String get infoPostedAllocations => 'Posted allocations';
   String infoOperationalCompletion(String date) => 'Operational completion · $date';
   String get infoAccountHoldings => 'Account holdings';
   String get infoLoadedHoldings => 'Holdings shown';
-  String get infoCancelledOtherHoldings => 'Cancelled and other listing statuses';
   String get infoCapital => 'Capital';
   String get infoProfitLoss => 'Profit / loss';
   String get infoContributed => 'Contributed';

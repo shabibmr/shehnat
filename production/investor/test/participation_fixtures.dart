@@ -724,3 +724,11 @@ class FixtureSessionRepository implements SessionRepository {
 /// The screen's wording for a server instant, in this machine's time zone.
 String shown(WidgetTester tester, String instant) =>
     formatInstantText(tester.element(find.byType(Scaffold).last), instant);
+
+/// The tappable shipment rows on My Shipments.
+Finder holdingRows() => find.byWidgetPredicate(
+  (widget) =>
+      widget is InkWell &&
+      widget.key is ValueKey<String> &&
+      (widget.key! as ValueKey<String>).value.startsWith('holding-'),
+);

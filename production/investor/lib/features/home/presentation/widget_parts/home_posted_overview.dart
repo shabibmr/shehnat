@@ -72,59 +72,32 @@ class HomePostedOverview extends StatelessWidget {
                   ),
                 );
               }
-              return ShehnatPanel(
-                title: copy.postedStatementTitle,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (summary.allocationCount == '0')
-                      Text(copy.noPostedSettlements)
-                    else ...[
-                      ShehnatMetricGroup(
-                        minimumCellWidth: 136,
-                        maxColumns: 1,
-                        items: [
-                          ShehnatDisplayValue(
-                            copy.infoRecordedPayout,
-                            usdFromCents(summary.payoutCents),
-                            numeric: true,
-                            total: true,
-                          ),
-                        ],
-                      ),
-                      ShehnatMetricGroup(
-                        minimumCellWidth: 136,
-                        items: [
-                          ShehnatDisplayValue(
-                            copy.infoPostedCapital,
-                            usdFromCents(summary.capitalCents),
-                            numeric: true,
-                          ),
-                          ShehnatDisplayValue(
-                            copy.infoPostedProfitLoss,
-                            usdFromCents(summary.profitLossCents),
-                            numeric: true,
-                          ),
-                          ShehnatDisplayValue(
-                            copy.infoPostedAllocations,
-                            summary.allocationCount,
-                            numeric: true,
-                          ),
-                        ],
-                      ),
-                    ],
-                    InvestorReadView<PostedReturns>(
-                      bloc: scope.postedReturns,
-                      builder: (_) => const SizedBox.shrink(),
-                    ),
-                    ShehnatButton(
-                      label: copy.viewPostedSettlements,
-                      variant: ShehnatButtonVariant.secondary,
-                      onPressed: () =>
-                          context.go('/portfolio?statement=posted'),
+              final empty = summary.allocationCount == '0';
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!empty) ...[
+                    ShehnatHeading(copy.resultsTitle),
+                    PayoutFigures(
+                      payoutCents: summary.payoutCents,
+                      capitalCents: summary.capitalCents,
+                      profitLossCents: summary.profitLossCents,
                     ),
                   ],
-                ),
+                  InvestorReadView<PostedReturns>(
+                    bloc: scope.postedReturns,
+                    builder: (_) => const SizedBox.shrink(),
+                  ),
+                  if (!empty)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: () =>
+                            context.go('/portfolio?statement=posted'),
+                        child: Text(copy.viewPostedSettlements),
+                      ),
+                    ),
+                ],
               );
             },
           ),

@@ -16,6 +16,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/posted_statement.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';

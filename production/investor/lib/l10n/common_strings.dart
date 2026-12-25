@@ -21,7 +21,6 @@ mixin CommonStrings {
   String get viewCompletedHoldings => 'View completed holdings';
   String get viewCancelledHoldings => 'View cancelled holdings';
   String get viewPostedSettlements => 'View posted settlements';
-  String get postedStatementTitle => 'Posted settlement summary';
   String postedAllocationCount(String count) => 'Posted allocations: $count';
   String milestone(int stage, String recordedAt) =>
       'Stage $stage recorded $recordedAt';

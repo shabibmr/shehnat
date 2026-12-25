@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/portfolio/presentation/posted_allocation_figures.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 
 import 'dart:io';
@@ -148,14 +150,14 @@ void main() {
         find.text('No matching holdings in the loaded records.'),
         findsOneWidget,
       );
-      expect(find.text('View investment'), findsNothing);
-      expect(find.text('Account holdings: 1'), findsOneWidget);
+      expect(holdingRows(), findsNothing);
+      expect(find.text('Net invested'), findsOneWidget);
       await click(tester, 'On-going');
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
         isNull,
       );
-      expect(find.text('View investment'), findsOneWidget);
+      expect(holdingRows(), findsOneWidget);
       expect(fixture.postedKeys, isEmpty);
       router.go('/home');
       await tester.pumpAndSettle();
@@ -179,9 +181,8 @@ void main() {
       final posted = router.routeInformationProvider.value.uri;
       expect(posted.path, '/portfolio');
       expect(posted.queryParameters['statement'], 'posted');
-      expect(find.text('Posted settlement summary'), findsOneWidget);
-      expect(find.text('No posted settlements'), findsWidgets);
-      expect(find.text('Posted capital'), findsNothing);
+      expect(find.text('No posted settlements'), findsOneWidget);
+      expect(find.byType(PayoutFigures), findsNothing);
     },
   );
 
@@ -384,8 +385,14 @@ void main() {
       await click(tester, 'Load more');
       expect(f.portfolioQueries.any((q) => q['offset'] == '1'), isTrue);
       await reveal(tester, find.text('Second shipment'));
-      await reveal(tester, find.text('Posted settlement'));
-      expectMetric(tester, 'Profit / loss', r'-$1.01', count: 1);
+      await reveal(tester, find.byType(PostedAllocationFigures));
+      expect(
+        find.descendant(
+          of: find.byType(PostedAllocationFigures),
+          matching: find.textContaining(r'Loss $1.01'),
+        ),
+        findsOneWidget,
+      );
       router.go('/portfolio/$fixtureListingId');
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment progress'));

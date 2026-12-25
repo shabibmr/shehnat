@@ -29,6 +29,9 @@ bool _enabled(Widget widget) => switch (widget) {
   ButtonStyleButton() => widget.enabled,
   IconButton() => widget.onPressed != null,
   ListTile() => widget.enabled && widget.onTap != null,
+  // Shipment rows are plain tappable rows.
+  InkWell(key: ValueKey<String>(:final value)) =>
+    value.startsWith('holding-') && widget.onTap != null,
   _ => false,
 };
 

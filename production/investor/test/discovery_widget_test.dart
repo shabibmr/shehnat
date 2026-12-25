@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -159,7 +160,7 @@ void main() {
     expect(find.text('Withdrawal holds'), findsNothing);
   });
   testWidgets(
-    'account-wide status counts are on Investments with more holdings available',
+    'Investments leads with the account-wide net invested, without counts',
     (tester) async {
       final f = InvestorFixture()
         ..portfolioHasMore = true
@@ -173,8 +174,9 @@ void main() {
       expect(find.text('Other'), findsNothing);
       router.go('/portfolio');
       await tester.pumpAndSettle();
-      expectMetric(tester, 'Active holdings', '2');
-      expectMetric(tester, 'Completed holdings', '2');
+      expect(find.text('Net invested'), findsOneWidget);
+      expect(find.text(r'$150.00'), findsOneWidget);
+      expect(find.textContaining('Active holdings'), findsNothing);
     },
   );
   testWidgets('dashboard distinguishes posted loss from projected proceeds', (
@@ -190,10 +192,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(link);
     await tester.pumpAndSettle();
-    expectMetric(tester, 'Posted capital', r'$50.00');
-    expectMetric(tester, 'Posted profit / loss', r'-$1.01');
-    expectMetric(tester, 'Recorded payout', r'$48.99');
-    expectMetric(tester, 'Posted allocations', '1');
+    expect(find.byType(PayoutFigures), findsWidgets);
+    expect(find.text(r'Capital $50.00 · Loss $1.01'), findsWidgets);
+    expect(find.text(r'$48.99'), findsWidgets);
     expect(
       find.text(
         'All posted allocations in this statement are loaded. Expected returns are not included. Recorded payout is not proof of external payment.',
