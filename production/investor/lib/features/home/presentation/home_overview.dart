@@ -211,7 +211,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                               child: InvestorHeroArt(
                                 InvestorIllustration.wallet,
                                 key: Key('home-wallet-art'),
-                                size: 56,
+                                size: 96,
                               ),
                             ),
                         ],
