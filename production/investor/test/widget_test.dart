@@ -59,7 +59,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final fixture = InvestorFixture()..equityEligible = true;
+    final fixture = InvestorFixture(invested: false)..equityEligible = true;
     await tester.pumpWidget(
       ShehnatInvestorApp(sessionRepository: FixtureSessionRepository(),
         createClient: (_) => fixture.client(), pendingStore: fixture.store),
@@ -106,6 +106,10 @@ void main() {
 
     await _openTab(tester, 'Investments');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
+    // Explore above needed an opportunity not yet held; this part needs one held.
+    fixture.invested = true;
+    await tester.tap(find.byTooltip('Refresh').hitTestable());
+    await _settle(tester);
     await reveal(tester, find.text('View investment'));
     await tester.tap(find.text('View investment'));
     await _settle(tester);

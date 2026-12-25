@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
     show
         BlocBuilder,
+        BlocConsumer,
         BlocProvider,
         ReadContext,
         WatchContext;
@@ -27,6 +28,10 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
+import 'data.dart' show PortfolioData;
 import 'journey_page.dart';
 
 class ShipmentsPage extends StatelessWidget {
@@ -74,9 +79,22 @@ class _DiscoveryView extends StatefulWidget {
 class _DiscoveryViewState extends State<_DiscoveryView> {
   final _search = TextEditingController();
   bool _showFilters = false;
+  late final ReadBloc<PortfolioData> _portfolio;
+
+  // Explore hides what the investor already holds, so it needs every page of
+  // holdings, not only the first.
+  void _readAllHoldings(ReadState<PortfolioData> state) {
+    if (state case ReadReady(:final value, pageError: null)
+        when value.hasMore) {
+      _portfolio.add(const ReadMoreRequested());
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _portfolio = context.read<FinancialScope>().portfolio;
+    _readAllHoldings(_portfolio.state);
     final filters = context.read<DiscoveryBloc>().state.filters;
     _search.text = filters.query;
     _showFilters = filters != allOpportunities;
@@ -89,12 +107,37 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
   }
 
   @override
-  Widget build(BuildContext c) => BlocBuilder<DiscoveryBloc, DiscoveryState>(
+  Widget build(BuildContext c) =>
+      BlocConsumer<ReadBloc<PortfolioData>, ReadState<PortfolioData>>(
+        bloc: _portfolio,
+        listener: (_, holdings) => _readAllHoldings(holdings),
+        builder: (c, holdings) => _explore(c, holdings),
+      );
+
+  Widget _explore(
+    BuildContext c,
+    ReadState<PortfolioData> holdings,
+  ) => BlocBuilder<DiscoveryBloc, DiscoveryState>(
     builder: (c, state) {
       final bloc = c.read<DiscoveryBloc>();
       final data = state.data;
       final options = state.options;
       final filters = state.filters;
+      // If holdings cannot be read, everything stays listed.
+      final held = <String>{
+        if (holdings case ReadReady(:final value))
+          for (final item in value.items) item.id.toLowerCase(),
+      };
+      final checking = switch (holdings) {
+        ReadLoading() => true,
+        ReadReady(:final value, pageError: null) => value.hasMore,
+        _ => false,
+      };
+      final listings = [
+        if (data != null && !checking)
+          for (final item in data.listings)
+            if (!held.contains(item.id.toLowerCase())) item,
+      ];
       void change({
         String? query,
         String? category,
@@ -144,7 +187,10 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
       return JourneyPage(
         id: 'SHP-01',
         title: InvestorStrings.of(context).navExplore,
-        refresh: () => bloc.add(const DiscoveryRefreshRequested()),
+        refresh: () {
+          bloc.add(const DiscoveryRefreshRequested());
+          _portfolio.add(const ReadRequested(silent: true));
+        },
         actions: [
           if (options != null)
             IconButton(
@@ -221,7 +267,8 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                   ],
                 ),
               ),
-            if (state.loading) const InvestorLoading(),
+            if (state.loading || (data != null && checking))
+              const InvestorLoading(),
             if (state.forbidden && kycUnfinished(context))
               const KycRequired()
             else if (state.failed) ...[
@@ -246,17 +293,17 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                 variant: ShehnatButtonVariant.secondary,
               ),
             ],
-            if (data != null) ...[
+            if (data != null && !checking) ...[
               Text(
                 InvestorStrings.of(context)
-                    .opportunitiesShown('${data.listings.length}'),
+                    .opportunitiesShown('${listings.length}'),
               ),
               if (data.hasMore)
                 Text(
                   InvestorStrings.of(context)
                       .moreMatchingOpportunitiesAreAvailable,
                 ),
-              if (data.listings.isEmpty)
+              if (listings.isEmpty)
                 ShehnatEmptyState(
                   illustration: ShehnatArt.shipment,
                   title: filters == allOpportunities
@@ -278,7 +325,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                     spacing: ShehnatSpace.space2,
                     runSpacing: ShehnatSpace.space1,
                     children: [
-                      for (final (index, item) in data.listings.indexed)
+                      for (final (index, item) in listings.indexed)
                         SizedBox(
                           key: ValueKey(item.id),
                           width: width,
@@ -287,7 +334,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                             child: OpportunityCard(
                               item,
                               quantities: CardQuantities([
-                                for (final card in data.listings)
+                                for (final card in listings)
                                   (listingId: card.id, versionId: null),
                               ], index),
                               categoryName:

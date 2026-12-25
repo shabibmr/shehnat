@@ -460,7 +460,7 @@ void main() {
   testWidgets(
     'discover, review, confirm, then load the persisted holding and wallet',
     (tester) async {
-      final f = InvestorFixture();
+      final f = InvestorFixture(invested: false);
       final container = await start(tester, f);
       await capture(tester, "overview");
       container.go('/shipments');
@@ -500,7 +500,7 @@ void main() {
   testWidgets('waived listing discloses treasury terms before participation', (
     tester,
   ) async {
-    final f = InvestorFixture(shareholderWaived: true);
+    final f = InvestorFixture(shareholderWaived: true, invested: false);
     final router = await start(tester, f);
     router.go('/shipments');
     await tester.pumpAndSettle();
