@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
@@ -139,6 +140,31 @@ final class ExceptionalProjectedLoss implements Exception {
   const ExceptionalProjectedLoss();
 }
 
+/// Half-up 1% fee capped at the gross profit, then the management share. What
+/// is left of [net] belongs to everyone who contributed capital.
+({BigInt gross, BigInt fee, BigInt net, BigInt management}) _tradeResult(
+  BigInt target, BigInt sale, BigInt poolMillionths,
+) {
+  final gross = sale - target;
+  final halfUp = (sale + BigInt.from(50)) ~/ BigInt.from(100);
+  final fee = gross > BigInt.zero ? (halfUp < gross ? halfUp : gross) : BigInt.zero;
+  final net = gross - fee;
+  final million = BigInt.from(1000000);
+  final management = net > BigInt.zero
+      ? net * (million - poolMillionths) ~/ million : BigInt.zero;
+  return (gross: gross, fee: fee, net: net, management: management);
+}
+
+/// Expected profit (or loss) shared by all contributors at full funding.
+BigInt expectedInvestorsProfit(ListingSummary listing) {
+  final result = _tradeResult(
+    BigInt.parse(listing.fundingTargetCents),
+    BigInt.parse(listing.expectedSaleCents),
+    percentMillionths(listing.investorProfitPct),
+  );
+  return result.net - result.management;
+}
+
 /// Reference V1.1: half-up capped fee, management share, signed capital pool.
 /// Cost is the approved funding target; the stress case changes only sales.
 InvestmentProjection projectInvestment(
@@ -151,14 +177,9 @@ InvestmentProjection projectInvestment(
   if (other < BigInt.zero) throw const FormatException('Capital exceeds target');
   final sale = lossScenario ? terms.target * BigInt.from(80) ~/ BigInt.from(100)
       : terms.expectedSale;
-  final gross = sale - terms.target;
-  if (gross + terms.target < BigInt.zero) throw const ExceptionalProjectedLoss();
-  final halfUp = (sale + BigInt.from(50)) ~/ BigInt.from(100);
-  final fee = gross > BigInt.zero ? (halfUp < gross ? halfUp : gross) : BigInt.zero;
-  final net = gross - fee;
-  final million = BigInt.from(1000000);
-  final management = net > BigInt.zero
-      ? net * (million - terms.poolMillionths) ~/ million : BigInt.zero;
+  if (sale < BigInt.zero) throw const ExceptionalProjectedLoss();
+  final (:gross, :fee, :net, :management) =
+      _tradeResult(terms.target, sale, terms.poolMillionths);
   final allocations = allocateProjectionPool(net - management, {
     'broker': terms.brokerCapital, 'other': other,
     'treasury': terms.treasuryCapital, 'you': amount,

@@ -5,75 +5,55 @@ class OpportunityJourney extends StatelessWidget {
     super.key,
     required this.origin,
     required this.destination,
-    this.sailing = false,
+    this.progress,
   });
   final String origin, destination;
 
-  /// The Home form: a ship on the route, with full place names beneath it.
-  final bool sailing;
+  /// The Home form: funding progress takes the place of the route line.
+  final Widget? progress;
 
-  Widget _sailing(BuildContext context) {
+  Widget _withProgress(BuildContext context, Widget progress) {
     final copy = InvestorStrings.of(context);
-    final t = ShehnatTokens.of(context);
-    final text = Theme.of(context).textTheme;
-    Widget end(String label, String place, TextAlign align) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(label, textAlign: align, style: text.labelSmall),
-        Text(
-          place,
-          textAlign: align,
-          style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-        ),
-      ],
-    );
-    // Two columns would break long place names inside a word at large text.
-    final stacked = MediaQuery.textScalerOf(context).scale(16) > 22;
-    final wake = Expanded(child: Divider(color: t.signatureAccent));
-    return Semantics(
-      label: '$origin → $destination',
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontWeight: FontWeight.w700);
+    Widget end(String place, TextAlign align) => Semantics(
+      label: place,
       excludeSemantics: true,
-      child: Column(
+      child: Text(copy.shortCountry(place), textAlign: align, style: style),
+    );
+    // Side by side would break long place names inside a word at large text.
+    if (MediaQuery.textScalerOf(context).scale(16) > 22) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The ship sails towards the destination in either text direction.
-          Row(
-            children: [
-              wake,
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: ShehnatSpace.space1,
-                ),
-                child: Transform.flip(
-                  flipX: Directionality.of(context) == TextDirection.rtl,
-                  child: const InvestorHeroArt(
-                    InvestorIllustration.ship,
-                    size: 36,
-                  ),
-                ),
-              ),
-              wake,
-            ],
-          ),
-          if (stacked) ...[
-            end(copy.cardFrom, origin, TextAlign.start),
-            end(copy.cardTo, destination, TextAlign.start),
-          ] else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: ShehnatSpace.space2,
-              children: [
-                Expanded(child: end(copy.cardFrom, origin, TextAlign.start)),
-                Expanded(child: end(copy.cardTo, destination, TextAlign.end)),
-              ],
-            ),
+          end(origin, TextAlign.start),
+          progress,
+          end(destination, TextAlign.start),
         ],
-      ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        Widget side(String place, TextAlign align) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: bounds.maxWidth * .32),
+          child: end(place, align),
+        );
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            side(origin, TextAlign.start),
+            Expanded(child: progress),
+            side(destination, TextAlign.end),
+          ],
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (sailing) return _sailing(context);
+    if (progress case final bar?) return _withProgress(context, bar);
     final copy = InvestorStrings.of(context);
     final t = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;

@@ -45,6 +45,8 @@ class _HomeCarouselState extends State<HomeCarousel> {
           SingleChildScrollView(
             controller: _controller,
             scrollDirection: Axis.horizontal,
+            // Card shadows fall outside the row.
+            clipBehavior: Clip.none,
             physics: _CardSnapPhysics(width + _gap),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

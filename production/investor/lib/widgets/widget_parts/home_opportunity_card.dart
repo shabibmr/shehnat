@@ -1,7 +1,7 @@
 part of '../opportunity_card.dart';
 
-/// The Home form of an opportunity: route, three key figures and funding first,
-/// with every trade term still on the card.
+/// The Home form of an opportunity: what is traded, how far funding has got on
+/// its route, and the profit expected for all investors together.
 class HomeOpportunityCard extends StatelessWidget {
   const HomeOpportunityCard(
     this.listing, {
@@ -23,16 +23,23 @@ class HomeOpportunityCard extends StatelessWidget {
     final t = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
-    final share = listing.investorProfitPct.replaceFirst(RegExp(r'\.0+$'), '');
+    // The route already names the destination.
+    final suffix = ' to $destination';
+    final name = listing.name.endsWith(suffix)
+        ? listing.name.substring(0, listing.name.length - suffix.length)
+        : listing.name;
     final title = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
-          child: Text(listing.name, style: text.titleMedium),
+          child: Text(
+            name,
+            semanticsLabel: [name, ?categoryName].join(', '),
+            style: text.titleMedium,
+          ),
         ),
-        if (categoryName case final name? when name.trim().isNotEmpty)
-          Text(name, style: text.bodySmall),
+        ?quantities,
       ],
     );
     final art = DecoratedBox(
@@ -49,152 +56,182 @@ class HomeOpportunityCard extends StatelessWidget {
         ),
       ),
     );
-    final figures = [
-      ('$share%', copy.overviewProfitShare),
-      (
-        usdFromCents(listing.minimumInvestmentCents),
-        copy.minimumContributionLabel,
-      ),
-      (
-        copy.cycleDaysValue('${listing.cycleDays}'),
-        copy.plannedAfterFullFunding,
-      ),
-    ];
-    Widget figure((String, String) item) => Semantics(
-      container: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShehnatFitText(
-            item.$1,
-            style: text.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+    String usd(String cents) =>
+        usdFromCents(cents).replaceFirst(RegExp(r'\.00$'), '');
+    final profit = expectedInvestorsProfit(listing);
+    final funding = context.watch<FinancialScope>().fundingAllocation(
+      listing.id,
+    );
+    final progress =
+        BlocBuilder<
+          ReadBloc<CurrentFundingAllocation>,
+          ReadState<CurrentFundingAllocation>
+        >(
+          bloc: funding,
+          builder: (context, state) {
+            final points = switch (state) {
+              ReadReady(:final value) => fundingBasisPoints(
+                value.progress.raisedCents,
+                value.progress.targetCents,
+              ),
+              _ => null,
+            };
+            // The read view below explains why there is no percentage.
+            if (points == null) return Divider(height: 20, color: t.line);
+            return ShehnatFundingProgress(
+              basisPoints: points,
+              percentLabel: copy.fundedPercent,
+              label: copy.fundingProgressRoundedDown,
+              unavailableLabel: copy.fundingProgressUnavailable,
+            );
+          },
+        );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(ShehnatRadius.card),
+        boxShadow: [
+          BoxShadow(
+            color: t.ink.withValues(alpha: .1),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
-          Text(item.$2, style: text.bodySmall?.copyWith(color: t.inkMuted)),
         ],
       ),
-    );
-    final rule = Divider(height: 1, color: t.line);
-    final dealAmount = usdFromCents(listing.dealAmountCents);
-    final strong = text.bodySmall?.copyWith(fontWeight: FontWeight.w700);
-
-    return Material(
-      color: t.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ShehnatRadius.card),
-        side: BorderSide(color: t.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: ValueKey('home-listing-${listing.id}'),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(ShehnatSpace.space2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              if (largeText) ...[
-                Align(alignment: AlignmentDirectional.centerStart, child: art),
-                title,
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 12,
+      child: Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ShehnatRadius.card),
+          side: BorderSide(color: t.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('home-listing-${listing.id}'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(ShehnatSpace.space2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                if (largeText) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: art,
+                  ),
+                  title,
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 12,
+                    children: [
+                      Expanded(child: title),
+                      art,
+                    ],
+                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: title),
-                    art,
+                    if (origin != null && destination != null)
+                      OpportunityJourney(
+                        origin: origin!,
+                        destination: destination!,
+                        progress: progress,
+                      )
+                    else ...[
+                      Text(
+                        copy.opportunityRouteUnavailable,
+                        style: text.bodySmall,
+                      ),
+                      progress,
+                    ],
+                    InvestorReadView(
+                      quietForKyc: true,
+                      bloc: funding,
+                      builder: (allocation) {
+                        final progress = allocation.progress;
+                        final status = fundingStatusLabel(
+                          copy,
+                          progress.status,
+                          progress.remainingCents,
+                        );
+                        if (fundingBasisPoints(
+                              progress.raisedCents,
+                              progress.targetCents,
+                            ) ==
+                            null) {
+                          return Text(
+                            copy.fundingProgressUnavailable,
+                            style: text.bodySmall,
+                          );
+                        }
+                        // Open is what the percentage already says.
+                        if (status == copy.fundingOpen) {
+                          return const SizedBox.shrink();
+                        }
+                        return Text(
+                          status,
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall,
+                        );
+                      },
+                    ),
                   ],
                 ),
-              if (origin != null && destination != null)
-                OpportunityJourney(
-                  origin: origin!,
-                  destination: destination!,
-                  sailing: true,
-                )
-              else
-                Text(copy.opportunityRouteUnavailable, style: text.bodySmall),
-              rule,
-              if (largeText)
-                for (final item in figures) figure(item)
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: ShehnatSpace.space1,
-                  children: [
-                    for (final item in figures) Expanded(child: figure(item)),
-                  ],
+                MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ShehnatFitText(
+                        usd('$profit'),
+                        style: text.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      Text(
+                        profit.isNegative
+                            ? copy.expectedInvestorsLoss
+                            : copy.expectedInvestorsProfit,
+                        style: text.bodySmall?.copyWith(color: t.inkMuted),
+                      ),
+                    ],
+                  ),
                 ),
-              rule,
-              InvestorReadView(
-                quietForKyc: true,
-                bloc: context.watch<FinancialScope>().fundingAllocation(
-                  listing.id,
-                ),
-                builder: (allocation) {
-                  final progress = allocation.progress;
-                  return ShehnatFundingProgress(
-                    basisPoints: fundingBasisPoints(
-                      progress.raisedCents,
-                      progress.targetCents,
-                    ),
-                    title: fundingStatusLabel(
-                      copy,
-                      progress.status,
-                      progress.remainingCents,
-                    ),
-                    percentLabel: copy.fundedPercent,
-                    label: copy.fundingProgressRoundedDown,
-                    unavailableLabel: copy.fundingProgressUnavailable,
-                  );
-                },
-              ),
-              if (listing.shareholder.isShareholderListing)
-                Text(copy.shareholderListing2),
-              if (listing.shareholder.depositWaived) Text(copy.depositWaived2),
-              if (largeText) ...[
-                Text(copy.dealAmountLabel, style: text.bodySmall),
-                Text(dealAmount, style: strong),
-              ] else
+                if (listing.shareholder.isShareholderListing)
+                  Text(copy.shareholderListing2),
+                if (listing.shareholder.depositWaived)
+                  Text(copy.depositWaived2),
+                Divider(height: 1, color: t.line),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 12,
                   children: [
                     Expanded(
-                      child: Text(copy.dealAmountLabel, style: text.bodySmall),
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: 12,
+                        children: [
+                          Text(
+                            copy.cycleDaysValue('${listing.cycleDays}'),
+                            style: text.labelLarge,
+                          ),
+                          Text(
+                            copy.dealAmountShort(usd(listing.dealAmountCents)),
+                            style: text.labelLarge,
+                          ),
+                        ],
+                      ),
                     ),
-                    Text(dealAmount, style: strong),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: t.primary,
+                      semanticLabel: copy.viewOpportunity,
+                    ),
                   ],
                 ),
-              ?quantities,
-              rule,
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: ShehnatSpace.space1,
-                children: [
-                  Text(
-                    copy.opportunityCapitalAtRisk,
-                    style: text.labelLarge?.copyWith(color: t.statusAttention),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          copy.viewOpportunity,
-                          style: text.labelLarge?.copyWith(color: t.primary),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, size: 20, color: t.primary),
-                    ],
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

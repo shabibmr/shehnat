@@ -27,12 +27,14 @@ void main() {
       const ValueKey('home-listing-$fixtureListingId'),
       skipOffstage: false,
     );
-    for (final text in ['Deal Amount', r'$1,000.00']) {
-      expect(
-        find.descendant(of: card, matching: find.text(text), skipOffstage: false),
-        findsOneWidget,
-      );
-    }
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text(r'Deal $1,000'),
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('opportunity detail keeps total deal cost in the overview', (tester) async {

@@ -430,7 +430,7 @@ class _Gallery extends StatelessWidget {
           title: tr('Record', 'سجل'),
           child: ShehnatMetricGroup(items: values),
         ),
-        // Home pieces: ruled figure rows, sailing route, funding and activity.
+        // Home pieces: ruled figure rows, route with funding, and activity.
         InvestorCompactPanel(
           title: tr('Home rows', 'صفوف الرئيسية'),
           child: Column(
@@ -441,14 +441,13 @@ class _Gallery extends StatelessWidget {
               OpportunityJourney(
                 origin: tr('Kenya', 'كينيا'),
                 destination: tr('United Arab Emirates', 'الإمارات'),
-                sailing: true,
-              ),
-              ShehnatFundingProgress(
-                basisPoints: s.state == GalleryState.empty ? null : 8400,
-                title: tr('Funding open', 'التمويل مفتوح'),
-                percentLabel: (percent) => tr('$percent funded', 'ممول $percent'),
-                label: tr('Funded', 'الممول'),
-                unavailableLabel: tr('Unavailable', 'غير متاح'),
+                progress: ShehnatFundingProgress(
+                  basisPoints: 8400,
+                  percentLabel: (percent) =>
+                      tr('$percent funded', 'ممول $percent'),
+                  label: tr('Funded', 'الممول'),
+                  unavailableLabel: tr('Unavailable', 'غير متاح'),
+                ),
               ),
               ActivityPreviewRow(
                 title: tr('Wallet entry posted', 'قيد في المحفظة'),

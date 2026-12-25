@@ -66,7 +66,6 @@ class HomeOpportunities extends StatelessWidget {
                                   (listingId: card.id, versionId: null),
                               ],
                               index,
-                              labelled: true,
                             ),
                           ),
                         ),

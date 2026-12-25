@@ -71,7 +71,7 @@ void main(){
     expect(router.routeInformationProvider.value.uri.path,'/wallet');
     expect(fixture.postedKeys,isEmpty);
   });
-  testWidgets('Home preview uses authoritative route, status and risk copy', (tester) async {
+  testWidgets('Home preview shows route, funding and expected investors’ profit', (tester) async {
     final fixture = InvestorFixture();
     await start(tester, fixture);
     final card = find.byType(OpportunityCard).first;
@@ -82,9 +82,22 @@ void main(){
     );
     expect(journey.origin, 'India');
     expect(journey.destination, 'United Arab Emirates');
-    expect(find.descendant(of: card, matching: find.text('Funding open')), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.text('Capital is at risk.')), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.textContaining('after full funding')), findsOneWidget);
+    Finder inCard(Finder matching) =>
+        find.descendant(of: card, matching: matching);
+    expect(inCard(find.text('UAE')), findsOneWidget);
+    expect(inCard(find.textContaining('% funded')), findsOneWidget);
+    // Sale 1,200 less cost 1,000 and the 1% fee of 12; investors get 60%.
+    expect(inCard(find.text(r'$112.80')), findsOneWidget);
+    expect(inCard(find.text('Expected investors’ profit')), findsOneWidget);
+    expect(inCard(find.byType(InvestorHeroArt)), findsOneWidget);
+    for (final removed in [
+      'Capital is at risk.',
+      'Minimum contribution',
+      'Investor profit share',
+      'Planned, after full funding',
+    ]) {
+      expect(inCard(find.text(removed)), findsNothing);
+    }
     expect(fixture.postedKeys, isEmpty);
   });
   testWidgets('posted loss appears only for a recorded allocation', (tester) async {

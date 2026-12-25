@@ -9,26 +9,17 @@ import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
 
 /// Drops the zeros the server pads decimals with; the value is unchanged.
-String shownQuantity(String value) => value.contains('.')
-    ? value.replaceFirst(RegExp(r'\.?0+$'), '')
-    : value;
+String shownQuantity(String value) =>
+    value.contains('.') ? value.replaceFirst(RegExp(r'\.?0+$'), '') : value;
 
 const _pageSize = 100;
 
 /// The first items of one card, read together with the cards around it. Shows
 /// nothing until loaded, or when the server does not return this card.
 class CardQuantities extends StatelessWidget {
-  const CardQuantities(
-    this.cards,
-    this.index, {
-    super.key,
-    this.labelled = false,
-  });
+  const CardQuantities(this.cards, this.index, {super.key});
   final List<QuantityPair> cards;
   final int index;
-
-  /// Shows "Quantity" beside the value.
-  final bool labelled;
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +33,12 @@ class CardQuantities extends StatelessWidget {
     >(
       bloc: bloc,
       builder: (context, state) {
-        final summary =
-            state is ReadReady<Map<QuantityPair, QuantitySummary>>
+        final summary = state is ReadReady<Map<QuantityPair, QuantitySummary>>
             ? state.value[cards[index]]
             : null;
         if (summary == null) return const SizedBox.shrink();
         final copy = InvestorStrings.of(context);
-        final value = Text(
+        return Text(
           summary.lines.isEmpty
               ? copy.noQuantitiesRecorded
               : [
@@ -57,21 +47,7 @@ class CardQuantities extends StatelessWidget {
                   if (summary.moreLines > 0)
                     copy.moreQuantities(summary.moreLines),
                 ].join(' · '),
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            fontWeight: labelled ? FontWeight.w700 : null,
-          ),
-        );
-        if (!labelled) return value;
-        return Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 12,
-          children: [
-            Text(
-              copy.quantityLabel,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            value,
-          ],
+          style: Theme.of(context).textTheme.bodySmall,
         );
       },
     );
