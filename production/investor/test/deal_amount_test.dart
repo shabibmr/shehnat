@@ -63,6 +63,8 @@ void main() {
     final router = await start(tester, InvestorFixture());
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('holding-tab-financials')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text(label));
     expectMetric(tester, label, r'$1,000.00', count: 1);
   });

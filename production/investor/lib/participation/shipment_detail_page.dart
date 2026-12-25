@@ -29,6 +29,7 @@ import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
 import 'package:shehnat_investor/widgets/card_quantities.dart' show shownQuantity;
 import 'package:shehnat_investor/widgets/opportunity_card.dart' show SailingShip;
+import 'package:shehnat_investor/widgets/segmented_tabs.dart';
 
 import 'package:shehnat_investor/features/participation/presentation/bloc/investment_calculator_cubit.dart';
 import 'package:shehnat_investor/features/participation/presentation/investment_calculator.dart';
@@ -249,73 +250,16 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
     );
   }
 
-  Widget _segmentedControl(BuildContext c, InvestorStrings copy) {
-    final t = ShehnatTokens.of(c);
-    final text = Theme.of(c).textTheme;
-    final items = [
-      (const Key('opportunity-tab-overview'), copy.opportunityTabOverview),
-      (const Key('opportunity-tab-financials'), copy.opportunityTabFinancials),
-      (const Key('opportunity-tab-calculator'), copy.opportunityTabCalculator),
-    ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: t.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Row(
-          spacing: 2,
-          children: [
-            for (final (i, (key, label)) in items.indexed)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: _tab == i,
-                  child: Material(
-                    color: _tab == i ? t.surface : Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9),
-                      side: _tab == i
-                          ? BorderSide(color: t.line)
-                          : BorderSide.none,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      key: key,
-                      onTap: () => setState(() => _tab = i),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 6,
-                            ),
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.labelLarge?.copyWith(
-                                fontWeight: _tab == i
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: _tab == i ? t.ink : t.inkMuted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _segmentedControl(BuildContext c, InvestorStrings copy) =>
+      ShehnatSegmentedTabs(
+        tabs: [
+          (key: const Key('opportunity-tab-overview'), label: copy.opportunityTabOverview),
+          (key: const Key('opportunity-tab-financials'), label: copy.opportunityTabFinancials),
+          (key: const Key('opportunity-tab-calculator'), label: copy.opportunityTabCalculator),
+        ],
+        selectedIndex: _tab,
+        onSelected: (index) => setState(() => _tab = index),
+      );
 
   Widget _overview(BuildContext c, ListingDetail d, InvestorStrings copy) {
     final pct = shownQuantity(d.listing.investorProfitPct);

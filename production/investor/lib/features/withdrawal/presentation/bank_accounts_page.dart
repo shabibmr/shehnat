@@ -3,7 +3,6 @@ import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:shehnat_investor/features/documents/pick_file.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -13,6 +12,7 @@ import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.d
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/router/screens.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
@@ -35,10 +35,12 @@ class BankAccountsPage extends StatelessWidget {
     if (session is! AuthAuthenticated ||
         !allowed ||
         !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(
-        screenId: screen.id,
+      return JourneyPage(
+        id: screen.id,
         title: InvestorStrings.of(context).screenTitle(screen.id),
-        purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired,
+        child: Text(
+          InvestorStrings.of(context).verifiedInvestorAccessIsRequired,
+        ),
       );
     }
     final api = context.watch<InvestorApi>();
@@ -54,13 +56,12 @@ class BankAccountsPage extends StatelessWidget {
         child: BlocBuilder<BankAccountsCubit, BankAccountsState>(
           builder: (context, state) {
             final cubit = context.read<BankAccountsCubit>();
-            return ScaffoldPage(
-              illustration: ShehnatArt.bank,
-              layout: InvestorPageLayout.detail,
-              screenId: screen.id,
+            return JourneyPage(
+              id: screen.id,
               title: InvestorStrings.of(context).screenTitle(screen.id),
-              purpose: InvestorStrings.of(context).screenPurpose(screen.id),
-              children: current()
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: current()
                   ? [
                       if (state.busy) const InvestorLoading(showLabel: false),
                       if (state.message != null)
@@ -207,6 +208,7 @@ class BankAccountsPage extends StatelessWidget {
                       ),
                     ]
                   : const [],
+              ),
             );
           },
         ),

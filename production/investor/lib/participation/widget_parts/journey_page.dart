@@ -77,8 +77,22 @@ class JourneyPage extends StatelessWidget {
         'SHP-01' ||
         'INV-01' ||
         'WAL-01' => InvestorPageLayout.dashboard,
-        'SHP-03' || 'INV-03' || 'PROF-01' || 'PROF-04' => InvestorPageLayout.detail,
-        'SHP-11' => InvestorPageLayout.detailedForm,
+        'SHP-03' ||
+        'INV-03' ||
+        'PROF-01' ||
+        'PROF-03' ||
+        'PROF-04' ||
+        'PROF-DOCS' ||
+        'PROF-NOTIF' ||
+        'REG-12' ||
+        'WAL-04' ||
+        'COM-01' ||
+        'EQ-01' ||
+        'EQ-02' ||
+        'EQ-03' ||
+        'EQ-04' ||
+        'EQ-07' => InvestorPageLayout.detail,
+        'SHP-11' || 'REG-04' || 'WAL-02' || 'WAL-05' => InvestorPageLayout.detailedForm,
         _ => InvestorPageLayout.legacy,
       },
       child: illustration == null
