@@ -31,6 +31,8 @@ void main() {
     expect(find.text('Understand the risk'), findsOneWidget);
     expect(find.text('Investor profit share'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsNothing);
+    await tester.tap(find.byKey(const Key('opportunity-tab-calculator')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('How it’s worked out'));
     expect(find.byKey(const Key('investment-calculator')), findsOneWidget);
     expect(f.writes, 0);

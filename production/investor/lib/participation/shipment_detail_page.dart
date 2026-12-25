@@ -4,7 +4,7 @@ import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.d
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
-import 'package:shehnat_investor/widgets/investor_decorative_motion.dart';
+import 'package:shehnat_investor/theme/shehnat_theme.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
@@ -131,22 +131,12 @@ class _ShipmentDetailBody extends StatelessWidget {
               layout: InvestorPageLayout.detail,
               child: InvestorReadView(
                 bloc: listing,
-                builder: (d) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _OpportunityOverview(d),
-                    if (short) ...[sectionGap, _actions(c, d, canInvest)],
-                    if (ShipmentDetailPage._open(d) && !canInvest) ...[
-                      sectionGap,
-                      InvestorNotice(message: copy.investmentReviewOnlyHint),
-                    ],
-                    _ShipmentTracking(
-                      listingId: listingId,
-                      invested: invested,
-                    ),
-                    sectionGap,
-                    _details(c, d),
-                  ],
+                builder: (d) => _OpportunityTabs(
+                  listingId: listingId,
+                  detail: d,
+                  invested: invested,
+                  canInvest: canInvest,
+                  shortAction: short ? _actions(c, d, canInvest) : null,
                 ),
               ),
             ),
@@ -214,8 +204,228 @@ class _ShipmentDetailBody extends StatelessWidget {
       ],
     );
   }
+}
 
-  Widget _details(BuildContext c, ListingDetail d) {
+class _OpportunityTabs extends StatefulWidget {
+  const _OpportunityTabs({
+    required this.listingId,
+    required this.detail,
+    required this.invested,
+    required this.canInvest,
+    this.shortAction,
+  });
+
+  final String listingId;
+  final ListingDetail detail;
+  final bool invested;
+  final bool canInvest;
+  final Widget? shortAction;
+
+  @override
+  State<_OpportunityTabs> createState() => _OpportunityTabsState();
+}
+
+class _OpportunityTabsState extends State<_OpportunityTabs> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext c) {
+    final copy = InvestorStrings.of(c);
+    final d = widget.detail;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _OpportunityOverview(d),
+        if (widget.shortAction != null) ...[sectionGap, widget.shortAction!],
+        sectionGap,
+        _segmentedControl(c, copy),
+        sectionGap,
+        switch (_tab) {
+          1 => _financials(c, d),
+          2 => _calculator(c, d, copy),
+          _ => _overview(c, d, copy),
+        },
+      ],
+    );
+  }
+
+  Widget _segmentedControl(BuildContext c, InvestorStrings copy) {
+    final t = ShehnatTokens.of(c);
+    final text = Theme.of(c).textTheme;
+    final items = [
+      (const Key('opportunity-tab-overview'), copy.opportunityTabOverview),
+      (const Key('opportunity-tab-financials'), copy.opportunityTabFinancials),
+      (const Key('opportunity-tab-calculator'), copy.opportunityTabCalculator),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.line),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          spacing: 2,
+          children: [
+            for (final (i, (key, label)) in items.indexed)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: _tab == i,
+                  child: Material(
+                    color: _tab == i ? t.surface : Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9),
+                      side: _tab == i
+                          ? BorderSide(color: t.line)
+                          : BorderSide.none,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: key,
+                      onTap: () => setState(() => _tab = i),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 6,
+                            ),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelLarge?.copyWith(
+                                fontWeight: _tab == i
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: _tab == i ? t.ink : t.inkMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _overview(BuildContext c, ListingDetail d, InvestorStrings copy) {
+    final pct = shownQuantity(d.listing.investorProfitPct);
+    final tiles = [
+      (copy.overviewMinimum, usdFromCents(d.listing.minimumInvestmentCents)),
+      (copy.overviewCycle, copy.demoCycleDays(d.listing.cycleDays)),
+      (copy.overviewProfitShare, '$pct%'),
+      (copy.fundsRaised, usdFromCents(d.raisedCents)),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ShipmentDetailPage._open(d) && !widget.canInvest) ...[
+          InvestorNotice(message: copy.investmentReviewOnlyHint),
+          sectionGap,
+        ],
+        LayoutBuilder(
+          builder: (context, bounds) {
+            final singleColumn = bounds.maxWidth < 300 ||
+                MediaQuery.textScalerOf(context).scale(16) > 22;
+            if (singleColumn) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 10,
+                children: [
+                  for (final (label, value) in tiles) _kpiTile(c, label, value),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(child: _kpiTile(c, tiles[0].$1, tiles[0].$2)),
+                    Expanded(child: _kpiTile(c, tiles[1].$1, tiles[1].$2)),
+                  ],
+                ),
+                Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(child: _kpiTile(c, tiles[2].$1, tiles[2].$2)),
+                    Expanded(child: _kpiTile(c, tiles[3].$1, tiles[3].$2)),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+        sectionGap,
+        ShehnatSectionHeader(title: copy.goods),
+        InvestorReadView(
+          bloc: c.watch<FinancialScope>().quantities(widget.listingId),
+          builder: QuantityLines.new,
+        ),
+        _ShipmentTracking(
+          listingId: widget.listingId,
+          invested: widget.invested,
+        ),
+        sectionGap,
+        const _RiskWarning(),
+        if (d.listingNumber case final reference?) ...[
+          sectionGap,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: SelectableText(
+              copy.listingReference(reference),
+              style: Theme.of(c).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _kpiTile(BuildContext c, String label, String value) {
+    final t = ShehnatTokens.of(c);
+    final text = Theme.of(c).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.line),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(
+              label,
+              style: text.labelMedium?.copyWith(color: t.inkMuted),
+            ),
+            Text(
+              value,
+              style: text.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _financials(BuildContext c, ListingDetail d) {
     final copy = InvestorStrings.of(c);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,7 +434,10 @@ class _ShipmentDetailBody extends StatelessWidget {
         ShehnatMetricGroup(
           inline: true,
           items: [
-            _money(InvestorStrings().infoExpectedProceeds, d.listing.expectedSaleCents),
+            _money(
+              InvestorStrings().infoExpectedProceeds,
+              d.listing.expectedSaleCents,
+            ),
             _money(
               InvestorStrings().infoExpectedMargin,
               (BigInt.parse(d.listing.expectedSaleCents) -
@@ -234,7 +447,7 @@ class _ShipmentDetailBody extends StatelessWidget {
           ],
         ),
         InvestorReadView(
-          bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
+          bloc: c.watch<FinancialScope>().fundingAllocation(widget.listingId),
           builder: (allocation) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -249,7 +462,9 @@ class _ShipmentDetailBody extends StatelessWidget {
                     )
                   else
                     _money(
-                      copy.brokerDepositShare(shownQuantity(d.listing.managerCapitalPct)),
+                      copy.brokerDepositShare(
+                        shownQuantity(d.listing.managerCapitalPct),
+                      ),
                       allocation.progress.managerDepositCents,
                     ),
                 ],
@@ -261,36 +476,21 @@ class _ShipmentDetailBody extends StatelessWidget {
         ),
         if (d.listing.shareholder.isShareholderListing)
           ShareholderTerms(d.listing.shareholder),
-        sectionGap,
-        ShehnatSectionHeader(title: copy.goods),
-        InvestorReadView(
-          bloc: c.watch<FinancialScope>().quantities(listingId),
-          builder: QuantityLines.new,
-        ),
-        sectionGap,
-        const _RiskWarning(),
-        if (ShipmentDetailPage._open(d)) ...[
-          sectionGap,
-          InvestorReadView(
-            bloc: c.watch<FinancialScope>().fundingAllocation(listingId),
-            builder: (allocation) => InvestmentCalculator(
-              key: ValueKey(d.listing.id),
-              detail: d,
-              funding: allocation,
-            ),
-          ),
-        ],
-        if (d.listingNumber case final reference?) ...[
-          sectionGap,
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: SelectableText(
-              copy.listingReference(reference),
-              style: Theme.of(c).textTheme.bodySmall,
-            ),
-          ),
-        ],
       ],
+    );
+  }
+
+  Widget _calculator(BuildContext c, ListingDetail d, InvestorStrings copy) {
+    if (!ShipmentDetailPage._open(d)) {
+      return Text(ShipmentDetailPage._fundingReason(d, copy));
+    }
+    return InvestorReadView(
+      bloc: c.watch<FinancialScope>().fundingAllocation(widget.listingId),
+      builder: (allocation) => InvestmentCalculator(
+        key: ValueKey(d.listing.id),
+        detail: d,
+        funding: allocation,
+      ),
     );
   }
 
@@ -343,70 +543,123 @@ class _OpportunityOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
+    final t = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
     final eta = d.listing.daysToStart(DateTime.now());
-    return Column(
-      key: const Key('opportunity-overview'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final pct = shownQuantity(d.listing.investorProfitPct);
+    final art = InvestorHeroArt(
+      tradeIllustration(d.listing.name),
+      key: const Key('opportunity-detail-art'),
+      size: 64,
+    );
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
       children: [
-        Center(
-          child: InvestorDecorativeMotion(
-            key: ValueKey(d.listing.id),
-            child: InvestorHeroArt(
-              tradeIllustration(d.listing.name),
-              key: const Key('opportunity-detail-art'),
-              size: 144,
+        Semantics(
+          header: true,
+          child: Text(
+            d.listing.name,
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        Text(
+          '${d.origin} → ${d.destination}',
+          style: text.bodySmall?.copyWith(color: t.inkMuted),
+        ),
+      ],
+    );
+    final trailing = Column(
+      crossAxisAlignment: largeText
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      spacing: 2,
+      children: [
+        Semantics(
+          label: '$pct% ${copy.overviewProfitShare}',
+          excludeSemantics: true,
+          child: Text(
+            '$pct%',
+            style: text.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: ShehnatColors.gold,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
-        Semantics(
-          header: true,
-          child: Text(d.listing.name, style: text.headlineSmall),
-        ),
-        Text('${d.origin} → ${d.destination}', style: text.bodyMedium),
-        const SizedBox(height: ShehnatSpace.space3),
-        MergeSemantics(
-          child: Wrap(
-            spacing: ShehnatSpace.space1,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('${shownQuantity(d.listing.investorProfitPct)}%',
-                  style: text.headlineMedium
-                      ?.copyWith(fontWeight: FontWeight.w700)),
-              Text(copy.overviewProfitShare, style: text.bodyMedium),
-            ],
-          ),
-        ),
-        const SizedBox(height: ShehnatSpace.space1),
-        ShehnatFundingProgress(
-          basisPoints: fundingBasisPoints(
-            d.raisedCents, d.listing.fundingTargetCents,
-          ),
-          marker: const SailingShip(),
-          label: copy.fundingProgressRoundedDown,
-          unavailableLabel: copy.fundingProgressUnavailable,
-        ),
-        Text(copy.fundedOfTotal(
-          usdFromCents(d.raisedCents),
-          usdFromCents(d.listing.fundingTargetCents),
-        )),
-        const SizedBox(height: ShehnatSpace.space2),
-        Text('${copy.overviewMinimum} '
-            '${usdFromCents(d.listing.minimumInvestmentCents)}'),
-        Wrap(
-          children: [
-            Text('${copy.overviewCycle} '
-                '${copy.demoCycleDays(d.listing.cycleDays)}'),
-            if (eta != null) ...[
-              const Text(' · '),
-              Text(
-                copy.tradeStartEta(eta),
-                semanticsLabel: copy.tradeStartsIn(eta),
-              ),
-            ],
-          ],
+        Text(
+          copy.demoCycleDays(d.listing.cycleDays),
+          style: text.labelMedium?.copyWith(color: t.inkMuted),
         ),
       ],
+    );
+    return Material(
+      key: const Key('opportunity-overview'),
+      color: t.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ShehnatRadius.card),
+        side: BorderSide(color: t.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            if (largeText) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: 12,
+                children: [
+                  art,
+                  Expanded(child: title),
+                ],
+              ),
+              trailing,
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: 12,
+                children: [
+                  art,
+                  Expanded(child: title),
+                  trailing,
+                ],
+              ),
+            ShehnatFundingProgress(
+              basisPoints: fundingBasisPoints(
+                d.raisedCents,
+                d.listing.fundingTargetCents,
+              ),
+              marker: const SailingShip(),
+              label: copy.fundingProgressRoundedDown,
+              unavailableLabel: copy.fundingProgressUnavailable,
+            ),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  copy.fundedOfTotal(
+                    usdFromCents(d.raisedCents),
+                    usdFromCents(d.listing.fundingTargetCents),
+                  ),
+                  style: text.labelMedium?.copyWith(color: t.inkMuted),
+                ),
+                if (eta != null)
+                  Text(
+                    copy.tradeStartEta(eta),
+                    semanticsLabel: copy.tradeStartsIn(eta),
+                    style: text.labelMedium?.copyWith(color: t.inkMuted),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

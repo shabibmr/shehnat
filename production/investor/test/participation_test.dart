@@ -120,6 +120,8 @@ void main() {
       final router = await start(tester, fixture);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opportunity-tab-calculator')));
+      await tester.pumpAndSettle();
       final input = find.byKey(const Key('calculator-amount'));
       await reveal(tester, input);
       await tester.enterText(input, '50.25');
@@ -534,6 +536,8 @@ void main() {
     await reveal(tester, find.text('Shareholder Listing'));
     expect(find.text('Deposit waived'), findsOneWidget);
     await openCard(tester);
+    await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Deal Broker deposit waived'));
     expect(find.text('Treasury stand-in · \$200.00'), findsOneWidget);
     expect(find.textContaining('Deal Broker deposit ·'), findsNothing);
