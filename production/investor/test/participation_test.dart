@@ -182,7 +182,12 @@ void main() {
       );
       router.go('/home');
       await tester.pumpAndSettle();
-      await click(tester, 'View posted settlements');
+      // On Home the wallet's settlement row is the link.
+      final settlements = find.byTooltip('View posted settlements');
+      await tester.ensureVisible(settlements);
+      await tester.pumpAndSettle();
+      await tester.tap(settlements);
+      await tester.pumpAndSettle();
       final posted = router.routeInformationProvider.value.uri;
       expect(posted.path, '/portfolio');
       expect(posted.queryParameters['statement'], 'posted');

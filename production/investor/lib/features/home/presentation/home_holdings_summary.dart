@@ -1,0 +1,170 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
+import 'package:shehnat_investor/widgets/investor_art_panel.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
+
+/// Home previews a few active holdings; Investments lists them all.
+const homePreviewHoldings = 2;
+
+/// Recorded contributions and the first active holdings.
+class HomeHoldingsSummary extends StatelessWidget {
+  const HomeHoldingsSummary({super.key, required this.hideAmounts});
+  final bool hideAmounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.watch<FinancialScope>();
+    return InvestorReadView(
+      quietForKyc: true,
+      bloc: scope.portfolio,
+      builder: (p) {
+        final summary = p.summary;
+        final active = p.items
+            .where((h) => h.status == 'live')
+            .take(homePreviewHoldings)
+            .toList();
+        final gross =
+            summary?.contributedCents ??
+            p.items
+                .fold(
+                  BigInt.zero,
+                  (sum, h) => sum + BigInt.parse(h.contributedCents),
+                )
+                .toString();
+        final refunds =
+            summary?.refundedCents ??
+            p.items
+                .fold(
+                  BigInt.zero,
+                  (sum, h) => sum + BigInt.parse(h.refundedCents),
+                )
+                .toString();
+        final copy = InvestorStrings.of(context);
+        final title = summary == null
+            ? (p.hasMore
+                  ? copy.portfolioLoadedPage
+                  : copy.portfolioLoadedRecords)
+            : copy.yourShipments;
+        return InvestorCompactPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.go('/portfolio'),
+                    child: Text(copy.viewAllHoldings),
+                  ),
+                ],
+              ),
+              ShehnatMetricGroup(
+                inline: true,
+                items: [
+                  if (!hideAmounts)
+                    ShehnatDisplayValue(
+                      copy.infoContributions,
+                      usdFromCents(gross),
+                      numeric: true,
+                    ),
+                  if (!hideAmounts && refunds != '0')
+                    ShehnatDisplayValue(
+                      copy.recordedRefunds,
+                      usdFromCents(refunds),
+                      numeric: true,
+                    ),
+                ],
+              ),
+              if (summary == null && p.hasMore)
+                Text(copy.partialSummaryMoreHoldingsAre),
+              if (summary?.holdingCount == '0' ||
+                  (summary == null && !p.hasMore && p.items.isEmpty))
+                Text(copy.homeNoHoldings),
+              for (final holding in active)
+                DetailReadLease(
+                  key: ValueKey((holding.id, holding.versionId)),
+                  listingId: holding.id,
+                  child: InvestorReadView(
+                    quietForKyc: true,
+                    bloc: scope.progress(
+                      holding.id,
+                      versionId: holding.versionId,
+                    ),
+                    builder: (progress) => Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        key: ValueKey('dashboard-operational-${holding.id}'),
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(holding.name),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _StageDots(stage: progress.stage),
+                            Text(listingStageName(copy, progress)),
+                          ],
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.go(
+                          holdingLocation(
+                            holding.id,
+                            versionId: holding.versionId,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Position along the seven shipment stages; the words beside it name it.
+class _StageDots extends StatelessWidget {
+  const _StageDots({required this.stage});
+  final int stage;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ShehnatTokens.of(context);
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          spacing: 4,
+          children: [
+            for (var i = 0; i <= 6; i++)
+              Expanded(
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: i <= stage ? t.primary : t.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

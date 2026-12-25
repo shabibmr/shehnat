@@ -157,11 +157,19 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
       child: Builder(
         builder: (context) {
           final text = Theme.of(context).textTheme;
+          final stackedCard =
+              MediaQuery.sizeOf(context).width < 360 ||
+              MediaQuery.textScalerOf(context).scale(16) > 22;
+          final openWallet = TextButton(
+            style: TextButton.styleFrom(foregroundColor: t.signatureInk),
+            onPressed: () => context.go('/wallet'),
+            child: Text(copy.homeWalletOpen),
+          );
           return Material(
             color: t.signatureBg,
             borderRadius: BorderRadius.circular(ShehnatRadius.panel),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -175,6 +183,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                           ),
                         ),
                       ),
+                      if (!stackedCard) openWallet,
                       IconButton(
                         key: const Key('home-wallet-privacy'),
                         color: t.signatureAccent,
@@ -202,7 +211,6 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                         final showArt = constraints.maxWidth >= 240 &&
                             MediaQuery.textScalerOf(context).scale(16) <= 24;
                         return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
                               child: ShehnatFitText(
@@ -221,7 +229,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                                 child: InvestorHeroArt(
                                   InvestorIllustration.wallet,
                                   key: Key('home-wallet-art'),
-                                  size: 92,
+                                  size: 72,
                                 ),
                               ),
                             ],
@@ -229,13 +237,9 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                         );
                       },
                     ),
-                    const SizedBox(height: ShehnatSpace.space2),
+                    const SizedBox(height: ShehnatSpace.space1),
                     Divider(color: t.signatureLine, height: 1),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: _overview(context, w),
-                    ),
-                    Divider(color: t.signatureLine, height: 1),
+                    _overview(context, w),
                   ],
                   if (allowed) ...[
                     const SizedBox(height: ShehnatSpace.space2),
@@ -272,16 +276,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                       },
                     ),
                   ],
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: t.signatureAccent,
-                    ),
-                    onPressed: () => context.go('/wallet'),
-                    child: ShehnatFitText(
-                      copy.homeWalletOpen,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                  if (stackedCard) openWallet,
                 ],
               ),
             ),
@@ -309,9 +304,7 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
         return BlocBuilder<ReadBloc<PostedReturnsSummary>, ReadState<PostedReturnsSummary>>(
           bloc: context.read<FinancialScope>().postedReturnsSummary,
           builder: (context, returns) => ShehnatMetricGroup(
-          minimumCellWidth: 112,
-          maxColumns: 2,
-          centered: true,
+          inline: true,
           items: [
             ShehnatDisplayValue(
               portfolio?.hasMore == true
@@ -326,6 +319,8 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                 copy.infoPostedProfitLoss,
                 usdFromCents(returns.value.profitLossCents),
                 numeric: true,
+                onTap: () => context.go('/portfolio?statement=posted'),
+                actionLabel: copy.viewPostedSettlements,
               )
             else
               ShehnatDisplayValue(
@@ -335,6 +330,8 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                   ReadFailed<PostedReturnsSummary>() => copy.homePostedUnavailable,
                   _ => copy.loading,
                 },
+                onTap: () => context.go('/portfolio?statement=posted'),
+                actionLabel: copy.viewPostedSettlements,
               ),
             // Money on hold explains a lower available balance.
             if (w.withdrawalHoldCents != '0')

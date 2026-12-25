@@ -10,7 +10,11 @@ class JourneyPage extends StatelessWidget {
     this.illustration,
     this.actions = const [],
     this.emerald = false,
+    this.header,
   });
+
+  /// A two-line heading shown in the app bar in place of [title].
+  final Widget? header;
 
   /// Deep-emerald app bar for the two showcase screens.
   final bool emerald;
@@ -23,6 +27,9 @@ class JourneyPage extends StatelessWidget {
   Widget build(BuildContext c) => Scaffold(
     key: Key('screen-$id'),
     appBar: AppBar(
+      toolbarHeight: header == null
+          ? null
+          : MediaQuery.textScalerOf(c).scale(52) + 16,
       backgroundColor: emerald ? ShehnatTokens.of(c).signatureBg : null,
       foregroundColor: emerald ? ShehnatTokens.of(c).signatureInk : null,
       iconTheme: emerald
@@ -44,7 +51,11 @@ class JourneyPage extends StatelessWidget {
               ),
             )
           : null,
-      title: Semantics(header: true, child: Text(title)),
+      // Lines the heading up with the page content on wide screens.
+      titleSpacing: header != null && MediaQuery.sizeOf(c).width >= 840
+          ? ShehnatSpace.space4
+          : null,
+      title: header ?? Semantics(header: true, child: Text(title)),
       actions: [
         if (refresh != null)
           IconButton(

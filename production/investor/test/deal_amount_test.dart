@@ -23,7 +23,8 @@ void main() {
 
   testWidgets('home carousel card displays total deal cost', (tester) async {
     await start(tester, InvestorFixture());
-    expect(find.text(cardLine, skipOffstage: false), findsOneWidget);
+    expect(find.text(label, skipOffstage: false), findsOneWidget);
+    expect(find.text('USD 1,000.00', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('opportunity detail keeps total deal cost in the overview', (tester) async {

@@ -24,7 +24,6 @@ mixin HomeStrings {
   String get newApprovedOpportunitiesWillAppear =>
       'New approved opportunities will appear here.';
   String get homeBrand => 'SHEHNAT';
-  String get homeWelcomeBack => 'Welcome back';
   String get homeHi => 'Hi';
   String get yourShipments => 'Your shipments';
   String get availableUsd => 'Available · USD';

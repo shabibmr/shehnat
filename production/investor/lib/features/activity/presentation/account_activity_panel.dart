@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
+import 'package:shehnat_investor/features/activity/presentation/activity_preview_row.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -42,25 +43,21 @@ class AccountActivityPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (ordered.isEmpty) ShehnatEmptyState(title: copy.emptyActivity),
-        for (final event in ordered.take(3))
+        for (final (index, event) in ordered.take(3).indexed) ...[
+          if (index > 0) const Divider(height: 1),
           Material(
             type: MaterialType.transparency,
-            child: ListTile(
+            child: ActivityPreviewRow(
               key: ValueKey('home-activity-${event.kind.name}-${event.id}'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(copy.activityLabel(event.kind)),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(formatInstant(context, event.occurredAt)),
-                  if (!hideAmounts && event.amountCents != null)
-                    Text(usdFromCents(event.amountCents!)),
-                ],
-              ),
-              trailing: const Icon(Icons.chevron_right),
+              title: copy.activityLabel(event.kind),
+              time: formatInstant(context, event.occurredAt),
+              amount: hideAmounts || event.amountCents == null
+                  ? null
+                  : usdFromCents(event.amountCents!),
               onTap: () => context.go(_recordPage(event.kind)),
             ),
           ),
+        ],
       ],
     );
   }
@@ -70,10 +67,7 @@ class AccountActivityPanel extends StatelessWidget {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
     if (scope.isClosed) return const SizedBox.shrink();
-    return InvestorArtPanel(
-      title: copy.recentAccountActivity,
-      illustration: ShehnatArt.documents,
-      child: BlocProvider(
+    final content = BlocProvider(
         key: ObjectKey(scope),
         create: (_) => _ActivitySourceCubit(),
         child: InvestorReadView(
@@ -181,7 +175,16 @@ class AccountActivityPanel extends StatelessWidget {
                 },
               ),
         ),
-      ),
     );
+    return compact
+        ? InvestorCompactPanel(
+            title: copy.recentAccountActivity,
+            child: content,
+          )
+        : InvestorArtPanel(
+            title: copy.recentAccountActivity,
+            illustration: ShehnatArt.documents,
+            child: content,
+          );
   }
 }

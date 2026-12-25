@@ -151,7 +151,8 @@ void main(){
     await start(tester, InvestorFixture());
     expect(find.text('Posted settlement summary'), findsOneWidget);
     expect(find.text('No posted settlements'), findsOneWidget);
-    expect(find.text('View posted settlements'), findsOneWidget);
+    expect(find.byTooltip('View posted settlements'), findsOneWidget);
+    expect(find.text('View posted settlements'), findsNothing);
     await tester.tap(find.byKey(const Key('home-wallet-privacy')));
     await tester.pumpAndSettle();
     expect(find.text('Posted settlement summary'), findsNothing);
@@ -220,7 +221,7 @@ void main(){
     await start(tester,InvestorFixture());
     expect(find.text('SHEHNAT'),findsOneWidget);
     expect(find.text('Overview'),findsNothing);
-    expect(find.text('Welcome back'),findsOneWidget);
+    expect(find.text('Welcome back'),findsNothing);
     expect(find.textContaining('Hi, '),findsOneWidget);
     expect(find.text('Account actions',skipOffstage:false),findsNothing);
   });

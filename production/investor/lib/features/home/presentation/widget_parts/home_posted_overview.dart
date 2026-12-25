@@ -37,7 +37,16 @@ class HomePostedOverview extends StatelessWidget {
                     postedStatementAgreement(summary.value, returns.value) ==
                         PostedStatementAgreement.conflict
                 ? _summary(context)
-                : link,
+                : BlocBuilder<
+                    ReadBloc<WalletSnapshot>,
+                    ReadState<WalletSnapshot>
+                  >(
+                    bloc: scope.wallet,
+                    builder: (context, wallet) =>
+                        wallet is ReadReady<WalletSnapshot>
+                        ? const SizedBox.shrink()
+                        : link,
+                  ),
           ),
     );
   }

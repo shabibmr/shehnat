@@ -1,8 +1,11 @@
 // Home screen review captures, not approved goldens. From production/investor:
 //   flutter test --update-goldens test/visual/home_review_capture.dart
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -105,8 +108,32 @@ void main() {
     );
   });
 
+  testWidgets('large text and very large amounts', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final fixture = InvestorFixture()
+      ..intercept = (request) async => request.url.path == '/api/v1/me/wallet'
+          ? http.Response(
+              jsonEncode({
+                'currency': 'USD',
+                'walletBalanceCents': '98765432109876543',
+                'withdrawalHoldCents': '12345678901234',
+                'complianceHoldCents': '500',
+                'withdrawalRestricted': false,
+                'financialExecutionEnabled': true,
+              }),
+              200,
+            )
+          : null;
+    await shoot(tester, 'large', _fixtureApp(fixture));
+  });
+
   testWidgets('no listings', (tester) async {
-    await shoot(tester, 'no-listings', _fixtureApp(InvestorFixture(empty: true)));
+    await shoot(
+      tester,
+      'no-listings',
+      _fixtureApp(InvestorFixture(empty: true)),
+    );
   });
 
   testWidgets('listings unavailable', (tester) async {

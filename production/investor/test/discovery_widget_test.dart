@@ -158,7 +158,7 @@ void main() {
     // Home gives the result once; the rest is on the settlement page.
     expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
     expect(find.text('Posted capital'), findsNothing);
-    final link = find.text('View posted settlements');
+    final link = find.byTooltip('View posted settlements');
     await tester.ensureVisible(link);
     await tester.pumpAndSettle();
     await tester.tap(link);

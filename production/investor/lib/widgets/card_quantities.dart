@@ -18,9 +18,17 @@ const _pageSize = 100;
 /// The first items of one card, read together with the cards around it. Shows
 /// nothing until loaded, or when the server does not return this card.
 class CardQuantities extends StatelessWidget {
-  const CardQuantities(this.cards, this.index, {super.key});
+  const CardQuantities(
+    this.cards,
+    this.index, {
+    super.key,
+    this.labelled = false,
+  });
   final List<QuantityPair> cards;
   final int index;
+
+  /// Shows "Quantity" beside the value.
+  final bool labelled;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +48,7 @@ class CardQuantities extends StatelessWidget {
             : null;
         if (summary == null) return const SizedBox.shrink();
         final copy = InvestorStrings.of(context);
-        return Text(
+        final value = Text(
           summary.lines.isEmpty
               ? copy.noQuantitiesRecorded
               : [
@@ -49,7 +57,21 @@ class CardQuantities extends StatelessWidget {
                   if (summary.moreLines > 0)
                     copy.moreQuantities(summary.moreLines),
                 ].join(' · '),
-          style: Theme.of(context).textTheme.bodySmall,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontWeight: labelled ? FontWeight.w700 : null,
+          ),
+        );
+        if (!labelled) return value;
+        return Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: [
+            Text(
+              copy.quantityLabel,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            value,
+          ],
         );
       },
     );

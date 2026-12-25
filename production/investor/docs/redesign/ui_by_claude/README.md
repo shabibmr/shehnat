@@ -1,12 +1,13 @@
-# Investor Home: proposed redesign (awaiting owner approval)
+# Investor Home redesign
 
-Baseline: `manual-test` at `c15cbec5` (#212 merged). No app code has changed.
+Baseline: `manual-test` at `c15cbec5` (#212 merged). The owner approved the
+proposal below, including the new wording, and it is now implemented.
 PR #228 is a separate, parallel proposal for the same screen and is left untouched.
 
 - `compare.png`: first phone screen, now and proposed
 - `full.png`: proposed phone page, nothing held and one shipment held
 - `desktop.png`: proposed wide layout
-- `before/`: captures of the real app (`test/visual/home_review_capture.dart`)
+- `before/`, `after/`: captures of the real app (`test/visual/home_review_capture.dart`)
 
 The proposed images are HTML mockups (`build_mockup.py`) using the app's fonts,
 artwork and light colours. The navigation bar and side rail are cropped from the
@@ -45,16 +46,25 @@ Demo invitation stay where they are now, though they are not drawn here.
 New or changed: "Quantity", "Minimum contribution", "Planned, after full funding",
 "84% funded", "View opportunity" on the Home card. All need entries in the localised strings.
 
-## Build order after approval
+## How the build differs from the mockup
 
-1. Wallet card (`home_wallet_overview.dart`) and header (`home_page.dart`, `home_greeting.dart`).
-2. Holdings summary, in its own widget file.
-3. Home opportunity card and snapping carousel, in their own files; Explore cards unchanged.
-4. Activity rows in compact mode only.
-5. Wide layout.
-6. Loading, error, large balance, long names, large text, right-to-left, keyboard and
-   reduced motion checks, with before and after captures.
+- The mockup showed "Open wallet history" and "Open notification inbox" under recent
+  activity. Home does not have those links today, so none were added.
+- "View posted settlements" is now the wallet's settlement row. The text link still
+  appears when amounts are hidden or the wallet cannot be read.
+- The Home card shows the category name without the "Product category" prefix.
+
+## Tests changed to match
+
+Assertions for "Welcome back", the one-line deal amount and the settlements text link
+now check the same facts in their new form.
 
 ## Not done yet
 
-No Flutter changes, component gallery updates, accessibility checks or full test run.
+- Checks with a screen reader, on real devices, and by keyboard beyond the existing tests.
+- Arabic translation of the new wording (the app ships English only).
+- Deal Broker tests were not run. The shared component changes are new options that
+  are off by default.
+- Captures do not cover the loading state.
+- No hosted CI result: commits use `[skip ci]`.
+- No owner sign-off on the built screen.
