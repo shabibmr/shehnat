@@ -8,6 +8,6 @@ class SailingShip extends StatelessWidget {
   Widget build(BuildContext context) => Transform.flip(
     // The artwork itself faces left.
     flipX: Directionality.of(context) == TextDirection.ltr,
-    child: const InvestorHeroArt(InvestorIllustration.ship, size: 36),
+    child: const InvestorHeroArt(InvestorIllustration.ship, size: 52),
   );
 }

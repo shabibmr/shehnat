@@ -19,6 +19,17 @@ class HomeOpportunityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Home cards read two points larger than the rest of the app.
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.apply(fontSizeDelta: 2),
+      ),
+      child: Builder(builder: _card),
+    );
+  }
+
+  Widget _card(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final t = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;
@@ -36,16 +47,16 @@ class HomeOpportunityCard extends StatelessWidget {
           child: Text(
             name,
             semanticsLabel: [name, ?categoryName].join(', '),
-            style: text.titleMedium?.copyWith(fontSize: 16, height: 1.4),
+            style: text.titleMedium?.copyWith(fontSize: 20, height: 1.4),
           ),
         ),
         ?quantities,
       ],
     );
-    Widget art(double size) => InvestorHeroArt(
+    final art = InvestorHeroArt(
       tradeIllustration(listing.name, categoryName),
       key: ValueKey('opportunity-card-art-${listing.id}'),
-      size: size,
+      size: 144,
     );
     final share = shownQuantity(listing.investorProfitPct);
     final terms = Column(
@@ -122,33 +133,23 @@ class HomeOpportunityCard extends StatelessWidget {
           key: ValueKey('home-listing-${listing.id}'),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(ShehnatSpace.space2),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
+                Center(child: art),
                 if (largeText) ...[
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: art(80),
-                  ),
                   title,
                   terms,
                 ] else
-                  LayoutBuilder(
-                    builder: (context, bounds) {
-                      // On small phones the picture gives way to the words.
-                      final roomy = bounds.maxWidth >= 270;
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: ShehnatSpace.space1,
-                        children: [
-                          Expanded(flex: roomy ? 1 : 3, child: title),
-                          art(roomy ? 72 : 48),
-                          Expanded(flex: roomy ? 1 : 2, child: terms),
-                        ],
-                      );
-                    },
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: ShehnatSpace.space1,
+                    children: [
+                      Expanded(flex: 2, child: title),
+                      Expanded(child: terms),
+                    ],
                   ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,7 +241,7 @@ class HomeOpportunityCard extends StatelessWidget {
                     ),
                     Icon(
                       Icons.chevron_right,
-                      size: 20,
+                      size: 28,
                       color: t.primary,
                       semanticLabel: copy.viewOpportunity,
                     ),

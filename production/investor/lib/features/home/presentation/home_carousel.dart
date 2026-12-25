@@ -5,7 +5,7 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 
 const _gap = 12.0;
 const _peek = 28.0;
-const _minCard = 320.0;
+const _minCard = 360.0;
 
 /// A horizontal row that stops on a card and shows the edge of the next one.
 /// Card heights follow their content, so nothing is clipped at large text.
@@ -36,7 +36,7 @@ class _HomeCarouselState extends State<HomeCarousel> {
         0.0,
         count > columns
             ? (bounds.maxWidth - _peek - _gap * columns) / columns
-            : min(bounds.maxWidth, 360.0),
+            : min(bounds.maxWidth, 440.0),
       );
       final t = ShehnatTokens.of(context);
       return Column(
