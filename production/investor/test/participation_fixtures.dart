@@ -83,8 +83,10 @@ class InvestorFixture {
     this.verified = true,
     this.reject = false,
     this.shareholderWaived = false,
+    this.invested = true,
   });
   final bool enabled, failFirst, empty, verified, reject, shareholderWaived;
+  bool invested;
   Map<String, dynamic> disclosedListing() => {
     ...listingFixture(),
     'approved_version_id': approvedVersion,
@@ -658,10 +660,14 @@ class InvestorFixture {
         };
       } else if (path == '/api/v1/me/portfolio') {
         portfolioQueries.add(r.url.queryParameters);
+        // Holdings begin with a contribution for an investor who had none.
+        final holds = invested || postedKeys.isNotEmpty;
         final later = r.url.queryParameters['offset'] != null;
         body = {
           'items': [
-            if (statementJourney && later)
+            if (!holds)
+              ...[]
+            else if (statementJourney && later)
               {
                 ...holdingFixture(),
                 'id': '00000000-0000-4000-8000-000000000004',
@@ -673,7 +679,8 @@ class InvestorFixture {
           'hasMore': statementJourney ? !later : portfolioHasMore,
           if (portfolioSummary != null) 'summary': portfolioSummary,
         };
-      } else if (path == '/api/v1/me/portfolio/$fixtureListingId') {
+      } else if (path == '/api/v1/me/portfolio/$fixtureListingId' &&
+          (invested || postedKeys.isNotEmpty)) {
         body = holdingFixture();
       } else {
         return http.Response(jsonEncode({'code': 'not_found'}), 404);

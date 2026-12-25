@@ -5,7 +5,7 @@ import 'participation_test.dart' show start, reveal;
 
 void main() {
   testWidgets('discovery displays the matching authorized category name', (tester) async {
-    final f = InvestorFixture();
+    final f = InvestorFixture(invested: false);
     final router = await start(tester, f);
     router.go('/shipments');
     await tester.pumpAndSettle();

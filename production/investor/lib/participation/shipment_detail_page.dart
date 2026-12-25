@@ -34,11 +34,13 @@ import 'package:shehnat_investor/features/participation/presentation/investment_
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 
+import 'package:shehnat_investor/api/api_client.dart';
 import 'shipment_timeline.dart';
 import 'data.dart'
     show
         ListingDetail,
-        CurrentFundingAllocation;
+        CurrentFundingAllocation,
+        HoldingData;
 import 'journey_page.dart';
 
 class ShipmentDetailPage extends StatelessWidget {
@@ -94,9 +96,20 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
   Widget build(BuildContext c) {
     final copy = InvestorStrings.of(c);
     final listing = c.watch<FinancialScope>().listing(listingId);
+    // Only an investor in this Listing has a holding. Any other answer leaves
+    // the page as it is, with the current plan at the bottom.
+    final holding = c.watch<FinancialScope>().holding(listingId);
     return BlocBuilder<ReadBloc<ListingDetail>, ReadState<ListingDetail>>(
       bloc: listing,
-      builder: (c, state) {
+      builder: (c, state) => BlocBuilder<
+          ReadBloc<HoldingData>, ReadState<HoldingData>>(
+      bloc: holding,
+      builder: (c, held) {
+        // Holding two revisions is refused as one record, but is still invested.
+        final invested = held is ReadReady<HoldingData> ||
+            (held is ReadFailed<HoldingData> &&
+                held.error is ApiException &&
+                (held.error as ApiException).code == 'portfolio_version_conflict');
         final ready = state is ReadReady<ListingDetail> ? state.value : null;
         final auth = c.watch<AuthBloc>();
         final session = auth.state;
@@ -123,6 +136,7 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                   scope.listing(listingId).add(const ReadRequested());
                   scope.fundingAllocation(listingId).add(const ReadRequested());
                   scope.progress(listingId).add(const ReadRequested());
+                  scope.holding(listingId).add(const ReadRequested());
                   scope.quantities(listingId).add(const ReadRequested());
                 },
                 icon: const Icon(Icons.refresh),
@@ -139,13 +153,20 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _OpportunityOverview(d),
+                  if (invested) ...[
+                    sectionGap,
+                    _CurrentOpportunityPlan(
+                      listingId: listingId,
+                      title: copy.shipmentTracking,
+                    ),
+                  ],
                   if (short) ...[sectionGap, _actions(c, d, canInvest)],
                   if (ShipmentDetailPage._open(d) && !canInvest) ...[
                     sectionGap,
                     InvestorNotice(message: copy.investmentReviewOnlyHint),
                   ],
                   sectionGap,
-                  _details(c, d),
+                  _details(c, d, invested: invested),
                 ],
               ),
             ),
@@ -172,6 +193,7 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
                 )),
         );
       },
+      ),
     );
   }
 
@@ -221,7 +243,7 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
     );
   }
 
-  Widget _details(BuildContext c, ListingDetail d) {
+  Widget _details(BuildContext c, ListingDetail d, {required bool invested}) {
     final copy = InvestorStrings.of(c);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -321,8 +343,13 @@ class _ShipmentDetailBodyState extends State<_ShipmentDetailBody> {
             ),
           ),
         ],
-        sectionGap,
-        _CurrentOpportunityPlan(listingId: listingId),
+        if (!invested) ...[
+          sectionGap,
+          _CurrentOpportunityPlan(
+            listingId: listingId,
+            title: InvestorStrings().currentOperationalShipmentPlan,
+          ),
+        ],
         sectionGap,
         if (d.listingNumber case final reference?) ...[
           sectionGap,
@@ -437,12 +464,15 @@ class _OpportunityOverview extends StatelessWidget {
 
 /// Independent current operational projection, not a pinned investment review.
 class _CurrentOpportunityPlan extends StatelessWidget {
-  const _CurrentOpportunityPlan({required this.listingId});
-  final String listingId;
+  const _CurrentOpportunityPlan({
+    required this.listingId,
+    required this.title,
+  });
+  final String listingId, title;
 
   @override
   Widget build(BuildContext context) => InvestorCompactPanel(
-    title: InvestorStrings().currentOperationalShipmentPlan,
+    title: title,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -26,7 +26,7 @@ import 'journey_page.dart';
 class PortfolioPage extends StatelessWidget {
   const PortfolioPage({
     super.key,
-    this.initialGroup = ListingGroup.all,
+    this.initialGroup = ListingGroup.ongoing,
     this.showPostedStatement = false,
   });
   final ListingGroup initialGroup;
@@ -35,7 +35,7 @@ class PortfolioPage extends StatelessWidget {
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
     illustration: ShehnatArt.portfolio,
-    title: InvestorStrings.of(c).navInvestments,
+    title: InvestorStrings.of(c).myShipments,
     refresh: () => c.read<FinancialScope>().refreshPortfolioReads(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,7 +177,7 @@ class _PostedStatementSection extends StatelessWidget {
 
 String _portfolioLocation(ListingGroup group, {bool statement = false}) {
   final params = <String, String>{
-    if (group != ListingGroup.all) 'group': group.name,
+    if (group != ListingGroup.ongoing) 'group': group.name,
     if (statement) 'statement': 'posted',
   };
   return params.isEmpty

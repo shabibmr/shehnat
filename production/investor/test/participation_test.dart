@@ -150,20 +150,7 @@ void main() {
       );
       expect(find.text('View investment'), findsNothing);
       expect(find.text('Account holdings: 1'), findsOneWidget);
-      await click(tester, 'Active');
-      expect(
-        router.routeInformationProvider.value.uri.queryParameters['group'],
-        'active',
-      );
-      expect(find.text('View investment'), findsOneWidget);
-      router.go('/portfolio?group=cancelled');
-      await tester.pumpAndSettle();
-      expect(
-        find.text('No matching holdings in the loaded records.'),
-        findsOneWidget,
-      );
-      expect(find.text('View investment'), findsNothing);
-      await click(tester, 'All');
+      await click(tester, 'On-going');
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
         isNull,
@@ -173,11 +160,11 @@ void main() {
       router.go('/home');
       await tester.pumpAndSettle();
       await click(tester, 'View all holdings');
-      router.go('/portfolio?group=cancelled');
+      router.go('/portfolio?group=completed');
       await tester.pumpAndSettle();
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
-        'cancelled',
+        'completed',
       );
       expect(
         router.routeInformationProvider.value.uri.queryParameters['statement'],
@@ -486,7 +473,7 @@ void main() {
   testWidgets(
     'discover, review, confirm, then load the persisted holding and wallet',
     (tester) async {
-      final f = InvestorFixture();
+      final f = InvestorFixture(invested: false);
       final container = await start(tester, f);
       await capture(tester, "overview");
       container.go('/shipments');
@@ -526,7 +513,7 @@ void main() {
   testWidgets('waived listing discloses treasury terms before participation', (
     tester,
   ) async {
-    final f = InvestorFixture(shareholderWaived: true);
+    final f = InvestorFixture(shareholderWaived: true, invested: false);
     final router = await start(tester, f);
     router.go('/shipments');
     await tester.pumpAndSettle();

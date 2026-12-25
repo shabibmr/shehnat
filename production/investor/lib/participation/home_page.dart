@@ -18,7 +18,6 @@ import 'package:flutter_bloc/flutter_bloc.dart'
         ReadContext,
         WatchContext;
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/widgets/trade_art.dart';

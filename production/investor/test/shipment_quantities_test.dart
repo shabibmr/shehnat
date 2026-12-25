@@ -183,7 +183,7 @@ void main() {
   testWidgets('shipment cards show three items from one request', (
     tester,
   ) async {
-    final fixture = InvestorFixture()..quantityShipments = mixed;
+    final fixture = InvestorFixture(invested: false)..quantityShipments = mixed;
     final router = await start(tester, fixture);
     router.go('/shipments');
     await tester.pumpAndSettle();

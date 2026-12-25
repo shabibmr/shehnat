@@ -177,7 +177,7 @@ void main() {
   testWidgets(
     'discovery search keeps focus, combines filters and clears them',
     (tester) async {
-      final f = InvestorFixture();
+      final f = InvestorFixture(invested: false);
       final router = await start(tester, f);
       router.go('/shipments');
       await tester.pumpAndSettle();
@@ -224,7 +224,7 @@ void main() {
   testWidgets(
     'discovery failure retries and session replacement resets search',
     (tester) async {
-      final f = InvestorFixture();
+      final f = InvestorFixture(invested: false);
       final router = await start(tester, f);
       f.listingsFailure = true;
       router.go('/shipments');
@@ -267,7 +267,7 @@ void main() {
   testWidgets('confirmed contribution refreshes previously loaded discovery', (
     tester,
   ) async {
-    final f = InvestorFixture()..hideFundedListing = true;
+    final f = InvestorFixture(invested: false)..hideFundedListing = true;
     final router = await start(tester, f);
     router.go('/shipments');
     await tester.pumpAndSettle();
@@ -280,5 +280,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(f.listingReads, greaterThan(before));
     expect(find.text('No opportunities available'), findsOneWidget);
+  });
+
+  testWidgets('Explore leaves out what the investor already holds', (
+    tester,
+  ) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    expect(find.text('Agricultural goods'), findsNothing);
+    expect(find.text('No opportunities available'), findsOneWidget);
+    expect(f.postedKeys, isEmpty);
   });
 }

@@ -1,4 +1,3 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -6,14 +5,9 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 
 import '../domain/listing_group.dart';
 
-final class _FilterCubit extends Cubit<ListingGroup> {
-  _FilterCubit(super.initialState);
-  void select(ListingGroup value) => emit(value);
-}
-
 class HoldingFilter extends StatefulWidget {
   const HoldingFilter({super.key, required this.portfolio, required this.tile,
-    this.initialGroup = ListingGroup.all, this.onSelected});
+    this.initialGroup = ListingGroup.ongoing, this.onSelected});
   final ListingGroup initialGroup;
   final ValueChanged<ListingGroup>? onSelected;
   final PortfolioData portfolio;
@@ -23,21 +17,26 @@ class HoldingFilter extends StatefulWidget {
   State<HoldingFilter> createState() => _HoldingFilterState();
 }
 
-class _HoldingFilterState extends State<HoldingFilter> {
-  late final _filter = _FilterCubit(widget.initialGroup);
+class _HoldingFilterState extends State<HoldingFilter>
+    with SingleTickerProviderStateMixin {
+  late final _tabs = TabController(
+    length: ListingGroup.values.length,
+    initialIndex: widget.initialGroup.index,
+    vsync: this,
+  )..addListener(() => setState(() {}));
 
-  // A new address changes the group in place, so the chip keeps keyboard focus.
+  // A new address changes the tab in place, so the tab keeps keyboard focus.
   @override
   void didUpdateWidget(HoldingFilter old) {
     super.didUpdateWidget(old);
     if (old.initialGroup != widget.initialGroup) {
-      _filter.select(widget.initialGroup);
+      _tabs.index = widget.initialGroup.index;
     }
   }
 
   @override
   void dispose() {
-    _filter.close();
+    _tabs.dispose();
     super.dispose();
   }
 
@@ -45,51 +44,28 @@ class _HoldingFilterState extends State<HoldingFilter> {
   Widget build(BuildContext context) {
     final portfolio = widget.portfolio;
     final copy = InvestorStrings.of(context);
-    return BlocProvider.value(
-      value: _filter,
-      child: BlocBuilder<_FilterCubit, ListingGroup>(
-        builder: (context, group) {
-          final visible = portfolio.items
-              .where((h) => group.includes(h.status))
-              .toList();
-          final summary = portfolio.summary;
-          // The server counts cancelled and other listings together, so those
-          // two filters have no total of their own.
-          final total = switch (group) {
-            ListingGroup.all => summary?.holdingCount,
-            ListingGroup.active => summary?.statusCounts?.live,
-            ListingGroup.completed => summary?.statusCounts?.completed,
-            ListingGroup.cancelled || ListingGroup.other => null,
-          };
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ShehnatSectionHeader(title: copy.listingFilter),
-              const SizedBox(height: ShehnatSpace.space1),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final option in ListingGroup.values)
-                    ChoiceChip(
-                      label: Text(copy.listingGroup(option)),
-                      selected: group == option,
-                      onSelected: (_) {
-                        context.read<_FilterCubit>().select(option);
-                        widget.onSelected?.call(option);
-                      },
-                    ),
-                ],
-              ),
+    final summary = portfolio.summary;
+    final group = ListingGroup.values[_tabs.index];
+    final visible = portfolio.items
+        .where((h) => group.includes(h.status))
+        .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TabBar(
+          controller: _tabs,
+          onTap: (index) =>
+              widget.onSelected?.call(ListingGroup.values[index]),
+          tabs: [
+            for (final option in ListingGroup.values)
+              Tab(text: copy.listingGroup(option)),
+          ],
+        ),
               if (portfolio.hasMore) ...[
                 const SizedBox(height: ShehnatSpace.space1),
                 ShehnatCallout(message: copy.partialHoldings(
                   portfolio.items.length, summary?.holdingCount)),
               ],
-              const SizedBox(height: ShehnatSpace.space1),
-              Text(total == null
-                ? copy.holdingsInFilter(visible.length)
-                : copy.holdingsShownOfTotal(visible.length, total)),
               if (visible.isEmpty) ShehnatEmptyState(title: copy.noMatchingHoldings, illustration: ShehnatArt.portfolio),
               if (visible.isNotEmpty) ...[
                 const SizedBox(height: ShehnatSpace.space1),
@@ -107,8 +83,5 @@ class _HoldingFilterState extends State<HoldingFilter> {
               ],
             ],
           );
-        },
-      ),
-    );
   }
 }

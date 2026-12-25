@@ -14,7 +14,7 @@ const cardLine = '$label · USD 1,000.00';
 
 void main() {
   testWidgets('opportunity card displays total deal cost beside the funding target', (tester) async {
-    final router = await start(tester, InvestorFixture());
+    final router = await start(tester, InvestorFixture(invested: false));
     router.go('/shipments');
     await tester.pumpAndSettle();
     expect(find.text(cardLine), findsOneWidget);

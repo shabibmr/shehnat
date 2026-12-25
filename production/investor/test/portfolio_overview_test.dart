@@ -77,7 +77,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
       child: Column(children: [
         PortfolioOverview(portfolio: first),
-        HoldingFilter(portfolio: first, initialGroup: ListingGroup.cancelled,
+        HoldingFilter(portfolio: first, initialGroup: ListingGroup.completed,
           tile: (holding) => Text(holding.versionId!)),
       ]),
     ))));
@@ -90,8 +90,8 @@ void main() {
     expectMetric(tester, 'Recorded contributions', r'$90,071,992,547,459.93', count: 1);
     expectMetric(tester, 'Recorded refunds', r'$1.02', count: 1);
     expect(find.text('v1'), findsNothing);
-    expect(ListingGroup.fromQuery('cancelled'), ListingGroup.cancelled);
-    expect(ListingGroup.fromQuery('settled'), ListingGroup.all);
+    expect(ListingGroup.fromQuery('cancelled'), ListingGroup.completed);
+    expect(ListingGroup.fromQuery('settled'), ListingGroup.ongoing);
   });
 
   testWidgets('legacy totals are explicitly loaded-only', (tester) async {
