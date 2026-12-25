@@ -18,16 +18,7 @@ class HomeOpportunityCard extends StatelessWidget {
   final Widget? quantities;
 
   @override
-  Widget build(BuildContext context) {
-    // Home cards read two points larger than the rest of the app.
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontSizeDelta: 2),
-      ),
-      child: Builder(builder: _card),
-    );
-  }
+  Widget build(BuildContext context) => _card(context);
 
   Widget _card(BuildContext context) {
     final copy = InvestorStrings.of(context);
@@ -47,7 +38,7 @@ class HomeOpportunityCard extends StatelessWidget {
           child: Text(
             name,
             semanticsLabel: [name, ?categoryName].join(', '),
-            style: text.titleMedium?.copyWith(fontSize: 20, height: 1.4),
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         ?quantities,
@@ -56,7 +47,7 @@ class HomeOpportunityCard extends StatelessWidget {
     final art = InvestorHeroArt(
       tradeIllustration(listing.name, categoryName),
       key: ValueKey('opportunity-card-art-${listing.id}'),
-      size: 220,
+      size: largeText ? 64 : 72,
     );
     final share = shownQuantity(listing.investorProfitPct);
     final terms = Column(
@@ -69,15 +60,16 @@ class HomeOpportunityCard extends StatelessWidget {
           excludeSemantics: true,
           child: ShehnatFitText(
             '$share%',
-            style: text.headlineMedium?.copyWith(
+            style: text.headlineSmall?.copyWith(
               fontWeight: FontWeight.w700,
+              color: t.primary,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
         Text(
           copy.cycleDaysValue('${listing.cycleDays}'),
-          style: text.labelLarge,
+          style: text.labelMedium?.copyWith(color: t.inkMuted),
         ),
       ],
     );
@@ -133,22 +125,29 @@ class HomeOpportunityCard extends StatelessWidget {
           key: ValueKey('home-listing-${listing.id}'),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 12,
               children: [
-                Center(child: art),
                 if (largeText) ...[
-                  title,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    spacing: ShehnatSpace.space2,
+                    children: [
+                      art,
+                      Expanded(child: title),
+                    ],
+                  ),
                   terms,
                 ] else
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: ShehnatSpace.space1,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    spacing: ShehnatSpace.space2,
                     children: [
+                      art,
                       Expanded(flex: 2, child: title),
-                      Expanded(child: terms),
+                      terms,
                     ],
                   ),
                 Column(

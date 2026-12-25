@@ -12,6 +12,9 @@ mixin ExploreStrings {
   String get unableToLoadMoreOpportunities =>
       'Unable to load more opportunities. Retry or refresh.';
   String get opportunityDetails => 'Opportunity details';
+  String get opportunityTabOverview => 'Overview';
+  String get opportunityTabFinancials => 'Financials';
+  String get opportunityTabCalculator => 'Calculator';
   String get fundingProgressRoundedDown => 'Funded';
   String get fundingProgressUnavailable => 'Funding progress unavailable';
   String get understandTheRisk => 'Understand the risk';

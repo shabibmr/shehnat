@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show Key;
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,8 +43,6 @@ void main() {
         ),
         findsNothing,
       );
-      expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
-      expect(find.text('Whole shipment'), findsOneWidget);
       expect(find.text('The shipment is overdue.'), findsOneWidget);
       expect(
         find.text(
@@ -63,6 +62,10 @@ void main() {
         find.text('Goods purchased\n${shown(tester, '2026-10-02T00:00:00Z')}'),
         findsOneWidget,
       );
+      await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
+      await tester.pumpAndSettle();
+      expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
+      expect(find.text('Whole shipment'), findsOneWidget);
       expect(f.postedKeys, isEmpty);
     },
   );
@@ -132,10 +135,11 @@ void main() {
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Shipment tracking'));
     expect(find.text('Tracked shipment'), findsNothing);
-    expect(
-      tester.getTopLeft(find.text('Shipment tracking')).dy,
-      lessThan(tester.getTopLeft(find.text('Whole shipment')).dy),
-    );
+    expect(find.text('Shipment tracking'), findsOneWidget);
+    expect(find.text('Whole shipment'), findsNothing);
+    await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
+    await tester.pumpAndSettle();
+    expect(find.text('Whole shipment'), findsOneWidget);
     expect(f.postedKeys, isEmpty);
   });
 

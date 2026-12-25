@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show Key;
 import 'package:flutter_test/flutter_test.dart';
 import 'information_assertions.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -32,6 +33,8 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Whole shipment'));
     expectMetric(tester, 'Required broker deposit (20%)', r'$200.00', count: 1);
     expect(find.text('Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.'), findsNothing);
@@ -42,6 +45,8 @@ void main() {
     final f = InvestorFixture(shareholderWaived: true);
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Broker deposit requirement waived'));
     expect(find.text('Broker deposit requirement waived'), findsOneWidget);
