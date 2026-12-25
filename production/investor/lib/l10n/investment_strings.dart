@@ -5,7 +5,6 @@ import 'common_strings.dart';
 /// Copy used only by the investment screens.
 mixin InvestmentStrings on CommonStrings {
   String get calculatorTitle => 'Investment calculator';
-  String get calculatePossibleReturn => 'Calculate my possible return';
   String get calculatorAmount => 'Your preferred investment';
   String get calculatorExpected => 'Expected trade';
   String get calculatorLoss => '20% trading loss';
@@ -222,7 +221,6 @@ mixin InvestmentStrings on CommonStrings {
   String get outcomeLossLead => 'If the trade makes a loss';
   String get outcomeLoss =>
       'The loss is shared across the capital. You could get back less than you invested, or nothing.';
-  String get calculatorCompare => 'Your profit or loss in each case';
   String get calculatorCompareExpected => 'If sales go as expected';
   String get calculatorCompareLoss => 'If sales are 20% below costs';
   String partialHoldings(int loaded, String? total) => total == null

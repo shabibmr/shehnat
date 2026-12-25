@@ -38,11 +38,11 @@ void main() {
     final router = await start(tester, InvestorFixture());
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    expectMetric(tester, label, r'$1,000.00', count: 1);
+    // The deal amount is the funding target, so the overview states it once.
     expect(
       find.descendant(
         of: find.byKey(const Key('opportunity-overview')),
-        matching: find.text(label),
+        matching: find.text(r'$200.00 of $1,000.00 funded'),
       ),
       findsOneWidget,
     );

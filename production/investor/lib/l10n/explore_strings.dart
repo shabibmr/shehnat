@@ -12,15 +12,18 @@ mixin ExploreStrings {
   String get unableToLoadMoreOpportunities =>
       'Unable to load more opportunities. Retry or refresh.';
   String get opportunityDetails => 'Opportunity details';
-  String get fundingOverview => 'Funding overview';
   String get fundingProgressRoundedDown => 'Funded';
   String get fundingProgressUnavailable => 'Funding progress unavailable';
-  String get participationTerms => 'Participation terms';
-  String plannedCycleDaysAfterFull(String p1) =>
-      'Planned cycle · $p1 days after full funding';
-  String dealBrokerDepositOfThe(String p1) =>
-      'Deal Broker deposit · $p1% of the funding target';
   String get understandTheRisk => 'Understand the risk';
+  String get capitalAtRiskShort =>
+      'Capital is at risk. Returns are not guaranteed.';
+  String get wholeShipment => 'Whole shipment';
+  String get goods => 'Goods';
+  String get howItsWorkedOut => 'How it’s worked out';
+  String fundedOfTotal(String funded, String total) =>
+      '$funded of $total funded';
+  String brokerDepositShare(String percent) =>
+      'Required broker deposit ($percent%)';
   String get expectedFiguresAreProjectionsNot =>
       'Expected figures are projections, not guaranteed outcomes. Capital is at risk. Fees and profit or loss allocation follow the listing’s approved financial rules.';
   String get discoveryRefreshFailed =>
@@ -47,17 +50,12 @@ mixin ExploreStrings {
   String get loadMoreOpportunities => 'Load more opportunities';
   String get shareholderListing2 => 'Shareholder Listing';
   String get depositWaived2 => 'Deposit waived';
-  String get expectedSaleMinusExpectedCost =>
-      'For the whole shipment, not your return.';
   String listingReference(String a) => 'Listing reference: $a';
   String get projectedSaleProceedsAreFor =>
       'Expected sale proceeds are for the whole shipment, not your payout.';
   String get brokerDepositRequirementWaived =>
       'Broker deposit requirement waived';
   String moreQuantities(int n) => '+$n more';
-  String get currentOperationalShipmentPlan =>
-      'Current operational shipment plan';
-  String currentOperationalStage(String a) => 'Current operational stage · $a';
   String originalPlannedCycleDays2(String a) =>
       'Original planned cycle · $a days';
   String effectivePlannedCycleDays2(String a) =>
