@@ -112,13 +112,6 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _emerald(context, w, allowed),
-            if (w.withdrawalRestricted)
-              InvestorNotice(
-                message: copy.withdrawalsRestricted,
-                tone: ShehnatCalloutTone.attention,
-              ),
-            if (!w.financialExecutionEnabled)
-              InvestorNotice(message: copy.homeFundsUnavailable),
           ],
         );
       },

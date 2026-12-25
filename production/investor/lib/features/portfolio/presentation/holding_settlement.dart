@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
 
 import 'posted_allocation_figures.dart';
 
@@ -24,10 +23,7 @@ class HoldingSettlement extends StatelessWidget {
     final copy = InvestorStrings.of(context);
     final agreement = postedStatementAgreement(summary, returns);
     if (agreement == PostedStatementAgreement.conflict) {
-      return ShehnatCallout(
-        message: copy.postedStatementConflict,
-        tone: ShehnatCalloutTone.attention,
-      );
+      return const SizedBox.shrink();
     }
     final sameListing = returns.items.where(
       (row) => row.listingId == holding.id,
@@ -55,11 +51,6 @@ class HoldingSettlement extends StatelessWidget {
     if (agreement != PostedStatementAgreement.matches || unmatched) {
       return Text(copy.holdingSettlementUnconfirmed);
     }
-    return holding.status == 'live'
-        ? ShehnatCallout(
-            lead: copy.holdingPendingLead,
-            message: copy.holdingPending,
-          )
-        : Text(copy.holdingNoSettlement);
+    return const SizedBox.shrink();
   }
 }

@@ -49,7 +49,7 @@ void main(){
     final more=find.text('Load more accounts');
     await press(tester,more);
     expectBankMetrics(tester, '•••• 5678', 'Rejected');
-    expect(find.text('Name does not match'), findsOneWidget);
+    expect(find.text('Name does not match'), findsNothing);
     expect(find.text('Fixture Bank'),findsOneWidget);
     expect(find.textContaining('A rejected account requires a new submission'),findsOneWidget);
     final remove=find.byTooltip('Remove Fixture Bank');

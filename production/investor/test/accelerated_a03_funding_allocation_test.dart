@@ -48,8 +48,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Broker deposit requirement waived'));
-    expect(find.text('Broker deposit requirement waived'), findsOneWidget);
+    await reveal(tester, find.text('Required Treasury stand-in'));
+    expect(find.text('Broker deposit requirement waived'), findsNothing);
     expectMetric(tester, 'Required Treasury stand-in', r'$200.00', count: 1);
     expect(find.textContaining('Required broker deposit'), findsNothing);
     expect(f.postedKeys, isEmpty);

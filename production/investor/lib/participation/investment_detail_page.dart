@@ -269,8 +269,6 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
         sectionGap,
         ShipmentQuantitiesPanel(listingId: listingId, versionId: h.versionId),
         sectionGap,
-        if (json.hasMore)
-          ShehnatCallout(message: copy.moreContributionReferencesAreAvailable),
         ShehnatPanel(
           title: copy.yourRecordedContributions,
           child: Column(
@@ -359,8 +357,6 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
                             formatDateText('${schedule.revisedExpectedAt}'),
                           ),
                         ),
-                        if (schedule.late)
-                          ShehnatCallout(message: copy.theServerReportsThatThe),
                       ],
                     ],
                   ),
@@ -371,11 +367,7 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
                 ShehnatEmptyState(
                   illustration: ShehnatArt.shipment,
                   title: copy.noShipmentProgressRecorded,
-                )
-              else ...[
-                Text(copy.milestonesRecordedOnly),
-                sectionGap,
-              ],
+                ),
               for (final shipment in progress.shipments)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),

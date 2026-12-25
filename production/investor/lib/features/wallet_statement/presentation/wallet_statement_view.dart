@@ -191,18 +191,11 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             ),
           ),
         if (state.totals case final totals?)
-          StatementTotalsPanel(totals: totals)
-        else if (state.period != null && !state.loading && state.error == null)
-          ShehnatCallout(
-            message: InvestorStrings.of(context).totalsUnavailable,
-          ),
+          StatementTotalsPanel(totals: totals),
         if (widget.onExport != null && state.statementExportReady) ...[
           const SizedBox(height: ShehnatSpace.space2),
           ShehnatSectionHeader(
             title: InvestorStrings.of(context).infoStatementDownloads,
-          ),
-          ShehnatCallout(
-            message: InvestorStrings.of(context).theFileIsTheServer,
           ),
           if (_exportError != null) InvestorNotice(message: _exportError!),
           Wrap(
@@ -224,10 +217,6 @@ class _WalletStatementViewState extends State<WalletStatementView> {
             ],
           ),
         ],
-        if (widget.onExport != null && state.statementExportBlocked)
-          ShehnatCallout(
-            message: InvestorStrings.of(context).loadTheRemainingJournalsBefore,
-          ),
         if (state.loading) const InvestorLoading(showLabel: false),
         if (refusedForKyc(context, state.error))
           widget.quietForKyc ? const SizedBox.shrink() : const KycRequired()

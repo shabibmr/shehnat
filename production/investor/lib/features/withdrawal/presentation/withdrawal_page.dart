@@ -128,11 +128,6 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              InvestorNotice(
-                message:
-                    InvestorStrings.of(context).requestAnInternalWithdrawalHold,
-              ),
-              const SizedBox(height: ShehnatSpace.space2),
               if (state.busy) const InvestorLoading(showLabel: false),
             if (state.error != null)
               InvestorNotice(
@@ -172,10 +167,6 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                             .statusHold(recorded.status, recorded.holdStatus),
                       ),
                     ],
-                    ShehnatCallout(
-                      message: InvestorStrings.of(context)
-                          .requestSubmittedForReview,
-                    ),
                   ],
                 ),
               ),
@@ -185,12 +176,6 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                 onPressed: () => context.go('/wallet'),
               ),
             ] else if (state.intent != null) ...[
-              ShehnatCallout(
-                lead: InvestorStrings.of(context).savedWithdrawalRequest,
-                message: InvestorStrings.of(
-                  context,
-                ).savedRequestPending(usdFromCents(state.intent!.amountCents)),
-              ),
               ScreenButton(
                 label: InvestorStrings.of(context).checkRecordedOutcome,
                 onPressed: state.busy ? null : cubit.recoverRecorded,
@@ -216,24 +201,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                   ),
                 ],
               ),
-              Text(InvestorStrings.of(context).holdsNotAvailable),
-              if (!data.options.enabled)
-                ShehnatCallout(
-                  message: InvestorStrings.of(context)
-                      .withdrawalRequestsAreDisabledBy,
-                  tone: ShehnatCalloutTone.attention,
-                ),
-              if (data.wallet.withdrawalRestricted)
-                ShehnatCallout(
-                  message: InvestorStrings.of(context)
-                      .yourAccountHasAWithdrawal,
-                  tone: ShehnatCalloutTone.attention,
-                ),
               if (data.options.banks.isEmpty) ...[
-                ShehnatCallout(
-                  message: InvestorStrings.of(context)
-                      .noEligibleVerifiedBankAccount,
-                ),
                 ScreenButton(
                   label: InvestorStrings.of(context).manageBankAccounts,
                   illustration: ShehnatArt.bank,

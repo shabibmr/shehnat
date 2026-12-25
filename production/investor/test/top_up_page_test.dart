@@ -22,7 +22,7 @@ void main() {
       router.go('/wallet/add');
       await tester.pumpAndSettle();
       expect(find.text('Payments not available'), findsOneWidget);
-      expect(find.textContaining('account in your own name'), findsOneWidget);
+      expect(find.textContaining('account in your own name'), findsNothing);
       await click(tester, 'Manage bank accounts');
       expect(
         router.routeInformationProvider.value.uri.path,
@@ -101,7 +101,7 @@ void main() {
         find.textContaining(
           'Payments are not available here.',
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.textContaining('Do not send money using this screen'),

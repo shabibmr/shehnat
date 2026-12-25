@@ -79,10 +79,10 @@ void main() {
 
   testWidgets('active, completed and cancelled holdings without a settlement', (tester) async {
     await _settlement(tester, _holding(), []);
-    expect(find.text('Pending settlement'), findsOneWidget);
+    expect(find.text('Pending settlement'), findsNothing);
     for (final status in ['completed', 'cancelled']) {
       await _settlement(tester, _holding(status: status, refunded: '5000'), []);
-      expect(find.text('No settlement has been posted for this investment.'), findsOneWidget);
+      expect(find.text('No settlement has been posted for this investment.'), findsNothing);
       expect(find.text('Pending settlement'), findsNothing);
     }
     expect(find.textContaining(r'$'), findsNothing);
@@ -93,7 +93,7 @@ void main() {
     expect(find.textContaining('Not found in the settlement records loaded so far'), findsOneWidget);
     // Another revision settled; this one did not.
     await _settlement(tester, _holding(), [_row('a', '5', version: 'version-2')]);
-    expect(find.text('Pending settlement'), findsOneWidget);
+    expect(find.text('Pending settlement'), findsNothing);
     // A record or holding with no revision cannot be matched.
     for (final (holding, version) in [(_holding(), null), (_holding(version: null), 'version-1')]) {
       await _settlement(tester, holding, [_row('a', '5', version: version)]);
@@ -104,7 +104,7 @@ void main() {
 
   testWidgets('a changed snapshot hides the holding figures', (tester) async {
     await _settlement(tester, _holding(), [_row('a', '-101')], digit: 'b');
-    expect(find.textContaining('do not match your statement yet'), findsOneWidget);
+    expect(find.textContaining('do not match your statement yet'), findsNothing);
     expect(find.textContaining(r'$'), findsNothing);
   });
 
@@ -147,13 +147,13 @@ void main() {
     await _show(tester, filter(page(['live', 'completed'], more: true)));
     const partial =
         'This list is only partly loaded: 2 of 4. Load more to see the rest.';
-    expect(find.text(partial), findsOneWidget);
+    expect(find.text(partial), findsNothing);
     expect(find.text('row-live'), findsOneWidget);
     // The server has no count that matches either tab, so none is claimed.
     await tester.tap(find.text('Completed'));
     await tester.pumpAndSettle();
     expect(find.text('row-completed'), findsOneWidget);
     expect(find.text('row-live'), findsNothing);
-    expect(find.text(partial), findsOneWidget);
+    expect(find.text(partial), findsNothing);
   });
 }

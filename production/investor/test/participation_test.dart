@@ -329,7 +329,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('The shipment is overdue.'), findsOneWidget);
+      expect(find.text('The shipment is overdue.'), findsNothing);
       expect(
         find.text(
           'This is an operational shipment estimate, not a settlement or payment date.',

@@ -126,7 +126,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
               style: text.bodySmall),
             const SizedBox(height: ShehnatSpace.space3),
             if (exceptional)
-              ShehnatCallout(message: copy.calculatorExceptional, tone: ShehnatCalloutTone.attention)
+              const SizedBox.shrink()
             else if (expected == null || loss == null)
               Text(copy.calculatorEnterAmount)
             else ...[
@@ -259,18 +259,10 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 ],
                 (copy.calculatorYourMargin, _usd(p.yourResult)),
               ]),
-                    if (terms.shareholderBps != null)
-                      Padding(padding: const EdgeInsets.only(top: 8),
-                        child: Text(copy.calculatorShareholderNote, style: text.bodySmall)),
                   ],
                   const SizedBox(height: ShehnatSpace.space2),
                   Text(copy.calculatorTermsVersion(widget.detail.ruleRevision),
                     style: text.bodySmall),
-                  Text(copy.calculatorRuleNote, style: text.bodySmall),
-                  const SizedBox(height: 8),
-                  Text(copy.calculatorDisclaimer, style: text.bodySmall),
-                  const SizedBox(height: 4),
-                  Text(copy.calculatorNoBalancePromise, style: text.bodySmall),
                 ],
               ),
             ),

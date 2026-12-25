@@ -203,7 +203,7 @@ void main() {
     await tester.ensureVisible(payoutsTab);
     await tester.tap(payoutsTab);
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Pending settlement'));
+    expect(find.text('Pending settlement'), findsNothing);
     expect(find.byType(PayoutFigures), findsNothing);
   });
 
@@ -254,13 +254,12 @@ void main() {
     await tester.ensureVisible(payoutsTab);
     await tester.tap(payoutsTab);
     await tester.pumpAndSettle();
-    expect(find.text('Pending settlement'), findsOneWidget);
+    expect(find.text('Pending settlement'), findsNothing);
     expect(find.byType(PayoutFigures), findsNothing);
     final trackingTab = find.byKey(const Key('holding-tab-tracking'));
     await tester.ensureVisible(trackingTab);
     await tester.tap(trackingTab);
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Only recorded milestones are shown. This is not a live location.'));
     await reveal(tester, find.text(r'$1,100.01'));
     await reveal(tester, find.text(r'$99.99'));
   });

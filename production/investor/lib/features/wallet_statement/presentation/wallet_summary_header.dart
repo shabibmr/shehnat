@@ -72,13 +72,6 @@ class _WalletSummaryHeaderState extends State<WalletSummaryHeader> {
           children: [
             _kpiStrip(context, w, copy),
             if (allowed) _actions(context, w, copy),
-            if (w.withdrawalRestricted)
-              InvestorNotice(
-                message: copy.withdrawalsRestricted,
-                tone: ShehnatCalloutTone.attention,
-              ),
-            if (!w.financialExecutionEnabled)
-              InvestorNotice(message: copy.homeFundsUnavailable),
           ],
         );
       },

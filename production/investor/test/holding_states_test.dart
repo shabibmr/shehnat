@@ -79,11 +79,8 @@ void main() {
         'No settlement has been posted for this investment.',
         skipOffstage: false,
       );
-      expect(pending, name == 'active' ? findsOneWidget : findsNothing);
-      expect(
-        none,
-        name == 'cancelled and refunded' ? findsOneWidget : findsNothing,
-      );
+      expect(pending, findsNothing);
+      expect(none, findsNothing);
       switch (state.profitCents) {
         case 202:
           expect(find.text(r'$52.02', skipOffstage: false), findsOneWidget);

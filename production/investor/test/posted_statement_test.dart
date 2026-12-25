@@ -185,7 +185,7 @@ void main() {
       find.text(
         'These records do not match your statement yet. Refresh before relying on them.',
       ),
-      findsOneWidget,
+      findsNothing,
     );
     expect(find.text(r'Capital $50.00 · Loss $1.01'), findsOneWidget);
     expect(find.text(r'$48.99'), findsOneWidget);

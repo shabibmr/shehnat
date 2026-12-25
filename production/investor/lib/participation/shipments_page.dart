@@ -283,17 +283,12 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                 onPressed: () => bloc.add(const DiscoveryRefreshRequested()),
               ),
             ],
-            if (state.refreshFailed) ...[
-              InvestorNotice(
-                message: InvestorStrings.of(context).discoveryRefreshFailed,
-                tone: ShehnatCalloutTone.attention,
-              ),
+            if (state.refreshFailed)
               ShehnatButton(
                 label: InvestorStrings.of(context).retry,
                 onPressed: () => bloc.add(const DiscoveryRefreshRequested()),
                 variant: ShehnatButtonVariant.secondary,
               ),
-            ],
             if (data != null && !checking) ...[
               if (listings.isEmpty)
                 ShehnatEmptyState(

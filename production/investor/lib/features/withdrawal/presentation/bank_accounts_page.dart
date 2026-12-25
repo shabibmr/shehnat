@@ -113,13 +113,6 @@ class BankAccountsPage extends StatelessWidget {
                               ),
                               if (account.isDefault == true)
                                 Text(InvestorStrings.of(context).defaultBank),
-                              if ((account.status == 'rejected' ||
-                                      account.status == 'returned') &&
-                                  account.decisionReason != null)
-                                InvestorNotice(
-                                  message: account.decisionReason!,
-                                  tone: ShehnatCalloutTone.attention,
-                                ),
                               Align(
                                 alignment: AlignmentDirectional.centerEnd,
                                 child: IconButton(

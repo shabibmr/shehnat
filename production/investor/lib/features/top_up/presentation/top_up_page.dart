@@ -103,10 +103,6 @@ class _TopUpView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: current()
           ? [
-              InvestorNotice(
-                message: InvestorStrings.of(context).aTransferRequestDoesNot,
-              ),
-              const SizedBox(height: ShehnatSpace.space2),
               BlocListener<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
               listener: (context, state) {
                 if (state is ReadReady<TopUpHistory>) {
@@ -125,25 +121,8 @@ class _TopUpView extends StatelessWidget {
                       final instructions = page.instructions;
                       if (!page.initiationEnabled ||
                           instructions == null) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ShehnatCallout(
-                              lead: InvestorStrings.of(context)
-                                  .paymentsNotAvailable,
-                              message: InvestorStrings.of(context)
-                                  .paymentInitiationIsNotAvailable,
-                            ),
-                            SizedBox(height: 16),
-                            Text(
-                              InvestorStrings.of(context)
-                                  .manualBankFundingRequiresStaff,
-                            ),
-                            ShehnatCallout(
-                              message: InvestorStrings.of(context)
-                                  .aStaffRecordedTransferMay,
-                            ),
-                          ],
+                        return Text(
+                          InvestorStrings.of(context).paymentsNotAvailable,
                         );
                       }
                       return _TransferRequest(
@@ -399,10 +378,6 @@ class _TransferRequest extends StatelessWidget {
                       ),
                   ],
                 ),
-              ),
-              const SizedBox(height: ShehnatSpace.space2),
-              ShehnatCallout(
-                message: InvestorStrings.of(context).sendTheExactAmountFrom,
               ),
               const SizedBox(height: ShehnatSpace.space2),
               if (state.message != null)

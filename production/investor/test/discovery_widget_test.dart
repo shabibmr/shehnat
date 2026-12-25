@@ -28,7 +28,7 @@ void main() {
     expect(tester.widget<InvestorHeroArt>(art).illustration,
       InvestorIllustration.goods);
     expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
-    expect(find.text('Understand the risk'), findsOneWidget);
+    expect(find.text('Understand the risk'), findsNothing);
     expect(find.text('Investor profit share'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsNothing);
     await tester.tap(find.byKey(const Key('opportunity-tab-calculator')));

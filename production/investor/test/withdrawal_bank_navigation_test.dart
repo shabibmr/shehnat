@@ -11,8 +11,8 @@ void main() {
     final router=await start(tester,f);
     router.go('/wallet/withdraw');
     await tester.pumpAndSettle();
-    expect(find.textContaining('No eligible verified bank account'),findsOneWidget);
-    expect(find.text('Withdrawals are not available right now.'),findsOneWidget);
+    expect(find.textContaining('No eligible verified bank account'),findsNothing);
+    expect(find.text('Withdrawals are not available right now.'),findsNothing);
     await click(tester,'Manage bank accounts');
     expect(router.routeInformationProvider.value.uri.path,'/profile/bank-accounts');
     expect(find.text('No bank accounts added yet.'),findsOneWidget);

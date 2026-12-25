@@ -290,7 +290,7 @@ void main(){
     await start(tester, fixture);
     expect(
       find.textContaining('do not match your statement yet'),
-      findsOneWidget,
+      findsNothing,
     );
     await tester.tap(find.byKey(const Key('home-wallet-privacy')));
     await tester.pumpAndSettle();

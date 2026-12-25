@@ -43,7 +43,7 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.text('The shipment is overdue.'), findsOneWidget);
+      expect(find.text('The shipment is overdue.'), findsNothing);
       expect(
         find.text(
           'Operational completion is not a settlement or payment date.',
@@ -159,7 +159,7 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('The shipment is overdue.'));
+    expect(find.text('The shipment is overdue.'), findsNothing);
     expect(find.text('Shipment tracking'), findsNothing);
     expect(find.textContaining('Expected operational completion'), findsNothing);
   });

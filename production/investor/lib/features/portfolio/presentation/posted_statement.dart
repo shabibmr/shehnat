@@ -49,11 +49,6 @@ class PostedSettlementView extends StatelessWidget {
           capitalCents: summary.capitalCents,
           profitLossCents: summary.profitLossCents,
         ),
-        if (agreement == PostedStatementAgreement.conflict)
-          ShehnatCallout(
-            message: copy.postedStatementConflict,
-            tone: ShehnatCalloutTone.attention,
-          ),
         if (onOpen != null)
           Align(
             alignment: AlignmentDirectional.centerStart,

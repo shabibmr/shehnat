@@ -478,7 +478,7 @@ void main() {
     expect(find.text('Download CSV'), findsOneWidget);
     expect(find.text('Download PDF'), findsOneWidget);
     expect(
-      find.textContaining('statement for the whole period'), findsOneWidget,
+      find.textContaining('statement for the whole period'), findsNothing,
     );
     await tester.ensureVisible(find.text('Download CSV'));
     await tester.tap(find.text('Download CSV'));
@@ -496,7 +496,7 @@ void main() {
       find.text(
         'Load all transactions before downloading.',
       ),
-      findsOneWidget,
+      findsNothing,
     );
     forcedKind = 'funding';
     bloc.add(WalletStatementFilterChanged(period: period, kind: forcedKind));

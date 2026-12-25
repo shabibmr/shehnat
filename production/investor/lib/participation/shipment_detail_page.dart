@@ -272,10 +272,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (ShipmentDetailPage._open(d) && !widget.canInvest) ...[
-          InvestorNotice(message: copy.investmentReviewOnlyHint),
-          sectionGap,
-        ],
         LayoutBuilder(
           builder: (context, bounds) {
             final singleColumn = bounds.maxWidth < 300 ||
@@ -321,8 +317,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           listingId: widget.listingId,
           invested: widget.invested,
         ),
-        sectionGap,
-        const _RiskWarning(),
         if (d.listingNumber case final reference?) ...[
           sectionGap,
           ConstrainedBox(
@@ -413,8 +407,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
                     ),
                 ],
               ),
-              if (allocation.depositWaived)
-                Text(copy.brokerDepositRequirementWaived),
             ],
           ),
         ),
@@ -440,43 +432,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
 
   ShehnatDisplayValue _money(String label, String cents) =>
       ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
-}
-
-/// The short warning stays on the page; the full text is one tap away.
-class _RiskWarning extends StatelessWidget {
-  const _RiskWarning();
-
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: ShehnatCallout(
-            lead: copy.understandTheRisk,
-            tone: ShehnatCalloutTone.attention,
-            message: copy.capitalAtRiskShort,
-          ),
-        ),
-        IconButton(
-          tooltip: copy.understandTheRisk,
-          icon: const Icon(Icons.help_outline),
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (dialog) => AlertDialog(
-              scrollable: true,
-              title: Text(copy.understandTheRisk),
-              content: Text(
-                '${copy.expectedFiguresAreProjectionsNot} '
-                '${copy.projectedSaleProceedsAreFor}',
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// The one screenful that says what this is and how far funding has got.
@@ -628,10 +583,6 @@ class _ShipmentTracking extends StatelessWidget {
           bloc: progress,
           builder: (progress) {
             final copy = InvestorStrings.of(context);
-            final schedule = progress.schedule;
-            final late = schedule != null &&
-                schedule.fundedAt != null &&
-                schedule.late;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -648,10 +599,6 @@ class _ShipmentTracking extends StatelessWidget {
                       children: _record(context, progress),
                     ),
                   ),
-                ],
-                if (late) ...[
-                  sectionGap,
-                  ShehnatCallout(message: copy.theServerReportsTheOperational),
                 ],
               ],
             );

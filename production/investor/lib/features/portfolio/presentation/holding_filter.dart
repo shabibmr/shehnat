@@ -44,7 +44,6 @@ class _HoldingFilterState extends State<HoldingFilter>
   Widget build(BuildContext context) {
     final portfolio = widget.portfolio;
     final copy = InvestorStrings.of(context);
-    final summary = portfolio.summary;
     final group = ListingGroup.values[_tabs.index];
     final visible = portfolio.items
         .where((h) => group.includes(h.status))
@@ -61,11 +60,6 @@ class _HoldingFilterState extends State<HoldingFilter>
               Tab(text: copy.listingGroup(option)),
           ],
         ),
-              if (portfolio.hasMore) ...[
-                const SizedBox(height: ShehnatSpace.space1),
-                ShehnatCallout(message: copy.partialHoldings(
-                  portfolio.items.length, summary?.holdingCount)),
-              ],
               if (visible.isEmpty) ShehnatEmptyState(title: copy.noMatchingHoldings, illustration: ShehnatArt.portfolio),
               if (visible.isNotEmpty) ...[
                 const SizedBox(height: ShehnatSpace.space1),
