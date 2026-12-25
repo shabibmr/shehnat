@@ -18,6 +18,7 @@ const routes = [
   '/wallet/withdraw',
   '/profile',
   '/profile/bank-accounts',
+  '/profile/activity',
   '/profile/notifications',
   '/profile/equity',
 ];

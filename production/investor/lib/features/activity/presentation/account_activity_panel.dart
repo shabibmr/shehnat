@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -32,11 +31,10 @@ class AccountActivityPanel extends StatelessWidget {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
     if (scope.isClosed) return const SizedBox.shrink();
-    final content = BlocProvider(
+    return BlocProvider(
         key: ObjectKey(scope),
         create: (_) => _ActivitySourceCubit(),
         child: InvestorReadView(
-          quietForKyc: true,
           bloc: scope.activity,
           builder: (events) => BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
                 builder: (context, source) {
@@ -54,7 +52,6 @@ class AccountActivityPanel extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ShehnatSectionHeader(title: copy.infoActivityFilters),
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
@@ -71,15 +68,6 @@ class AccountActivityPanel extends StatelessWidget {
                                   .select(option.key),
                             ),
                         ],
-                      ),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          copy.infoRecentEventsShown(
-                            visible.length,
-                            events.length,
-                          ),
-                        ),
                       ),
                       if (events.isEmpty)
                         ShehnatEmptyState(title: copy.emptyActivity)
@@ -120,29 +108,11 @@ class AccountActivityPanel extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (source == null ||
-                          source == AccountEventKind.wallet ||
-                          source == AccountEventKind.topUpRequest ||
-                          source == AccountEventKind.withdrawalRequest)
-                        TextButton(
-                          onPressed: () => context.go('/wallet'),
-                          child: Text(InvestorStrings().openWalletHistory),
-                        ),
-                      if (source == null || source == AccountEventKind.inbox)
-                        TextButton(
-                          onPressed: () => context.go('/profile/notifications'),
-                          child: Text(InvestorStrings().openNotificationInbox),
-                        ),
                     ],
                   );
                 },
               ),
         ),
-    );
-    return InvestorArtPanel(
-      title: copy.recentAccountActivity,
-      illustration: ShehnatArt.documents,
-      child: content,
     );
   }
 }

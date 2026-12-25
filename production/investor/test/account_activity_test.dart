@@ -39,13 +39,16 @@ void main() {
       );
     }
   });
-  testWidgets('recent activity is on Account, not on Home', (tester) async {
+  testWidgets('activity opens from Account and is not on Home', (tester) async {
     final fixture = InvestorFixture()..accountEvents = [event, notice];
     final router = await start(tester, fixture);
     expect(find.byType(AccountActivityPanel), findsNothing);
     router.go('/profile');
     await tester.pumpAndSettle();
-    await reveal(tester, find.byType(AccountActivityPanel));
+    expect(find.byType(AccountActivityPanel), findsNothing);
+    await reveal(tester, find.text('Activity'));
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
     expect(find.byType(AccountActivityPanel), findsOneWidget);
   });
 
@@ -62,7 +65,7 @@ void main() {
           {...event, 'kind': 'top_up_request', 'amount_cents': '345'},
         ],
     );
-    router.go('/profile');
+    router.go('/profile/activity');
     await tester.pumpAndSettle();
     for (final label in [
       'Wallet entry posted',

@@ -150,16 +150,17 @@ void main() {
     expect(find.byKey(const Key('screen-REG-04')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
-    await reveal(tester, find.text('KYC status'));
-    await tester.tap(find.text('KYC status'));
+    final identity = find.textContaining('Identity verification:');
+    await reveal(tester, identity);
+    await tester.tap(identity);
     await _settle(tester);
     expect(find.byKey(const Key('screen-REG-12')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
 
     expect(find.byType(Switch), findsNothing);
-    await reveal(tester, find.text('Equity dashboard'));
-    await tester.tap(find.text('Equity dashboard'));
+    await reveal(tester, find.text('Equity'));
+    await tester.tap(find.text('Equity'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
     expect(find.text('No posted shareholder distributions'), findsOneWidget);

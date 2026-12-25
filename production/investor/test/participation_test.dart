@@ -649,7 +649,10 @@ void main() {
       expect(find.text('Identity verification: Approved'), findsOneWidget);
       f.currentVerification = false;
       f.investmentPermission = false;
-      await tester.tap(find.text('Refresh verification'));
+      await tester.drag(
+        find.byKey(const Key('screen-PROF-01')),
+        const Offset(0, 400),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Identity verification: Under review'), findsOneWidget);
       router.go('/shipments/$fixtureListingId/invest');

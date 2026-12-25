@@ -72,8 +72,8 @@ mixin AccountStrings {
   String get submitIdentityVerification => 'Submit identity verification';
   String get refreshVerificationStatus => 'Refresh verification status';
   String get displayName => 'Display name';
-  String get saveDisplayName => 'Save display name';
-  String get refreshPersonalDetails => 'Refresh personal details';
+  String get save => 'Save';
+  String get aboutVerifiedDetails => 'About verified details';
   String get enterADisplayNameOf =>
       'Enter a display name of 1 to 200 characters.';
   String get displayNameUpdated => 'Display name updated.';
@@ -146,11 +146,9 @@ mixin AccountStrings {
   String identityVerification(String p1) => 'Identity verification: $p1';
   String get setUpVerifiedBankAccounts => 'Set up verified bank accounts';
   String get refreshStatus => 'Refresh status';
-  String get refreshVerification => 'Refresh verification';
   String get bankAccounts => 'Bank accounts';
   String get kycDocuments => 'KYC documents';
   String get kycStatus => 'KYC status';
-  String get equityDashboard => 'Equity dashboard';
   String get signOut => 'Sign out';
   String get notSubmitted => 'Not submitted';
   String get draft => 'Draft';
@@ -342,13 +340,6 @@ mixin AccountStrings {
   String get kycStepWaiting => 'Complete the steps above first';
   String kycNextStep(String step) => 'Next: $step';
 
-  String get accountVerification => 'Identity and verification';
-  String get accountMoney => 'Payout details';
-  String get accountDocuments => 'Documents and legal';
-  String get accountMessages => 'Messages';
-  String get accountShareholder => 'Shareholder';
-  String get accountActivity => 'Recent activity';
-  String get accountSession => 'Session';
 
   String get uploadedDocuments => 'Uploaded documents';
   String get uploadedDocumentsScope =>

@@ -44,9 +44,8 @@ void main() {
       (tester) async {
     final fixture = InvestorFixture()..accountEvents = [walletEvent, inboxEvent];
     final router = await start(tester, fixture);
-    router.go('/profile');
+    router.go('/profile/activity');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('2 of 2 recent events shown'));
     final activityTiles = find.descendant(of:find.byType(AccountActivityPanel),matching:find.byType(ShehnatTransactionTile));
     final tile = tester.widget<ShehnatTransactionTile>(activityTiles);
     expect(tile.title,'Wallet entry posted');
@@ -56,11 +55,10 @@ void main() {
     await reveal(tester, filter);
     await tester.tap(filter);
     await tester.pumpAndSettle();
-    expect(find.text('1 of 2 recent events shown'), findsOneWidget);
     expect(find.text('Wallet entry posted'), findsNothing);
     expect(find.text('Inbox notification delivered'), findsOneWidget);
     expect(activityTiles,findsNothing);
-    final link = find.text('Open notification inbox');
+    final link = find.text('Inbox notification delivered');
     await reveal(tester, link);
     await tester.tap(link);
     await tester.pumpAndSettle();

@@ -408,7 +408,7 @@ void main() {
       ];
     FlutterSecureStorage.setMockInitialValues({});
     final router = await start(tester, fixture);
-    router.go('/profile');
+    router.go('/profile/activity');
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('activity-withdrawalRequest-$_first'));
     await reveal(tester, row);
