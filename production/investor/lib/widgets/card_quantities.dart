@@ -17,9 +17,17 @@ const _pageSize = 100;
 /// The first items of one card, read together with the cards around it. Shows
 /// nothing until loaded, or when the server does not return this card.
 class CardQuantities extends StatelessWidget {
-  const CardQuantities(this.cards, this.index, {super.key});
+  const CardQuantities(
+    this.cards,
+    this.index, {
+    super.key,
+    this.hideEmpty = false,
+  });
   final List<QuantityPair> cards;
   final int index;
+
+  /// Leaves out the line that says nothing is recorded.
+  final bool hideEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +44,9 @@ class CardQuantities extends StatelessWidget {
         final summary = state is ReadReady<Map<QuantityPair, QuantitySummary>>
             ? state.value[cards[index]]
             : null;
-        if (summary == null) return const SizedBox.shrink();
+        if (summary == null || (hideEmpty && summary.lines.isEmpty)) {
+          return const SizedBox.shrink();
+        }
         final copy = InvestorStrings.of(context);
         return Text(
           summary.lines.isEmpty

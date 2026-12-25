@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
@@ -57,6 +58,32 @@ void main() {
     });
   }
 
+  testWidgets('explore card drops repeated lines and pulls to refresh', (
+    tester,
+  ) async {
+    final f = InvestorFixture(invested: false);
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.textContaining('opportunities shown'), findsNothing);
+    expect(find.text('Capital is at risk.'), findsNothing);
+    expect(find.text('No quantities recorded.'), findsNothing);
+    expect(find.text('Cycle · 45 days'), findsOneWidget);
+    expect(find.text('Deal Amount · USD 1,000.00'), findsOneWidget);
+    for (final kept in ['Target', 'Minimum', 'Est. margin']) {
+      expect(find.text(kept), findsOneWidget);
+    }
+    expect(find.text('View opportunity'), findsOneWidget);
+    final reads = f.discoveryQueries.length;
+    await tester.fling(
+      find.byType(OpportunityCard),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(f.discoveryQueries.length, greaterThan(reads));
+  });
   testWidgets(
     'discovery searches beyond the first page without manually loading it',
     (tester) async {
@@ -73,7 +100,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Second opportunity'), findsOneWidget);
       expect(find.text('Agricultural goods'), findsNothing);
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
       expect(fixture.discoveryQueries.last, {'q': 'Second'});
     },
   );
@@ -195,7 +222,7 @@ void main() {
       await tester.enterText(search, 'India');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
       final fields = find.byType(DropdownButtonFormField<String>);
       expect(fields, findsNWidgets(3));
       await tester.ensureVisible(fields.at(0));
@@ -213,12 +240,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('United Arab Emirates').last);
       await tester.pumpAndSettle();
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
       await tester.ensureVisible(find.text('Clear filters'));
       await tester.tap(find.text('Clear filters'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextFormField>(search).controller!.text, isEmpty);
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
     },
   );
   testWidgets(

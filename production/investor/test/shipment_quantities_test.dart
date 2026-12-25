@@ -240,7 +240,7 @@ void main() {
     );
     await reveal(tester, row);
     const lines = [
-      'Deal Amount (total planned trade cost) · USD 2,500.00',
+      'Deal Amount · USD 2,500.00',
       cardLine,
     ];
     for (final line in lines) {

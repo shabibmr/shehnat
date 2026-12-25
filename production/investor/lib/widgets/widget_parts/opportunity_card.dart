@@ -48,8 +48,6 @@ class OpportunityCard extends StatelessWidget {
             '${copy.overviewProfitShare}: $share%',
             style: text.bodySmall,
           ),
-          if (categoryName case final name? when name.trim().isNotEmpty)
-            Text(copy.productCategory(name), style: text.bodySmall),
           if (origin != null && destination != null) ...[
             const SizedBox(height: ShehnatSpace.space1),
             OpportunityJourney(origin: origin!, destination: destination!),
@@ -57,9 +55,16 @@ class OpportunityCard extends StatelessWidget {
             Text(copy.opportunityRouteUnavailable, style: text.bodySmall),
           const SizedBox(height: ShehnatSpace.space1),
           Text(
-            copy.plannedCycleDaysAfterFull('${listing.cycleDays}'),
+            '${copy.overviewCycle} · '
+            '${copy.cycleDaysValue('${listing.cycleDays}')}',
             style: text.bodySmall,
           ),
+          if (listing.daysToStart(DateTime.now()) case final days?)
+            Text(
+              copy.tradeStartEta(days),
+              semanticsLabel: copy.tradeStartsIn(days),
+              style: text.bodySmall,
+            ),
           if (listing.shareholder.isShareholderListing)
             Text(copy.shareholderListing2),
           if (listing.shareholder.depositWaived) Text(copy.depositWaived2),
@@ -68,7 +73,6 @@ class OpportunityCard extends StatelessWidget {
             style: text.bodySmall,
           ),
           ?quantities,
-          Text(copy.opportunityCapitalAtRisk, style: text.bodySmall),
           const SizedBox(height: ShehnatSpace.space2),
           InvestorReadView(
             quietForKyc: true,

@@ -4,14 +4,11 @@ mixin ExploreStrings {
   String demoCycleDays(int days) => '$days days';
   String get all => 'All';
   String get searchAndFilters => 'Search and filters';
-  String get moreMatchingOpportunitiesAreAvailable =>
-      'More matching opportunities are available.';
   String shipmentTitle(int number) => 'Shipment $number';
   String get viewOpportunity => 'View opportunity';
   String get searchOpportunities => 'Search opportunities';
   String get refreshToRetryShipmentDiscovery =>
       'Refresh to retry shipment discovery.';
-  String opportunitiesShown(String p1) => '$p1 opportunities shown';
   String get unableToLoadMoreOpportunities =>
       'Unable to load more opportunities. Retry or refresh.';
   String get opportunityDetails => 'Opportunity details';
@@ -45,11 +42,9 @@ mixin ExploreStrings {
   String get fundingUnavailable => 'Funding unavailable';
   String get fundingOpen => 'Funding open';
   String get opportunityRouteUnavailable => 'Trade route unavailable';
-  String get opportunityCapitalAtRisk => 'Capital is at risk.';
   String get fundsRaised => 'Funds raised';
   String get retryMoreOpportunities => 'Retry more opportunities';
   String get loadMoreOpportunities => 'Load more opportunities';
-  String productCategory(String a) => 'Product category · $a';
   String get shareholderListing2 => 'Shareholder Listing';
   String get depositWaived2 => 'Deposit waived';
   String get expectedSaleMinusExpectedCost =>

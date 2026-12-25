@@ -168,14 +168,12 @@ void main() {
   test('capital-risk disclosures are complete', () {
     const copy = InvestorStrings();
     expect(copy.welcomeRisk, contains('may be lost'));
-    expect(copy.opportunityCapitalAtRisk, contains('at risk'));
     expect(copy.calculatorDisclaimer, contains('not guaranteed'));
     final register = File(
       'docs/redesign/HELP_TEXT_REGISTER.md',
     ).readAsStringSync();
     for (final key in [
       'welcomeRisk',
-      'opportunityCapitalAtRisk',
       'calculatorDisclaimer',
       'helpAvailableBody',
       'helpParticipationBody',

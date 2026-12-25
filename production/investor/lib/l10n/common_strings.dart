@@ -220,7 +220,7 @@ mixin CommonStrings {
   String get withdrawalsRestricted => 'Withdrawals restricted';
   String get fundingTarget => 'Funding target';
   String get dealAmount => 'Deal Amount (total planned trade cost)';
-  String dealAmountUsd(String value) => 'Deal Amount (total planned trade cost) · USD $value';
+  String dealAmountUsd(String value) => 'Deal Amount · USD $value';
   String get startingInvestor => 'Starting Investor';
   String get investorCouldNotStartCheck =>
       'Investor could not start. Check your connection and try again.';

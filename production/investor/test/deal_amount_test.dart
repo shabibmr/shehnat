@@ -10,7 +10,7 @@ import 'participation_test.dart' show start, review, reveal;
 import 'information_assertions.dart';
 
 const label = 'Deal Amount (total planned trade cost)';
-const cardLine = '$label · USD 1,000.00';
+const cardLine = 'Deal Amount · USD 1,000.00';
 
 void main() {
   testWidgets('opportunity card displays total deal cost beside the funding target', (tester) async {
@@ -100,7 +100,7 @@ void main() {
     expect(listing.dealAmountCents, isNot(listing.expectedSaleCents));
     expect(const InvestorStrings().dealAmountUsd(
       usdAmountFromCents(listing.dealAmountCents)),
-      'Deal Amount (total planned trade cost) · USD 120,000.01');
+      'Deal Amount · USD 120,000.01');
   });
 
   test('historical holding amount uses its own approved cost, not sale or actual expenses', () {
