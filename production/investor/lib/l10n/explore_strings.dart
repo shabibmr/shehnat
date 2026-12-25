@@ -19,6 +19,8 @@ mixin ExploreStrings {
       'Capital is at risk. Returns are not guaranteed.';
   String get wholeShipment => 'Whole shipment';
   String get goods => 'Goods';
+  String get moreDetails => 'More details';
+  String get investMore => 'Invest more';
   String get howItsWorkedOut => 'How it’s worked out';
   String fundedOfTotal(String funded, String total) =>
       '$funded of $total funded';
@@ -50,27 +52,12 @@ mixin ExploreStrings {
   String get loadMoreOpportunities => 'Load more opportunities';
   String get shareholderListing2 => 'Shareholder Listing';
   String get depositWaived2 => 'Deposit waived';
-  String listingReference(String a) => 'Listing reference: $a';
   String get projectedSaleProceedsAreFor =>
       'Expected sale proceeds are for the whole shipment, not your payout.';
   String get brokerDepositRequirementWaived =>
       'Broker deposit requirement waived';
   String moreQuantities(int n) => '+$n more';
-  String originalPlannedCycleDays2(String a) =>
-      'Original planned cycle · $a days';
-  String effectivePlannedCycleDays2(String a) =>
-      'Effective planned cycle · $a days';
-  String get fundingBasedShipmentForecastUnavailable =>
-      'Funding-based shipment forecast unavailable.';
-  String recordedFundingTime2(String a) => 'Recorded funding time · $a';
-  String expectedOperationalCompletion(String a) =>
-      'Expected operational completion · $a';
   String get theServerReportsTheOperational => 'The shipment is overdue.';
-  String get noShipmentMilestonesReturned => 'No shipment milestones returned.';
-  String shipmentStage2(String a, String b) => 'Shipment $a · $b';
-  String plannedStartDay2(String a) => 'Planned start · day $a';
-  String get noRecordedMilestonesForThis =>
-      'No recorded milestones for this shipment.';
   String get overviewRemaining => 'Remaining';
   String get overviewMinimum => 'Minimum';
   String get overviewProfitShare => 'Investor profit share';

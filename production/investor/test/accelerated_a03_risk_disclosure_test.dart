@@ -5,7 +5,7 @@ import 'participation_test.dart' show start, reveal;
 
 void main() {
   testWidgets('opportunity distinguishes rule references from unavailable risk and approval evidence', (tester) async {
-    final f = InvestorFixture()..participationListingOverrides = {
+    final f = InvestorFixture(invested: false)..participationListingOverrides = {
       'sharia_approved': true,
       'risk_disclosure': 'Unverified fixture disclosure',
       'fee_terms': 'Unverified fixture fee',

@@ -79,10 +79,10 @@ void main() {
     await expectLater(DiscoveryRepository(api).load(), throwsFormatException);
   });
 
-  testWidgets('opportunity details show the server listing reference', (tester) async {
+  testWidgets('opportunity details leave out the server listing reference', (tester) async {
     final router = await start(tester, _ReferencedCatalogue());
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    expect(find.text('Listing reference: SHP-001'), findsOneWidget);
+    expect(find.textContaining('SHP-001'), findsNothing);
   });
 }

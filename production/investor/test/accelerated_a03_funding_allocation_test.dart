@@ -28,9 +28,9 @@ void main() {
   });
 
   testWidgets('B06-11 displays exact required broker deposit, not an actual payment', (tester) async {
-    final f = InvestorFixture();
+    final f = InvestorFixture(invested: false);
     final router = await start(tester, f);
-    router.go('/shipments/$fixtureListingId');
+    router.go('/shipments/$fixtureListingId/details');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Whole shipment'));
     expectMetric(tester, 'Required broker deposit (20%)', r'$200.00', count: 1);
@@ -38,15 +38,18 @@ void main() {
     expect(f.postedKeys, isEmpty);
   });
 
-  testWidgets('B06-11 displays required Treasury stand-in instead of waived deposit', (tester) async {
-    final f = InvestorFixture(shareholderWaived: true);
+  testWidgets('B06-11 claims no broker deposit on a waived opportunity', (tester) async {
+    final f = InvestorFixture(shareholderWaived: true, invested: false);
     final router = await start(tester, f);
-    router.go('/shipments/$fixtureListingId');
-    await tester.pumpAndSettle();
-    await reveal(tester, find.text('Broker deposit requirement waived'));
-    expect(find.text('Broker deposit requirement waived'), findsOneWidget);
-    expectMetric(tester, 'Required Treasury stand-in', r'$200.00', count: 1);
-    expect(find.textContaining('Required broker deposit'), findsNothing);
+    for (final location in [
+      '/shipments/$fixtureListingId',
+      '/shipments/$fixtureListingId/details',
+    ]) {
+      router.go(location);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Required broker deposit'), findsNothing);
+      expect(find.textContaining('Deal Broker deposit ·'), findsNothing);
+    }
     expect(f.postedKeys, isEmpty);
   });
 }

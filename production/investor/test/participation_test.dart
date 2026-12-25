@@ -116,7 +116,7 @@ void main() {
   testWidgets(
     'opportunity calculator amount prefills existing contribution review',
     (tester) async {
-      final fixture = InvestorFixture();
+      final fixture = InvestorFixture(invested: false);
       final router = await start(tester, fixture);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
@@ -128,12 +128,25 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await click(tester, 'Invest');
-      final amount = find.byType(TextFormField);
-      expect(tester.widget<TextFormField>(amount).controller?.text, '50.25');
-      expect(find.text('Review investment'), findsOneWidget);
-      expect(find.byType(Checkbox), findsNothing);
+      // A usable amount goes straight to review; nothing is consented or sent.
+      await reveal(tester, find.byType(Checkbox));
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+      expect(find.textContaining(r'$50.25', skipOffstage: false), findsWidgets);
+      expect(find.text('Review investment'), findsNothing);
+      expect(fixture.postedKeys, isEmpty);
     },
   );
+
+  testWidgets('Invest without a calculator amount asks for one', (tester) async {
+    final fixture = InvestorFixture(invested: false);
+    final router = await start(tester, fixture);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    await click(tester, 'Invest');
+    expect(find.byKey(const Key('participation-amount')), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+    expect(fixture.postedKeys, isEmpty);
+  });
 
   testWidgets(
     'dashboard shortcuts open the requested portfolio listing group',
@@ -534,15 +547,9 @@ void main() {
     await reveal(tester, find.text('Shareholder Listing'));
     expect(find.text('Deposit waived'), findsOneWidget);
     await openCard(tester);
-    await reveal(tester, find.text('Deal Broker deposit waived'));
-    expect(find.text('Treasury stand-in · \$200.00'), findsOneWidget);
-    expect(find.textContaining('Deal Broker deposit ·'), findsNothing);
-    await reveal(
-      tester,
-      find.text(
-        'Shareholder / Reserve split of treasury profit · 75.00% / 25.00%',
-      ),
-    );
+    // Owner's decision: these terms are on the review, not on this page.
+    expect(find.text('Deal Broker deposit waived'), findsNothing);
+    expect(find.textContaining('Treasury stand-in ·'), findsNothing);
     await click(tester, 'Invest');
     await tester.enterText(find.byType(TextFormField), '50.00');
     await click(tester, 'Review investment');

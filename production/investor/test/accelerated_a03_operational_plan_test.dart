@@ -1,8 +1,8 @@
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Key;
 
 import 'participation_fixtures.dart';
-import 'information_assertions.dart';
 import 'participation_test.dart' show start, reveal;
 
 void main() {
@@ -35,33 +35,22 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
-      await openTracking(tester);
+      // Someone invested follows the shipment on its tracking page.
       expect(
-        find.text(
-          'Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.',
-        ),
-        findsNothing,
+        router.routeInformationProvider.value.uri.path,
+        '/portfolio/$fixtureListingId',
       );
-      expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
-      expect(find.text('Whole shipment'), findsOneWidget);
-      expect(find.text('The shipment is overdue.'), findsOneWidget);
-      expect(
+      await reveal(tester, find.text('The shipment is overdue.'));
+      await reveal(
+        tester,
         find.text(
-          'Operational completion is not a settlement or payment date.',
+          'Revised expected shipment completion · ${formatDateText('2026-11-15T00:00:00Z')}',
         ),
-        findsNothing,
       );
-      expect(
-        find.text(
-          'Expected operational completion · ${formatDateText('2026-11-15T00:00:00Z')}',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Collection information unavailable.'), findsOneWidget);
-      expect(find.text('Approved operational shipment'), findsOneWidget);
-      expect(
+      await reveal(tester, find.text('Approved operational shipment'));
+      await reveal(
+        tester,
         find.text('Goods purchased\n${shown(tester, '2026-10-02T00:00:00Z')}'),
-        findsOneWidget,
       );
       expect(f.postedKeys, isEmpty);
     },
@@ -94,49 +83,52 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await openTracking(tester);
+    await reveal(tester, find.text('Funding-based forecast unavailable.'));
     expect(
-      find.text('Funding-based shipment forecast unavailable.'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Expected operational completion'),
+      find.textContaining('Revised expected shipment completion'),
       findsNothing,
     );
-    expect(
-      find.text('No recorded milestones for this shipment.'),
-      findsOneWidget,
+    await reveal(
+      tester,
+      find.text('No milestones recorded for this shipment.'),
     );
     expect(f.postedKeys, isEmpty);
   });
 
-  testWidgets('an investor sees shipment tracking before the terms', (
+  testWidgets('an investor lands on tracking and can invest more from there', (
     tester,
   ) async {
-    final f = InvestorFixture()
-      ..progressScheduleFields = {
-        'shipments': [
-          {
-            'number': 1,
-            'name': 'Tracked shipment',
-            'plannedStartDays': 0,
-            'stage': 1,
-            'milestones': [
-              {'stage': 1, 'recordedAt': '2026-10-02T00:00:00Z'},
-            ],
-          },
-        ],
-      };
+    final f = InvestorFixture();
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Shipment tracking'));
-    expect(find.text('Tracked shipment'), findsNothing);
     expect(
-      tester.getTopLeft(find.text('Shipment tracking')).dy,
-      lessThan(tester.getTopLeft(find.text('Whole shipment')).dy),
+      router.routeInformationProvider.value.uri.path,
+      '/portfolio/$fixtureListingId',
     );
+    await reveal(tester, find.text('Invest more'));
+    await tester.tap(find.text('Invest more'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('participation-amount')), findsOneWidget);
+    // The Explore tab was put back on its list, not left on this shipment.
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/shipments');
     expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets('tracking offers no more investing once funding is closed', (
+    tester,
+  ) async {
+    final f = InvestorFixture()
+      ..participationListingOverrides = {
+        'remaining_cents': '0',
+        'raised_cents': '100000',
+      };
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId');
+    await tester.pumpAndSettle();
+    expect(find.text('Invest more', skipOffstage: false), findsNothing);
   });
 
   testWidgets('someone not invested sees only that a shipment is overdue', (
@@ -157,12 +149,9 @@ void main() {
     await tester.pumpAndSettle();
     await reveal(tester, find.text('The shipment is overdue.'));
     expect(find.text('Shipment tracking'), findsNothing);
-    expect(find.textContaining('Expected operational completion'), findsNothing);
+    expect(
+      find.textContaining('Revised expected shipment completion'),
+      findsNothing,
+    );
   });
-}
-
-Future<void> openTracking(WidgetTester tester) async {
-  await reveal(tester, find.text('Shipment tracking'));
-  await tester.tap(find.text('Shipment tracking'));
-  await tester.pumpAndSettle();
 }

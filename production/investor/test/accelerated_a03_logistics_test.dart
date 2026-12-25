@@ -5,7 +5,7 @@ import 'participation_test.dart' show start;
 
 void main() {
   testWidgets('opportunity distinguishes approved countries from unavailable logistics', (tester) async {
-    final f = InvestorFixture()..participationListingOverrides = {
+    final f = InvestorFixture(invested: false)..participationListingOverrides = {
       'container_description': 'Restricted fixture container',
       'freight_provider': 'Restricted fixture carrier',
       'transport_mode': 'Restricted fixture mode',

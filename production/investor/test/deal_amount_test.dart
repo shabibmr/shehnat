@@ -35,7 +35,7 @@ void main() {
   });
 
   testWidgets('opportunity detail keeps total deal cost in the overview', (tester) async {
-    final router = await start(tester, InvestorFixture());
+    final router = await start(tester, InvestorFixture(invested: false));
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     // The deal amount is the funding target, so the overview states it once.

@@ -97,6 +97,8 @@ class _InvestState extends State<_InvestForm> {
   final _form = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   late final ParticipationBloc _bloc;
+  // An amount brought from the calculator goes straight to review, once.
+  bool _reviewOnArrival = false;
 
   @override
   void initState() {
@@ -108,6 +110,7 @@ class _InvestState extends State<_InvestForm> {
         draft.listingId == widget.listingId &&
         RegExp(r'^[1-9][0-9]{0,9}$').hasMatch(draft.amountCents)) {
       _amountController.text = usdEditableAmountFromCents(draft.amountCents);
+      _reviewOnArrival = true;
     }
     final auth = context.read<AuthBloc>();
     final access = context.read<AccessBloc>();
@@ -304,6 +307,20 @@ class _InvestState extends State<_InvestForm> {
                     data.detail.listing.minimumInvestmentCents,
                   )
                 : null;
+            if (_reviewOnArrival && reviewAmount == null && canReview) {
+              _reviewOnArrival = false;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                // Invalid amounts stay on this step with the reason shown.
+                if (mounted && (_form.currentState?.validate() ?? false)) {
+                  _bloc.add(
+                    AmountReviewed(
+                      centsFromUsd(_amountController.text),
+                      data.detail.review,
+                    ),
+                  );
+                }
+              });
+            }
             final showReviewedTerms =
                 pinned != null && pinned == data.detail.review;
             final newReviewValid = canReview && currentLimitError == null;

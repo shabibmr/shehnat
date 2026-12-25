@@ -58,7 +58,6 @@ mixin InvestmentStrings on CommonStrings {
   String get recordedMilestones => 'Recorded milestones';
   String get noMilestones => 'No milestones recorded for this shipment.';
   String get myShipments => 'My Shipments';
-  String get shipmentTracking => 'Shipment tracking';
   String get noMatchingHoldings =>
       'No matching holdings in the loaded records.';
   String listingGroup(ListingGroup group) => switch (group) {
@@ -221,7 +220,6 @@ mixin InvestmentStrings on CommonStrings {
   String get outcomeLossLead => 'If the trade makes a loss';
   String get outcomeLoss =>
       'The loss is shared across the capital. You could get back less than you invested, or nothing.';
-  String get calculatorCompareExpected => 'If sales go as expected';
   String get calculatorCompareLoss => 'If sales are 20% below costs';
   String partialHoldings(int loaded, String? total) => total == null
       ? 'This list is only partly loaded: $loaded so far. Load more to see the rest.'

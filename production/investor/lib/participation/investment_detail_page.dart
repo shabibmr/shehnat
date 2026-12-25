@@ -30,6 +30,7 @@ import 'shipment_timeline.dart';
 import 'data.dart'
     show
         HoldingData,
+        ListingDetail,
         ListingProgress;
 import 'journey_page.dart';
 
@@ -165,11 +166,7 @@ class InvestmentDetailPage extends StatelessWidget {
                 ),
                 sectionGap,
                 sectionGap,
-                ShehnatButton(
-                  label: InvestorStrings.of(c).viewListing,
-                  onPressed: () => c.push('/shipments/$listingId'),
-                  variant: ShehnatButtonVariant.secondary,
-                ),
+                _InvestMore(listingId: listingId),
               ],
             );
           },
@@ -411,4 +408,25 @@ class _HoldingRevision extends StatelessWidget {
           : const SizedBox.shrink(),
     );
   }
+}
+
+/// Shown only while the shipment still takes money.
+class _InvestMore extends StatelessWidget {
+  const _InvestMore({required this.listingId});
+  final String listingId;
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<ReadBloc<ListingDetail>, ReadState<ListingDetail>>(
+        bloc: context.watch<FinancialScope>().listing(listingId),
+        builder: (context, state) =>
+            state is ReadReady<ListingDetail> &&
+                state.value.status == 'live' &&
+                BigInt.parse(state.value.remainingCents) > BigInt.zero
+            ? ShehnatButton(
+                label: InvestorStrings.of(context).investMore,
+                onPressed: () => context.push('/portfolio/$listingId/invest'),
+              )
+            : const SizedBox.shrink(),
+      );
 }

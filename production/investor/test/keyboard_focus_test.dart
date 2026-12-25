@@ -61,7 +61,10 @@ void main() {
         tester,
       ) async {
         FlutterSecureStorage.setMockInitialValues({});
-        final router = await start(tester, InvestorFixture());
+        final router = await start(
+          tester,
+          InvestorFixture(invested: !route.startsWith('/shipments/')),
+        );
         tester.view.physicalSize = size;
         router.go(route);
         await tester.pumpAndSettle();
@@ -130,7 +133,10 @@ void main() {
 
   Future<void> open(WidgetTester tester, String route) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final router = await start(tester, InvestorFixture());
+    final router = await start(
+          tester,
+          InvestorFixture(invested: !route.startsWith('/shipments/')),
+        );
     tester.view.physicalSize = const Size(390, 844);
     router.go(route);
     await tester.pumpAndSettle();

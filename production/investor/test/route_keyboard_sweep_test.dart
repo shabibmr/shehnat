@@ -12,6 +12,7 @@ const _routes = [
   '/home',
   '/shipments',
   '/shipments/$fixtureListingId',
+  '/shipments/$fixtureListingId/details',
   '/shipments/$fixtureListingId/invest',
   '/portfolio',
   '/portfolio/$fixtureListingId',
@@ -43,7 +44,11 @@ void main() {
         tester,
       ) async {
         FlutterSecureStorage.setMockInitialValues({});
-        final router = await start(tester, InvestorFixture());
+        final router = await start(
+          tester,
+          // Someone invested is sent on from an opportunity to its tracking.
+          InvestorFixture(invested: !route.startsWith('/shipments/')),
+        );
         tester.view.physicalSize = size;
         router.go(route);
         await tester.pumpAndSettle();

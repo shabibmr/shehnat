@@ -19,7 +19,7 @@ void main() {
   testWidgets('illustrated detail retains approved financial facts and no writes', (
     tester,
   ) async {
-    final f = InvestorFixture();
+    final f = InvestorFixture(invested: false);
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
@@ -28,7 +28,11 @@ void main() {
     expect(tester.widget<InvestorHeroArt>(art).illustration,
       InvestorIllustration.goods);
     expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
-    expect(find.text('Understand the risk'), findsOneWidget);
+    expect(
+      find.text('Capital is at risk. Returns are not guaranteed.'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Understand the risk'), findsOneWidget);
     expect(find.text('Investor profit share'), findsOneWidget);
     expect(find.byIcon(Icons.refresh), findsNothing);
     await reveal(tester, find.text('How it’s worked out'));
@@ -38,7 +42,7 @@ void main() {
   });
 
   testWidgets('opportunity page reads again when pulled down', (tester) async {
-    final f = InvestorFixture();
+    final f = InvestorFixture(invested: false);
     var reads = 0;
     f.intercept = (r) async {
       if (r.url.path.endsWith('/progress')) reads++;
@@ -64,7 +68,7 @@ void main() {
     ('sold', '80000', 'Goods have been sold; funding is closed.'),
   ]) {
     testWidgets('closed listing $status/$remaining exposes reason without action', (tester) async {
-      final f = InvestorFixture()
+      final f = InvestorFixture(invested: false)
         ..participationListingOverrides = {
           'status': status,
           'remaining_cents': remaining,
@@ -305,13 +309,11 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
-      await reveal(tester, find.text('Shipment tracking'));
-      await tester.tap(find.text('Shipment tracking'));
-      await tester.pumpAndSettle();
-      expectMetric(tester, 'Expected cost', r'$1,000.00');
+      await reveal(tester, find.text('Shipment progress'));
+      await reveal(tester, find.text('Recorded paid expenses'));
+      expectMetric(tester, 'Deal Amount (total planned trade cost)', r'$1,000.00');
       expectMetric(tester, 'Recorded paid expenses', r'$10.00');
-      // Nothing received shows nothing.
-      expect(find.text('Recorded received sales'), findsNothing);
+      expectMetric(tester, 'Recorded received sales', r'$0.00');
       expect(f.writes, 0);
       expect(tester.takeException(), isNull);
     },

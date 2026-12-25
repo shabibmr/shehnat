@@ -82,7 +82,7 @@ void main() {
       tester,
       InvestorFixture()..quantityShipments = mixed,
     );
-    router.go('/shipments/$fixtureListingId');
+    router.go('/shipments/$fixtureListingId/details');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('12.500001 MT'));
     expect(find.text('400 cartons'), findsOneWidget);
@@ -97,7 +97,7 @@ void main() {
 
   testWidgets('detail says when no quantities are recorded', (tester) async {
     final router = await start(tester, InvestorFixture());
-    router.go('/shipments/$fixtureListingId');
+    router.go('/shipments/$fixtureListingId/details');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('No quantities recorded.'));
   });
@@ -109,7 +109,7 @@ void main() {
       tester,
       InvestorFixture()..quantitiesStatus = 503,
     );
-    router.go('/shipments/$fixtureListingId');
+    router.go('/shipments/$fixtureListingId/details');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Unable to load'));
     expect(find.text('Unable to load'), findsOneWidget);

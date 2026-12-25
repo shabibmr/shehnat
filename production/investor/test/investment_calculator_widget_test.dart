@@ -51,12 +51,16 @@ void main() {
     // The headline stays the expected trade.
     expect(tester.widget<Text>(find.byKey(const Key('calculator-return'))).data,
         r'$27,820.00');
-    // Loss and profit stay side by side whichever scenario is selected.
-    final both = tester.widgetList<ShehnatMetricGroup>(find.byType(ShehnatMetricGroup))
-        .expand((group) => group.items)
-        .where((item) => item.label.startsWith('If sales')).toList();
-    expect([for (final item in both) (item.value, item.metadata)],
-        [(r'$2,820.00', 'Profit'), (r'-$5,000.00', 'Loss')]);
+    // Profit and loss both stay on screen whichever scenario is selected.
+    expect(tester.widget<Text>(find.byKey(const Key('calculator-profit'))).data,
+        r'$2,820.00');
+    final lossLine = find.byKey(const Key('calculator-loss'));
+    expect(
+      tester.widgetList<Text>(
+        find.descendant(of: lossLine, matching: find.byType(Text)),
+      ).map((text) => text.data).skip(1),
+      [r'-$5,000.00', 'Loss'],
+    );
     expect(find.text(r'$20,000.00'), findsWidgets);
     await tester.ensureVisible(field);
     await tester.enterText(field, '40000.01');

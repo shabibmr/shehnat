@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shehnat_investor/participation/opportunity_more_page.dart';
 import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/features/participation/domain/investment_projection.dart';
 import 'package:shehnat_investor/screens/auth_pages.dart';
@@ -104,6 +105,16 @@ GoRouter createInvestorRouter({
                   },
                   routes: [
                     GoRoute(
+                      path: 'details',
+                      builder: (context, state) {
+                        final id = state.pathParameters['id']!;
+                        return DetailReadLease(
+                          listingId: id,
+                          child: OpportunityMorePage(listingId: id),
+                        );
+                      },
+                    ),
+                    GoRoute(
                       path: 'invest',
                       builder: (context, state) {
                         final id = state.pathParameters['id']!;
@@ -147,6 +158,19 @@ GoRouter createInvestorRouter({
                       ),
                     );
                   },
+                  routes: [
+                    // Investing more without leaving the Investments tab.
+                    GoRoute(
+                      path: 'invest',
+                      builder: (context, state) {
+                        final id = state.pathParameters['id']!;
+                        return DetailReadLease(
+                          listingId: id,
+                          child: InvestPage(listingId: id),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),

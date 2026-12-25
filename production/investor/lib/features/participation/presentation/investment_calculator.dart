@@ -88,7 +88,6 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
           key: const Key('investment-calculator'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ShehnatSectionHeader(title: copy.calculatorTitle),
             TextField(
               key: const Key('calculator-amount'),
               controller: _controller,
@@ -103,7 +102,6 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
               ),
               onChanged: cubit.changeAmount,
             ),
-            const SizedBox(height: 8),
             Wrap(
               spacing: 8, runSpacing: 4,
               children: [
@@ -114,76 +112,77 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
               ],
             ),
             if (terms.minimum < terms.maximum)
-              Slider(
+              SizedBox(height: 32, child: Slider(
                 value: selected.toDouble(),
                 min: terms.minimum.toDouble(),
                 max: terms.maximum.toDouble(),
                 label: _usd(selected),
                 onChanged: (value) => _select(BigInt.from(value.round())),
                 semanticFormatterCallback: (value) => _usd(BigInt.from(value.round())),
-              ),
+              )),
             Text(copy.calculatorRange(_usd(terms.minimum), _usd(terms.maximum)),
               style: text.bodySmall),
-            const SizedBox(height: ShehnatSpace.space3),
             if (exceptional)
               ShehnatCallout(message: copy.calculatorExceptional, tone: ShehnatCalloutTone.attention)
             else if (expected == null || loss == null)
               Text(copy.calculatorEnterAmount)
             else ...[
               // The headline is always the expected trade; the loss case is
-              // beside it, and the switch only changes the working below.
-              Text(copy.calculatorReturn, style: text.bodyMedium),
-              Semantics(
-                container: true,
-                label: '${copy.calculatorReturn}: ${_usd(expected.payout)}',
-                child: ExcludeSemantics(
-                  child: Text(_usd(expected.payout), key: const Key('calculator-return'),
-                    style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-                ),
+              // below it, and the switch only changes the working.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: ShehnatSpace.space1,
+                children: [
+                  Text(copy.calculatorReturn),
+                  Semantics(
+                    container: true,
+                    label: '${copy.calculatorReturn}: ${_usd(expected.payout)}',
+                    child: ExcludeSemantics(
+                      child: Text(_usd(expected.payout), key: const Key('calculator-return'),
+                        style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ],
               ),
               Wrap(
                 spacing: ShehnatSpace.space1,
                 children: [
                   Text(copy.calculatorProfit),
                   Text(_usd(expected.yourResult), key: const Key('calculator-profit'),
-                    style: text.titleMedium),
+                    style: text.titleSmall),
+                  MergeSemantics(
+                    child: Wrap(
+                      spacing: ShehnatSpace.space1,
+                      children: [
+                        Text(copy.calculatorRoi),
+                        Text(expected.roi, key: const Key('calculator-roi'),
+                          style: text.titleSmall),
+                      ],
+                    ),
+                  ),
                 ],
               ),
               MergeSemantics(
                 child: Wrap(
+                  key: const Key('calculator-loss'),
                   spacing: ShehnatSpace.space1,
                   children: [
-                    Text(copy.calculatorRoi),
-                    Text(expected.roi, key: const Key('calculator-roi'),
-                      style: text.titleMedium),
+                    Text(copy.calculatorCompareLoss),
+                    Text(_usd(loss.yourResult), style: text.titleSmall),
+                    Text(copy.profitOrLossWord('${loss.yourResult}')),
                   ],
                 ),
               ),
               Text(copy.calculatorCycle(widget.detail.listing.cycleDays),
                 style: text.bodySmall),
-              const SizedBox(height: ShehnatSpace.space2),
-              ShehnatMetricGroup(
-                inline: true,
-                items: [
-                  for (final (label, result) in [
-                    (copy.calculatorCompareExpected, expected.yourResult),
-                    (copy.calculatorCompareLoss, loss.yourResult),
-                  ])
-                    ShehnatDisplayValue(
-                      label,
-                      _usd(result),
-                      numeric: true,
-                      metadata: copy.profitOrLossWord('$result'),
-                    ),
-                ],
-              ),
             ],
-            const SizedBox(height: ShehnatSpace.space2),
             Material(
               type: MaterialType.transparency,
               child: ExpansionTile(
                 key: const PageStorageKey('calculator-working'),
                 tilePadding: EdgeInsets.zero,
+                minTileHeight: 48,
                 expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
                 title: Text(copy.howItsWorkedOut),
                 children: [
