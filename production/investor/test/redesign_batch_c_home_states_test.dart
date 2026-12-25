@@ -219,7 +219,6 @@ void main() {
               if (scenario == _HomeCase.restricted) {
                 expect(inWallet(_copy.addFunds), findsNothing);
                 expect(inWallet(_copy.withdraw), findsNothing);
-                expect(inWallet(_copy.homeWalletOpen), findsOneWidget);
                 final router = GoRouter.of(tester.element(panel));
                 for (final path in ['/wallet/add', '/wallet/withdraw']) {
                   router.go(path);

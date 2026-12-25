@@ -19,7 +19,7 @@ import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'demo/demo_support.dart';
 import 'investor_states.dart';
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start, reveal;
+import 'participation_test.dart' show start;
 
 /// The signed-in real account, in one of the unverified states.
 class _BlockedAccount extends DemoBackend {
@@ -156,12 +156,11 @@ void main() {
     expect(find.text(copy.helpAvailableTitle), findsNothing);
     app.go('/wallet');
     await tester.pumpAndSettle();
-    final title = find.text(copy.helpAvailableTitle);
-    await reveal(tester, title);
+    final help = find.byTooltip(copy.helpAvailableTitle);
     expect(find.text(copy.helpAvailableBody), findsNothing);
     // The text ships with the app, so a dead network changes nothing.
     fixture.intercept = (_) async => http.Response('{}', 503);
-    await tester.tap(title);
+    await tester.tap(help);
     await tester.pumpAndSettle();
     expect(find.text(copy.helpAvailableBody), findsOneWidget);
   });

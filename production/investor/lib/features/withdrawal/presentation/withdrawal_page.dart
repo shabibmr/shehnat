@@ -353,7 +353,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                           children: [
                             ShehnatFact(
                               InvestorStrings.of(context)
-                                  .bankTransferRecorded('${item.payoutSentOn}'),
+                                  .bankTransferRecorded(formatDateText('${item.payoutSentOn}')),
                             ),
                             ShehnatFact(
                               InvestorStrings.of(context)

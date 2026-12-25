@@ -104,24 +104,27 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
-  testWidgets('opportunity calculator amount prefills existing contribution review', (tester) async {
-    final fixture = InvestorFixture();
-    final router = await start(tester, fixture);
-    router.go('/shipments/$fixtureListingId');
-    await tester.pumpAndSettle();
-    final input = find.byKey(const Key('calculator-amount'));
-    await reveal(tester, input);
-    await tester.enterText(input, '50.25');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('calculator-roi')), findsOneWidget);
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
-    await click(tester, 'Invest');
-    final amount = find.byType(TextFormField);
-    expect(tester.widget<TextFormField>(amount).controller?.text, '50.25');
-    expect(find.text('Review investment'), findsOneWidget);
-    expect(find.byType(Checkbox), findsNothing);
-  });
+  testWidgets(
+    'opportunity calculator amount prefills existing contribution review',
+    (tester) async {
+      final fixture = InvestorFixture();
+      final router = await start(tester, fixture);
+      router.go('/shipments/$fixtureListingId');
+      await tester.pumpAndSettle();
+      final input = find.byKey(const Key('calculator-amount'));
+      await reveal(tester, input);
+      await tester.enterText(input, '50.25');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('calculator-roi')), findsOneWidget);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await click(tester, 'Invest');
+      final amount = find.byType(TextFormField);
+      expect(tester.widget<TextFormField>(amount).controller?.text, '50.25');
+      expect(find.text('Review investment'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+    },
+  );
 
   testWidgets(
     'dashboard shortcuts open the requested portfolio listing group',
@@ -182,11 +185,9 @@ void main() {
       );
       router.go('/home');
       await tester.pumpAndSettle();
-      // On Home the wallet's settlement row is the link.
-      final settlements = find.byTooltip('View posted settlements');
-      await tester.ensureVisible(settlements);
-      await tester.pumpAndSettle();
-      await tester.tap(settlements);
+      // With nothing settled, Home has no settlement row to open.
+      expect(find.byTooltip('View posted settlements'), findsNothing);
+      router.go('/portfolio?statement=posted');
       await tester.pumpAndSettle();
       final posted = router.routeInformationProvider.value.uri;
       expect(posted.path, '/portfolio');
@@ -417,10 +418,17 @@ void main() {
       expect(find.text('Synthetic credit'), findsOneWidget);
       final filter = find.byKey(const Key('wallet-direction-filter'));
       // Return to the top of the wallet statement before selecting the filter.
-      for (var i = 0; i < 10 && filter.hitTestable().evaluate().isEmpty; i++) {
+      for (
+        var i = 0;
+        i < 10 &&
+            find.text('Filters').hitTestable().evaluate().isEmpty;
+        i++
+      ) {
         await tester.drag(find.byType(ListView).last, const Offset(0, 350));
         await tester.pumpAndSettle();
       }
+      await click(tester, 'Filters');
+      await tester.ensureVisible(filter);
       await tester.tap(filter);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Credits').last);

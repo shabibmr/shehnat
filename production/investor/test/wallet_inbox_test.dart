@@ -14,7 +14,7 @@ import 'package:shehnat_investor/features/top_up/presentation/top_up_cubit.dart'
 import 'package:shehnat_investor/features/withdrawal/data/withdrawal_data.dart';
 
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start, click, reveal;
+import 'participation_test.dart' show start, reveal;
 
 const _first = '00000000-0000-4000-8000-000000000011';
 const _second = '00000000-0000-4000-8000-000000000012';
@@ -231,18 +231,19 @@ void main() {
     expect(find.text('Payments not available'), findsOneWidget);
   });
 
-  testWidgets('wallet actions and the hold note follow the balance', (
+  testWidgets('wallet with nothing held shows no hold note', (
     tester,
   ) async {
     final router = await start(tester, InvestorFixture());
     router.go('/wallet');
     await tester.pumpAndSettle();
-    await reveal(
-      tester,
+    await reveal(tester, find.text('History'));
+    // Nothing is held, so there is nothing to say about holds.
+    expect(
       find.text('Money on hold is not part of your available balance.'),
+      findsNothing,
     );
-    await click(tester, 'View wallet statement');
-    expect(find.text('Wallet transaction history'), findsOneWidget);
+    expect(find.text('View wallet statement'), findsNothing);
   });
 
   testWidgets('without a verified bank only the bank setup is offered', (
@@ -387,7 +388,7 @@ void main() {
     final router = await start(tester, fixture);
     router.go('/profile/notifications');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('10 Dec 2026'));
+    await reveal(tester, find.text('10-12-2026'));
     await reveal(tester, find.text('Open'));
     expect(find.text('Open'), findsOneWidget);
     await tester.tap(find.text('Open'));

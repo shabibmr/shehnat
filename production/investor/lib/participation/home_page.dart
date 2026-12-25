@@ -70,6 +70,7 @@ class _HomePageState extends State<HomePage> {
       title: InvestorStrings.of(c).homeBrand,
       header: const HomeGreeting(),
       actions: const [HomeNotificationBell()],
+      pullToRefresh: true,
       refresh: () {
         scope.refreshDashboardReads();
         final portfolio = scope.portfolio.state;

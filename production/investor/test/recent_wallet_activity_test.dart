@@ -37,7 +37,7 @@ void main() {
       expect(find.text('Posted 2'), findsOneWidget);
       expect(find.text('Posted 1'), findsNothing);
       expect(
-        find.textContaining('Posted: ${shown(tester, '2026-12-10T10:00:00Z')}'),
+        find.textContaining(shown(tester, '2026-12-10T10:00:00Z')),
         findsNWidgets(5),
       );
 

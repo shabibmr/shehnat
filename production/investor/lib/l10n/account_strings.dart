@@ -193,9 +193,9 @@ mixin AccountStrings {
   String get lastName => 'Last name';
   String get dateOfBirth => 'Date of birth';
   String get idExpiryDate => 'ID expiry date';
-  String get idExpiryDateYyyyMm => 'ID expiry date (YYYY-MM-DD)';
+  String get idExpiryDateDdMm => 'ID expiry date (DD-MM-YYYY)';
   String get enterTheIdExpiryDate =>
-      'Enter the ID expiry date as YYYY-MM-DD.';
+      'Enter the ID expiry date as DD-MM-YYYY.';
   String get thisIdHasExpired =>
       'This ID has expired. Use an ID that is still valid.';
   String get mobileNumber => 'Mobile number';
@@ -227,7 +227,7 @@ mixin AccountStrings {
       'Acceptance is recorded only when your complete identity verification application is submitted.';
   String get selectAnIdentityDocumentType =>
       'Select an identity document type.';
-  String get dateOfBirthYyyyMm => 'Date of birth (YYYY-MM-DD)';
+  String get dateOfBirthDdMm => 'Date of birth (DD-MM-YYYY)';
   String get mobileNumberCountryCode => 'Mobile number (+country code)';
   String get addressLineOptional => 'Address line 2 (optional)';
   String get regionOptional => 'Region (optional)';

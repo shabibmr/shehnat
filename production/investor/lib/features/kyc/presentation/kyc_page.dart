@@ -1,6 +1,7 @@
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
@@ -55,7 +56,9 @@ class _KycFormState extends State<_KycForm> {
   bool _picking=false;
   final _errorKey=GlobalKey();
   final _sectionKeys={for(final section in KycSection.values)section:GlobalKey()};
-  KycDraft _readDraft()=>KycDraft({for(final entry in _fields.entries)entry.key:entry.value.text},_nationality,_residence,_idType);
+  static const _dateFields={'dateOfBirth','idExpiryDate'};
+  KycDraft _readDraft()=>KycDraft({for(final entry in _fields.entries)entry.key:
+    _dateFields.contains(entry.key)?isoFromTypedDate(entry.value.text):entry.value.text},_nationality,_residence,_idType);
   Widget _heading(KycSection section,String title)=>ShehnatSectionHeader(key:_sectionKeys[section],title:title);
   void _navigate(KycSection section)=>_scrollTo(_sectionKeys[section]!);
   void _scrollTo(GlobalKey key){
@@ -84,7 +87,8 @@ class _KycFormState extends State<_KycForm> {
       final key=entry.key;
       final value=key=='mobile'&&mobile is Map?mobile['value']:
         address is Map&&address.containsKey(key)?address[key]:profile[key];
-      entry.value.text=value is String?value:'';
+      final text=value is String?value:'';
+      entry.value.text=_dateFields.contains(key)?formatDateText(text):text;
     }
     final ids=snapshot.countries.map((c)=>c.id).toSet();
     if(ids.contains(profile['nationalityId']))_nationality=profile['nationalityId'] as String;
@@ -166,7 +170,7 @@ class _KycFormState extends State<_KycForm> {
           VerificationStepper(journey:KycJourney.from(_readDraft(),state),onSection:editable?_navigate:null),
           _heading(KycSection.personal,InvestorStrings.of(context).infoIdentitySection),
           _field('firstName',InvestorStrings.of(context).firstName,editable),_field('lastName',InvestorStrings.of(context).lastName,editable),
-          _field('dateOfBirth',InvestorStrings.of(context).dateOfBirthYyyyMm,editable),_field('mobile',InvestorStrings.of(context).mobileNumberCountryCode,editable),
+          _field('dateOfBirth',InvestorStrings.of(context).dateOfBirthDdMm,editable),_field('mobile',InvestorStrings.of(context).mobileNumberCountryCode,editable),
           DropdownButtonFormField<String>(key:ValueKey(('nationality',_prefilledApplication)),initialValue:ids.contains(_nationality)?_nationality:null,
             decoration:InputDecoration(labelText:InvestorStrings.of(context).nationalityLabel),
             items: countries.map((c)=>DropdownMenuItem(value:c.id,child:Text(c.name))).toList(),
@@ -190,7 +194,7 @@ class _KycFormState extends State<_KycForm> {
             items:{'passport':InvestorStrings.of(context).passport,'national_id':InvestorStrings.of(context).nationalId,'drivers_licence':InvestorStrings.of(context).drivingLicence,'residence_permit':InvestorStrings.of(context).residencePermit}.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value))).toList(),
             onChanged:editable?(v)=>setState(()=>_idType=v):null,isExpanded:true),
           SizedBox(height:12),_field('idNumber',InvestorStrings.of(context).identificationNumber,editable),
-          _field('idExpiryDate',InvestorStrings.of(context).idExpiryDateYyyyMm,editable),
+          _field('idExpiryDate',InvestorStrings.of(context).idExpiryDateDdMm,editable),
           for(final entry in {'photo_id':InvestorStrings.of(context).photoIdentification,'proof_of_address':InvestorStrings.of(context).proofOfAddress}.entries)...[
             if(state.evidence[entry.key]!=null)Text(InvestorStrings.of(context).scanned(entry.value, state.evidence[entry.key]!.filename)),
             for(final item in snapshot.recovered.where((e)=>e.type==entry.key))
@@ -209,7 +213,7 @@ class _KycFormState extends State<_KycForm> {
           _heading(KycSection.review,InvestorStrings.of(context).kycReviewSection),
           Text(InvestorStrings.of(context).kycBankLater),
           ScreenButton(label:InvestorStrings.of(context).reviewIdentityVerification,illustration:ShehnatArt.documents,onPressed:editable&&snapshot.legal.ready?
-            ()=>context.read<KycBloc>().add(KycReviewRequested(KycDraft({for(final e in _fields.entries)e.key:e.value.text},_nationality,_residence,_idType))):null),
+            ()=>context.read<KycBloc>().add(KycReviewRequested(_readDraft())):null),
         ],
         if(snapshot!=null&&review!=null&&app?.canSubmit==true&&!state.confirmed)...[
           ShehnatSectionHeader(title: InvestorStrings.of(context).reviewYourApplication),
@@ -222,7 +226,8 @@ class _KycFormState extends State<_KycForm> {
             'idExpiryDate':InvestorStrings.of(context).idExpiryDate
           }.entries)
             ShehnatDisplayValue(entry.value, review.value(entry.key).isEmpty
-              ? InvestorStrings.of(context).infoNotProvided : review.value(entry.key)),
+              ? InvestorStrings.of(context).infoNotProvided : _dateFields.contains(entry.key)
+              ? formatDateText(review.value(entry.key)) : review.value(entry.key)),
           ]),
           Text(InvestorStrings.of(context).nationality(countries.firstWhere((c)=>c.id==review.nationality).name)),
           Text(InvestorStrings.of(context).countryOfResidence(countries.firstWhere((c)=>c.id==review.residence).name)),

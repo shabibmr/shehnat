@@ -11,7 +11,6 @@ mixin HomeStrings {
   String get homePrivacyHide => 'Hide my Home amounts';
   String get homePrivacyShow => 'Show my Home amounts';
   String get homeWalletHidden => 'Balance hidden.';
-  String get homeWalletOpen => 'Open wallet';
   String get homeFundsUnavailable =>
       'New contributions are not available right now.';
   String get homeBalanceUnknown => 'Available balance could not be loaded';
@@ -25,10 +24,8 @@ mixin HomeStrings {
   String get homeBrand => 'SHEHNAT';
   String get homeHi => 'Hi';
   String get yourShipments => 'Your shipments';
-  String get availableUsd => 'Available · USD';
   String homeHiName(String name) => 'Hi, $name';
   String get homeSettlements => 'Settlements';
-  String get homeNonePosted => 'None posted';
   String get homePostedUnavailable => 'Unavailable';
   String get homeHoldings => 'In active shipments';
   String get homeHoldingsPartial => 'In active shipments (loaded)';

@@ -357,7 +357,6 @@ mixin CommonStrings {
       'Recorded received sales · ${signedDollars(a)}';
   String stageRecorded(String a, String b) => 'Stage $a recorded $b';
   String created(String a) => 'Created: $a';
-  String get today => 'Today';
   String get cardProfitShare => 'profit share';
   String get kycTitle => 'Complete your KYC';
   String get kycBody => 'Verify your identity to use this.';
@@ -370,7 +369,6 @@ mixin CommonStrings {
   String get kycUpdateAction => 'Update KYC';
   String get kycCheckTitle => 'KYC not approved';
   String get kycCheckBody => 'Check your KYC status for details.';
-  String get yesterday => 'Yesterday';
   String get homeAvailable => 'Available';
   String homeProfitShare(String pct) => '$pct% profit share';
 }

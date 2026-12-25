@@ -14,15 +14,9 @@ mixin WalletStrings {
   String get fromDay => 'From date (UTC)';
   String get throughDay => 'Through date (UTC, inclusive)';
   String get invalidPeriod =>
-      'Enter both dates in YYYY-MM-DD order, with the earlier date first, or leave both blank.';
+      'Enter both dates as DD-MM-YYYY, with the earlier date first, or leave both blank.';
   String appliedPeriod(String from, String through) =>
       'Posted from $from through $through UTC';
-  String get journalDetails => 'Transaction details';
-  String journalDirection(int sign) => switch (sign) {
-    -1 => 'Wallet debit',
-    1 => 'Wallet credit',
-    _ => 'No net wallet change',
-  };
   String get recentAccountActivity => 'Recent account activity';
   String get emptyActivity => 'No account activity yet';
   String activityLabel(AccountEventKind kind) => switch (kind) {
@@ -107,9 +101,7 @@ mixin WalletStrings {
   String get chooseAPdfJpegOr => 'Choose a PDF, JPEG or PNG file up to 5 MiB.';
   String get proofReceivedNoCredit =>
       'Proof received. We will check it before adding the money to your wallet.';
-  String get transactionTypeExactLedgerCode => 'Transaction type';
-  String get leaveBlankForAllTypes => 'Leave blank for all types.';
-  String get yyyyMmDd => 'YYYY-MM-DD';
+  String get ddMmYyyy => 'DD-MM-YYYY';
   String get theFileIsTheServer =>
       'Download your statement for the whole period.';
   String get downloadCsv => 'Download CSV';
@@ -229,7 +221,6 @@ mixin WalletStrings {
   String theStatementFileIsNot(String p1) =>
       'The statement file is not available.$p1';
   String get statementFileUnavailable => 'The statement file is not available.';
-  String get posted => 'Posted';
   String get awaitingApprovalFundsAreHeld =>
       'Awaiting approval. Funds are held.';
   String get approvedForPayoutFundsRemain => 'Approved. Payment is pending.';
@@ -355,7 +346,7 @@ mixin WalletStrings {
   String get walletTopUpReversalRecorded => 'Wallet top-up reversal recorded';
   String get yourDeliveredInAppAccount =>
       'Your delivered in-app account notices.';
-  String get walletTransactionHistory => 'Wallet transaction history';
+  String get walletTransactionHistory => 'History';
   String get loadOlderPaymentRequests => 'Load older payment requests';
   String get retryOlderPaymentRequests => 'Retry older payment requests';
   String get noMatchingTransactions => 'No matching transactions';

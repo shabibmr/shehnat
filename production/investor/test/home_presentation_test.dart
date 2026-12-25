@@ -28,7 +28,7 @@ PostedReturnsSummary posted()=>PostedReturnsSummary.fromJson({
 });
 
 void main(){
-  testWidgets('wallet shows decorative art only alongside visible balance', (tester) async {
+  testWidgets('hiding the balance leaves an empty space of the same size', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -40,15 +40,23 @@ void main(){
     expect(tester.widget<InvestorHeroArt>(art).illustration,
       InvestorIllustration.wallet);
     final toggle = find.byKey(const Key('home-wallet-privacy'));
+    final panel = find.byType(HomeWalletOverview);
+    final corner = tester.getTopRight(panel);
+    expect((tester.getTopRight(toggle) - corner).distance, lessThan(8));
+    final artAt = tester.getRect(art);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(art, findsNothing);
+    expect(tester.getRect(art), artAt);
+    // Nothing is written in its place; only screen readers are told.
+    expect(find.descendant(of: panel, matching: find.textContaining('hidden')), findsNothing);
+    expect(find.descendant(of: panel, matching: find.textContaining(r'$')), findsNothing);
+    expect(find.bySemanticsLabel('Balance hidden.'), findsOneWidget);
     expect(fixture.postedKeys, isEmpty);
     expect(tester.takeException(), isNull);
   });
   testWidgets('wallet privacy removes account amounts across Home',(tester)async{
     final fixture=InvestorFixture();
-    final router=await start(tester,fixture);
+    await start(tester,fixture);
     final panel=find.byType(HomeWalletOverview);
     final toggle=find.byKey(const Key('home-wallet-privacy'));
     await reveal(tester,toggle);
@@ -64,11 +72,6 @@ void main(){
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(find.descendant(of:panel,matching:find.text(r'$1,000.00')),findsOneWidget);
-    final open=find.text('Open wallet');
-    await reveal(tester,open);
-    await tester.tap(open);
-    await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path,'/wallet');
     expect(fixture.postedKeys,isEmpty);
   });
   testWidgets('Home preview shows goods, route, funding and the investors’ share', (tester) async {
@@ -207,16 +210,54 @@ void main(){
       },
     );
   }
-  testWidgets('Home shows the settlement summary once', (tester) async {
+  testWidgets('wallet leaves out settlements until one is posted', (
+    tester,
+  ) async {
     await start(tester, InvestorFixture());
-    expect(find.text('Settlements'), findsOneWidget);
-    expect(find.text('None posted'), findsOneWidget);
-    expect(find.byTooltip('View posted settlements'), findsOneWidget);
+    expect(find.text('Settlements'), findsNothing);
+    expect(find.text('Posted profit / loss'), findsNothing);
     expect(find.text('View posted settlements'), findsNothing);
     await tester.tap(find.byKey(const Key('home-wallet-privacy')));
     await tester.pumpAndSettle();
-    expect(find.text('Settlements'), findsNothing);
     expect(find.text('View posted settlements'), findsOneWidget);
+  });
+  testWidgets('wallet shows only the balance when nothing is invested', (
+    tester,
+  ) async {
+    final fixture = InvestorFixture()
+      ..intercept = (request) async => request.url.path == '/api/v1/me/portfolio'
+          ? http.Response('{"items":[],"hasMore":false}', 200)
+          : null;
+    await start(tester, fixture);
+    final panel = find.byType(HomeWalletOverview);
+    expect(find.descendant(of: panel, matching: find.text(r'$1,000.00')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(ShehnatMetricGroup)), findsNothing);
+    expect(find.textContaining('Available'), findsNothing);
+  });
+  testWidgets('wallet says so when settlements cannot be read', (tester) async {
+    final fixture = InvestorFixture()
+      ..intercept = (request) async =>
+          request.url.path == '/api/v1/me/returns/summary'
+          ? http.Response('{"code":"unavailable"}', 503)
+          : null;
+    await start(tester, fixture);
+    final panel = find.byType(HomeWalletOverview);
+    expect(find.descendant(of: panel, matching: find.text('Settlements')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Unavailable')), findsOneWidget);
+  });
+  testWidgets('Home reloads by pulling down, without a button', (tester) async {
+    var reads = 0;
+    final fixture = InvestorFixture()
+      ..intercept = (request) async {
+        if (request.url.path == '/api/v1/me/wallet') reads++;
+        return null;
+      };
+    await start(tester, fixture);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    final before = reads;
+    await tester.fling(find.byType(HomeWalletOverview), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(reads, before + 1);
   });
   testWidgets('Home keeps settled figures when the wallet fails', (tester) async {
     final fixture = InvestorFixture()
@@ -259,7 +300,6 @@ void main(){
     await start(tester,fixture);
     expect(find.text('Add funds'),findsNothing);
     expect(find.text('Withdraw'),findsNothing);
-    expect(find.text('Open wallet'),findsOneWidget);
     expect(fixture.postedKeys,isEmpty);
   });
   HomeAction? action(AccessState a,{String? id='account'})=>

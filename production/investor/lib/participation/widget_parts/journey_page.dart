@@ -7,6 +7,7 @@ class JourneyPage extends StatelessWidget {
     required this.title,
     required this.child,
     this.refresh,
+    this.pullToRefresh = false,
     this.illustration,
     this.actions = const [],
     this.emerald = false,
@@ -23,6 +24,9 @@ class JourneyPage extends StatelessWidget {
   final ShehnatArt? illustration;
   final Widget child;
   final VoidCallback? refresh;
+
+  /// Pulling the page down calls [refresh], in place of the button.
+  final bool pullToRefresh;
   @override
   Widget build(BuildContext c) => Scaffold(
     key: Key('screen-$id'),
@@ -57,7 +61,7 @@ class JourneyPage extends StatelessWidget {
           : null,
       title: header ?? Semantics(header: true, child: Text(title)),
       actions: [
-        if (refresh != null)
+        if (refresh != null && !pullToRefresh)
           IconButton(
             tooltip: InvestorStrings.of(c).refresh,
             onPressed: refresh,
@@ -66,7 +70,7 @@ class JourneyPage extends StatelessWidget {
         ...actions,
       ],
     ),
-    body: InvestorContent(
+    body: _refreshable(InvestorContent(
       storageKey: ValueKey('$id:$title'),
       layout: switch (id) {
         'DASH-01' ||
@@ -90,6 +94,10 @@ class JourneyPage extends StatelessWidget {
                 child,
               ],
             ),
-    ),
+    )),
   );
+
+  Widget _refreshable(Widget content) => pullToRefresh && refresh != null
+      ? RefreshIndicator(onRefresh: () async => refresh!(), child: content)
+      : content;
 }
