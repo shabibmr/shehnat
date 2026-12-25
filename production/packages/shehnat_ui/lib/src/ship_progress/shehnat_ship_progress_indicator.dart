@@ -53,7 +53,7 @@ class _ShehnatShipProgressIndicatorState
     with SingleTickerProviderStateMixin {
   late final AnimationController _water = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3400),
+    duration: const Duration(milliseconds: 13600),
   );
 
   bool get _valid =>
@@ -171,7 +171,8 @@ class _ShehnatShipProgressIndicatorState
                       child: art,
                       builder: (context, art) {
                         final phase = still ? 0.0 : _water.value;
-                        final cycle = 2 * math.pi * phase;
+                        final voyage = (phase * 4) % 1;
+                        final cycle = 2 * math.pi * voyage;
                         final drift = .2 + .6 * (1 - math.cos(cycle)) / 2;
                         final position = widget.indeterminate
                             ? (still ? .5 : drift)
@@ -188,13 +189,19 @@ class _ShehnatShipProgressIndicatorState
                         final bob = still
                             ? 0.0
                             : wave * math.min(2.0, shipSize * .06);
-                        final rotation = still
+                        final angle = still
                             ? 0.0
-                            : math.cos(2 * math.pi * (distance / 24 + phase)) *
+                            : ShehnatShipWaterPainter.slope(distance, phase) *
                                   math.pi /
-                                  72 *
-                                  (rtl ? -1 : 1);
-                        final returning = widget.indeterminate && phase >= .5;
+                                  72;
+                        final returning = widget.indeterminate && voyage >= .5;
+                        final shipBottom = 8 - shipSize * .14 - bob;
+                        const hullAlignment = Alignment(0, .72);
+                        final hullPivotY =
+                            shipSize +
+                            12 -
+                            shipBottom -
+                            shipSize * (1 - hullAlignment.y) / 2;
                         final waveColor =
                             Theme.of(context).brightness == Brightness.dark
                             ? const Color(0xFFA9E5CE)
@@ -212,6 +219,8 @@ class _ShehnatShipProgressIndicatorState
                           fillColor: const Color(0xFF0B5844),
                           waveColor: waveColor,
                           foreground: foreground,
+                          hullAngle: foreground ? angle : 0,
+                          hullPivotY: foreground ? hullPivotY : 0,
                         );
                         return Stack(
                           children: [
@@ -221,10 +230,10 @@ class _ShehnatShipProgressIndicatorState
                             Positioned(
                               left: x - inset,
                               // The artwork's hull ends near 86% of its square.
-                              bottom: 8 - shipSize * .14 - bob,
+                              bottom: shipBottom,
                               child: Transform.rotate(
-                                alignment: const Alignment(0, .72),
-                                angle: rotation,
+                                alignment: hullAlignment,
+                                angle: rtl ? -angle : angle,
                                 child: Transform.flip(
                                   flipX: rtl == returning,
                                   child: art,

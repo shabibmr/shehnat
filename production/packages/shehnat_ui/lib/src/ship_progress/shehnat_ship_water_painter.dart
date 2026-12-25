@@ -15,14 +15,28 @@ class ShehnatShipWaterPainter extends CustomPainter {
     required this.fillColor,
     required this.waveColor,
     this.foreground = false,
+    this.hullPivotY = 0,
+    this.hullAngle = 0,
   });
 
   final double position, inset, phase;
   final bool rtl, indeterminate, returning, foreground;
   final Color trackColor, fillColor, waveColor;
 
+  final double hullPivotY, hullAngle;
+
+  // Both layers wrap seamlessly on the 13.6-second controller loop.
+  static double _surfaceAngle(double distance, double phase) =>
+      2 * math.pi * (distance / 29 + phase * 5);
+
   static double swell(double distance, double phase) =>
-      math.sin(2 * math.pi * (distance / 24 + phase));
+      math.sin(_surfaceAngle(distance, phase));
+
+  static double slope(double distance, double phase) =>
+      math.cos(_surfaceAngle(distance, phase));
+
+  static double _undertow(double distance, double phase) =>
+      math.sin(2 * math.pi * (distance / 47 - phase * 3) + .8);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -51,8 +65,22 @@ class ShehnatShipWaterPainter extends CustomPainter {
         canvas.clipRRect(rounded);
         canvas.clipRect(Rect.fromLTRB(left, track.top, right, track.bottom));
         canvas.drawRect(track, Paint()..color = fillColor);
-        _paintWave(canvas, track, left, right, 1.5, 1.5, phase, .62);
-        _paintWave(canvas, track, left, right, 5.2, 1.0, -phase + .3, .26);
+        _paintWave(
+          canvas,
+          track,
+          left,
+          right,
+          crest: (x) => 1.9 + 1.55 * swell(x, phase),
+          color: Color.lerp(fillColor, waveColor, .72)!,
+        );
+        _paintWave(
+          canvas,
+          track,
+          left,
+          right,
+          crest: (x) => 5.5 + 1.1 * _undertow(x, phase),
+          color: Color.lerp(fillColor, waveColor, .23)!,
+        );
       }
     }
     canvas.restore();
@@ -62,14 +90,11 @@ class ShehnatShipWaterPainter extends CustomPainter {
     Canvas canvas,
     Rect track,
     double left,
-    double right,
-    double offset,
-    double amplitude,
-    double wavePhase,
-    double opacity,
-  ) {
-    double y(double x) =>
-        track.top + offset + swell(x - track.left, wavePhase) * amplitude;
+    double right, {
+    required double Function(double) crest,
+    required Color color,
+  }) {
+    double y(double x) => track.top + crest(x - track.left);
     final wave = Path()..moveTo(left, y(left));
     for (var x = left + 2; x < right; x += 2) {
       wave.lineTo(x, y(x));
@@ -79,41 +104,57 @@ class ShehnatShipWaterPainter extends CustomPainter {
       ..lineTo(right, track.bottom)
       ..lineTo(left, track.bottom)
       ..close();
-    canvas.drawPath(
-      wave,
-      Paint()..color = waveColor.withValues(alpha: opacity),
-    );
+    canvas.drawPath(wave, Paint()..color = color);
   }
 
   void _paintWake(Canvas canvas, Rect track, double shipX, double width) {
-    // Bend the bright ripple around the hull and taper it out aft.
-    final trail = returning ? 1.0 : -1.0;
-    final length = inset * 1.65;
-    final y = track.top + 2 + swell(shipX - track.left, phase);
-    final tail = shipX + trail * length;
-    final tip = shipX - trail * inset * .78;
-    final bounds = Rect.fromLTRB(
-      math.min(tail, tip),
-      y - 2,
-      math.max(tail, tip),
-      y + 4,
-    );
-    if (bounds.isEmpty) return;
-    canvas.clipRect(Rect.fromLTWH(0, 0, width, track.bottom + 2));
-    final ripple = Path()
-      ..moveTo(tail, y + 2)
-      ..quadraticBezierTo(shipX + trail * inset, y + 4, shipX, y + 1)
-      ..quadraticBezierTo(shipX - trail * inset * .5, y - 2, tip, y);
+    final tailStrength = indeterminate ? 1.0 : (position * 8).clamp(0.0, 1.0);
+    // Match the illustration's rotation pivot and bob, then draw from the
+    // stern in hull-local coordinates. Mirroring also mirrors the wake.
+    canvas.clipRect(Rect.fromLTWH(0, track.top - 5, width, 14));
+    canvas.translate(shipX, hullPivotY);
+    canvas.rotate(hullAngle);
+    if (returning) canvas.scale(-1, 1);
+
+    final stern = -inset * .58;
+    final bow = inset * .78;
+    final tail = stern - inset * 1.7 * tailStrength;
+    final spread = 1.6 + swell(shipX - track.left, phase) * .55;
+    final wake = Path()
+      ..moveTo(tail, 2 + spread)
+      ..cubicTo(tail * .76, 0, stern - inset * .31, 3, stern, -1)
+      ..quadraticBezierTo(0, 2.8, bow, -1.4);
     canvas.drawPath(
-      ripple,
+      wake,
       Paint()
         ..shader = LinearGradient(
-          begin: returning ? Alignment.centerRight : Alignment.centerLeft,
-          end: returning ? Alignment.centerLeft : Alignment.centerRight,
-          colors: [waveColor.withValues(alpha: 0), waveColor],
-        ).createShader(bounds)
+          stops: const [0, .58, 1],
+          colors: [
+            waveColor.withValues(alpha: 0),
+            waveColor.withValues(alpha: .8),
+            waveColor.withValues(alpha: .92),
+          ],
+        ).createShader(Rect.fromLTRB(tail, -3, bow, 4))
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
+        ..strokeWidth = 1.45
+        ..strokeCap = StrokeCap.round,
+    );
+
+    if (tailStrength == 0) return;
+    final foam = Path()
+      ..moveTo(tail + inset * .15, 6)
+      ..quadraticBezierTo(stern - inset * .56, 6 + spread, stern + 1, 1.5);
+    canvas.drawPath(
+      foam,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            waveColor.withValues(alpha: 0),
+            waveColor.withValues(alpha: .52 * tailStrength),
+          ],
+        ).createShader(Rect.fromLTRB(tail, 1, stern + 1, 8))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .95
         ..strokeCap = StrokeCap.round,
     );
   }
@@ -127,6 +168,8 @@ class ShehnatShipWaterPainter extends CustomPainter {
       indeterminate != oldDelegate.indeterminate ||
       returning != oldDelegate.returning ||
       foreground != oldDelegate.foreground ||
+      hullPivotY != oldDelegate.hullPivotY ||
+      hullAngle != oldDelegate.hullAngle ||
       trackColor != oldDelegate.trackColor ||
       fillColor != oldDelegate.fillColor ||
       waveColor != oldDelegate.waveColor;
