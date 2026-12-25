@@ -86,6 +86,16 @@ mixin ExploreStrings {
   String get cardMinimum => 'Minimum';
   String get cardMargin => 'Est. margin';
   String fundedOfDeal(String funded, String deal) => 'Funded: $funded/$deal';
+  String tradeStartEta(int days) => switch (days) {
+    0 => 'ETA today',
+    1 => 'ETA 1 day',
+    _ => 'ETA $days days',
+  };
+  String tradeStartsIn(int days) => switch (days) {
+    0 => 'Trade starts today',
+    1 => 'Trade starts in 1 day',
+    _ => 'Trade starts in $days days',
+  };
   String dealAmountShort(String amount) => 'Deal $amount';
   /// Shortens a long country name on small cards; screen readers get it whole.
   String shortCountry(String name) =>

@@ -204,10 +204,14 @@ class HomeOpportunityCard extends StatelessWidget {
                 if (listing.shareholder.depositWaived)
                   Text(copy.depositWaived2),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   spacing: 12,
                   children: [
                     Expanded(
-                      child:
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: ShehnatSpace.space1 / 2,
+                        children: [
                           BlocBuilder<
                             ReadBloc<CurrentFundingAllocation>,
                             ReadState<CurrentFundingAllocation>
@@ -224,6 +228,15 @@ class HomeOpportunityCard extends StatelessWidget {
                               ),
                             }, style: text.labelLarge),
                           ),
+                          if (listing.daysToStart(DateTime.now())
+                              case final days?)
+                            Text(
+                              copy.tradeStartEta(days),
+                              semanticsLabel: copy.tradeStartsIn(days),
+                              style: text.labelLarge,
+                            ),
+                        ],
+                      ),
                     ),
                     Icon(
                       Icons.chevron_right,

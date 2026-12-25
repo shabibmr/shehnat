@@ -105,6 +105,48 @@ void main(){
     }
     expect(fixture.postedKeys, isEmpty);
   });
+  test('days to the trade start count calendar days and stop once it passed', () {
+    final listing = ListingSummary.fromJson({
+      ...listingFixture(),
+      'trade_start_date': '2027-01-10',
+    });
+    expect(listing.daysToStart(DateTime(2026, 12, 25, 23, 59)), 16);
+    expect(listing.daysToStart(DateTime(2027, 1, 9)), 1);
+    expect(listing.daysToStart(DateTime(2027, 1, 10, 18)), 0);
+    expect(listing.daysToStart(DateTime(2027, 1, 11)), isNull);
+    expect(
+      ListingSummary.fromJson(listingFixture()).daysToStart(DateTime(2027)),
+      isNull,
+    );
+  });
+  testWidgets('Home card counts down to the trade start when it has one', (
+    tester,
+  ) async {
+    final start16 = DateTime.now().add(const Duration(days: 16));
+    String two(int n) => '$n'.padLeft(2, '0');
+    final fixture = InvestorFixture()
+      ..intercept = (request) async => request.url.path == '/api/v1/listings'
+          ? http.Response(
+              jsonEncode({
+                'items': [
+                  {
+                    ...listingFixture(),
+                    'trade_start_date':
+                        '${start16.year}-${two(start16.month)}-${two(start16.day)}',
+                  },
+                ],
+                'hasMore': false,
+              }),
+              200,
+            )
+          : null;
+    await start(tester, fixture);
+    expect(find.text('ETA 16 days', skipOffstage: false), findsOneWidget);
+    // Without a date there is no line, rather than a guess.
+    await tester.pumpWidget(const SizedBox());
+    await start(tester, InvestorFixture());
+    expect(find.textContaining('ETA', skipOffstage: false), findsNothing);
+  });
   testWidgets('posted loss appears only for a recorded allocation', (tester) async {
     final fixture = InvestorFixture()..statementJourney = true;
     await start(tester, fixture);
