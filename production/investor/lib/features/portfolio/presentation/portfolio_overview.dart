@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -17,30 +16,19 @@ class PortfolioOverview extends StatelessWidget {
     final gross = summary?.contributedCents ?? portfolio.loadedContributedCents;
     final refunds = summary?.refundedCents ?? portfolio.loadedRefundedCents;
     final net = (BigInt.parse(gross) - BigInt.parse(refunds)).toString();
-    final counts = summary?.statusCounts;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ShehnatSummaryCard(
-        title: summary == null ? copy.loadedPortfolioTitle : copy.accountPortfolioTitle,
-        primary: ShehnatDisplayValue(copy.infoNetCapital, usdFromCents(net), numeric: true),
-        metrics: [
-          ShehnatDisplayValue(copy.infoContributions, usdFromCents(gross), numeric: true),
-          ShehnatDisplayValue(copy.recordedRefunds, usdFromCents(refunds), numeric: true),
-        ],
-        metadata: [
-        ],
-      ),
-      const SizedBox(height: ShehnatSpace.space2),
-      ShehnatPanel(title: copy.portfolio, child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (summary != null) Text(copy.accountHoldingCount(summary.holdingCount)),
-          if (counts != null) ShehnatMetricGroup(items: [
-            ShehnatDisplayValue(copy.infoActiveHoldings, counts.live, numeric: true),
-            ShehnatDisplayValue(copy.infoCompletedHoldings, counts.completed, numeric: true),
-            ShehnatDisplayValue(copy.infoCancelledOtherHoldings, counts.other, numeric: true),
-          ]),
-          Text(copy.loadedHoldingCount(portfolio.items.length)),
-        ],
-      )),
-    ]);
+    final text = Theme.of(context).textTheme;
+    return MergeSemantics(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // Without server totals the figures cover the loaded records only.
+      if (summary == null) Text(copy.loadedPortfolioTitle),
+      Text(copy.netInvested, style: text.labelLarge),
+      ShehnatFitText(usdFromCents(net),
+          textDirection: TextDirection.ltr,
+          style: text.headlineLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()])),
+      if (refunds != '0')
+        Text('${copy.investedLabel} ${usdFromCents(gross)} · '
+            '${copy.refundedLabel} ${usdFromCents(refunds)}'),
+    ]));
   }
 }

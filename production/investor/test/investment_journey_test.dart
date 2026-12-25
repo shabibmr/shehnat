@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -184,8 +185,7 @@ void main() {
     await capture(tester, 'holding-top');
     await reveal(tester, find.text('Settled to you'));
     expect(find.text(r'$48.99'), findsOneWidget);
-    expect(find.text(r'-$1.01'), findsOneWidget);
-    expect(find.text('Loss'), findsOneWidget);
+    expect(find.textContaining(r'Loss $1.01'), findsOneWidget);
     expect(find.text('Pending settlement'), findsNothing);
     await capture(tester, 'holding-settled');
   });
@@ -196,7 +196,7 @@ void main() {
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Pending settlement'));
-    expect(find.text('Recorded payout'), findsNothing);
+    expect(find.byType(PayoutFigures), findsNothing);
   });
 
   testWidgets('an unavailable holding shows no figures and offers a retry', (tester) async {
@@ -246,7 +246,7 @@ void main() {
     await reveal(tester, find.text('Only recorded milestones are shown. This is not a live location.'));
     await reveal(tester, find.text(r'$1,100.01'));
     await reveal(tester, find.text(r'$99.99'));
-    expect(find.text('Recorded payout'), findsNothing);
+    expect(find.byType(PayoutFigures), findsNothing);
   });
 
   for (final width in [320.0, 768.0, 1200.0]) {

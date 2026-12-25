@@ -74,8 +74,7 @@ void main() {
     final router = await start(tester, InvestorFixture());
     router.go('/portfolio');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text(label));
-    expectMetric(tester, label, r'$2,500.00', count: 1);
+    await reveal(tester, find.text('$label \$2,500.00'));
   });
 
   test('a holding without a recorded deal amount shows none, never zero', () {

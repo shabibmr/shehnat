@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'information_assertions.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -266,8 +267,8 @@ void main(){
           ? http.Response('{"code":"unavailable"}', 503)
           : null;
     await start(tester, fixture);
-    expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
-    expectMetric(tester, 'Posted capital', r'$50.00', count: 1);
+    expect(find.text(r'$48.99'), findsOneWidget);
+    expect(find.text(r'Capital $50.00 · Loss $1.01'), findsOneWidget);
     expect(find.text('View posted settlements'), findsOneWidget);
   });
   testWidgets('Home still warns when settled records disagree', (tester) async {
@@ -293,7 +294,7 @@ void main(){
     );
     await tester.tap(find.byKey(const Key('home-wallet-privacy')));
     await tester.pumpAndSettle();
-    expect(find.text('Posted capital'), findsNothing);
+    expect(find.byType(PayoutFigures), findsNothing);
   });
   testWidgets('unverified Home omits money command shortcuts',(tester)async{
     final fixture=InvestorFixture(verified:false);

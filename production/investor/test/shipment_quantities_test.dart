@@ -223,7 +223,7 @@ void main() {
     );
     router.go('/portfolio');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('View investment'));
+    await reveal(tester, holdingRows());
     expect(find.text(cardLine), findsNothing);
     expect(find.text('No quantities recorded.'), findsNothing);
   });
@@ -251,7 +251,10 @@ void main() {
     }
     router.go('/portfolio');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Deal Amount (total planned trade cost)'));
+    await reveal(
+      tester,
+      find.text('Deal Amount (total planned trade cost) \$2,500.00'),
+    );
     await reveal(tester, find.text(cardLine));
   });
 }

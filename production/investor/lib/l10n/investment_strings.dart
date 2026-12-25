@@ -49,6 +49,10 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorEnterAmount => 'Enter a preferred investment amount.';
   String journalTime(String time) => 'Posted · $time';
   String get viewHoldings => 'View holdings';
+  String get netInvested => 'Net invested';
+  String get investedLabel => 'Invested';
+  String get refundedLabel => 'Refunded';
+  String get resultsTitle => 'Results';
   String get postedStatementConflict =>
       'These records do not match your statement yet. Refresh before relying on them.';
   String get approvedScheduleChange => 'The shipment schedule was updated.';
@@ -72,10 +76,7 @@ mixin InvestmentStrings on CommonStrings {
     return 'Listing status · $name';
   }
   String get portfolio => 'Portfolio';
-  String get accountPortfolioTitle => 'Account-wide portfolio summary';
   String get loadedPortfolioTitle => 'Loaded holdings summary';
-  String accountHoldingCount(String count) => 'Account holdings: $count';
-  String loadedHoldingCount(int count) => 'Holdings shown: $count';
   String get equityHistoryAnyDate => 'Any date';
   String equityHistoryFrom(String date) => 'From: $date';
   String equityHistoryThrough(String date) => 'Through: $date';
@@ -120,8 +121,6 @@ mixin InvestmentStrings on CommonStrings {
   String shipmentStage(String value) => 'Shipment stage · $value';
   String recordedFundingTime(String value) => 'Recorded funding time · $value';
   String get shipmentProgress => 'Shipment progress';
-  String get postedSettlement => 'Posted settlement';
-  String get viewContribution => 'View investment';
   String get anotherContributionRequestIsBeing =>
       'Another investment request is being resolved. Refresh before retrying.';
   String get anotherTabIsResolvingThis =>
@@ -195,12 +194,9 @@ mixin InvestmentStrings on CommonStrings {
   String currentApprovedListingStage(String p1) =>
       'Current approved listing stage · $p1';
   String get soldOrWrittenOff => 'Sold or written off';
-  String get postedSettlementReturns => 'Posted settlement returns';
   String get confirmedContribution => 'Confirmed investment';
   String get confirmContribution => 'Confirm investment';
   String get retrySameContribution => 'Retry same investment';
-  String get yourConfirmedContributionsWillAppear =>
-      'Your confirmed contributions will appear here.';
   String get quantitiesDoNotMatchTerms =>
       'These quantities are for a different version of the terms. Refresh before confirming.';
   String get walletUnavailableForParticipation => 'Your wallet is unavailable';
@@ -232,7 +228,6 @@ mixin InvestmentStrings on CommonStrings {
   String partialHoldings(int loaded, String? total) => total == null
       ? 'This list is only partly loaded: $loaded so far. Load more to see the rest.'
       : 'This list is only partly loaded: $loaded of $total. Load more to see the rest.';
-  String get payoutMakeup => 'Capital plus profit or loss';
   String profitOrLossWord(String cents) {
     final value = BigInt.parse(cents);
     if (value == BigInt.zero) return 'No profit or loss';

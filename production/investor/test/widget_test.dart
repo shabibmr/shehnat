@@ -108,10 +108,14 @@ void main() {
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
     // Explore above needed an opportunity not yet held; this part needs one held.
     fixture.invested = true;
-    await tester.tap(find.byTooltip('Refresh').hitTestable());
+    await tester.fling(
+      find.byType(RefreshIndicator).hitTestable(),
+      const Offset(0, 400),
+      1000,
+    );
     await _settle(tester);
-    await reveal(tester, find.text('View investment'));
-    await tester.tap(find.text('View investment'));
+    await reveal(tester, holdingRows());
+    await tester.tap(holdingRows());
     await _settle(tester);
     expect(find.byKey(const Key('screen-INV-03')), findsOneWidget);
     await tester.pageBack();
