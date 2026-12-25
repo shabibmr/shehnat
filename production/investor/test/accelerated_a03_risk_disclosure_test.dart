@@ -13,7 +13,10 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.textContaining('Expected sale proceeds are for the whole shipment'));
+    await reveal(tester, find.byTooltip('Understand the risk'));
+    expect(find.textContaining('Capital is at risk. Returns are not guaranteed.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Understand the risk'));
+    await tester.pumpAndSettle();
     expect(find.text('The general capital-risk warning is not an investment-specific legal disclosure.'), findsNothing);
     expect(find.textContaining('Expected sale proceeds are for the whole shipment, not your payout.'), findsOneWidget);
     expect(find.text('Investment-specific risk disclosures, detailed fee terms and compliance approval evidence are not provided by the current listing disclosure.'), findsNothing);

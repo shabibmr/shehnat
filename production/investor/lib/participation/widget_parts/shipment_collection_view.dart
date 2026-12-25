@@ -1,8 +1,15 @@
 part of '../journey_page.dart';
 
 class ShipmentCollectionView extends StatelessWidget {
-  const ShipmentCollectionView({super.key, required this.collection});
+  const ShipmentCollectionView({
+    super.key,
+    required this.collection,
+    this.hideZero = false,
+  });
   final ShipmentCollection? collection;
+
+  /// Leaves out amounts that are zero.
+  final bool hideZero;
 
   @override
   Widget build(BuildContext context) {
@@ -26,31 +33,31 @@ class ShipmentCollectionView extends StatelessWidget {
           minimumCellWidth: 136,
           maxColumns: 2,
           items: [
-            if (value.expectedSaleCents != null)
+            if (_shown(value.expectedSaleCents))
               ShehnatDisplayValue(
                 InvestorStrings.of(context).infoExpectedShipmentSale,
                 usdFromCents(value.expectedSaleCents!),
                 numeric: true,
               ),
-            if (value.invoiceAmountCents != null)
+            if (_shown(value.invoiceAmountCents))
               ShehnatDisplayValue(
                 InvestorStrings.of(context).infoConfirmedShipmentInvoice,
                 usdFromCents(value.invoiceAmountCents!),
                 numeric: true,
               ),
-            if (value.receivedCents != null)
+            if (_shown(value.receivedCents))
               ShehnatDisplayValue(
                 InvestorStrings.of(context).infoRecordedShipmentReceipts,
                 usdFromCents(value.receivedCents!),
                 numeric: true,
               ),
-            if (value.approvedShortfallCents != null)
+            if (_shown(value.approvedShortfallCents))
               ShehnatDisplayValue(
                 InvestorStrings.of(context).infoApprovedShipmentShortfall,
                 usdFromCents(value.approvedShortfallCents!),
                 numeric: true,
               ),
-            if (value.outstandingCents != null)
+            if (_shown(value.outstandingCents))
               ShehnatDisplayValue(
                 InvestorStrings.of(context).infoOutstandingShipmentCollection,
                 usdFromCents(value.outstandingCents!),
@@ -61,4 +68,6 @@ class ShipmentCollectionView extends StatelessWidget {
       ],
     );
   }
+
+  bool _shown(String? cents) => cents != null && !(hideZero && cents == '0');
 }
