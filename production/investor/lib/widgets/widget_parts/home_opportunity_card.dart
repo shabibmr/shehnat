@@ -1,6 +1,6 @@
 part of '../opportunity_card.dart';
 
-/// The Home form of an opportunity: what is traded, how far funding has got on
+/// The card of an opportunity: what is traded, how far funding has got on
 /// its route, and the part of the profit that goes to investors.
 class HomeOpportunityCard extends StatelessWidget {
   const HomeOpportunityCard(

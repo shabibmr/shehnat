@@ -3,22 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/money.dart';
-import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, review, reveal;
 import 'information_assertions.dart';
 
 const label = 'Deal Amount (total planned trade cost)';
-const cardLine = 'Deal Amount · USD 1,000.00';
 
 void main() {
-  testWidgets('opportunity card displays total deal cost beside the funding target', (tester) async {
+  testWidgets('opportunity card displays total deal cost', (tester) async {
     final router = await start(tester, InvestorFixture(invested: false));
     router.go('/shipments');
     await tester.pumpAndSettle();
-    expect(find.text(cardLine), findsOneWidget);
-    expect(find.text('Target'), findsOneWidget);
+    expect(find.textContaining(r'/$1,000'), findsOneWidget);
   });
 
   testWidgets('home carousel card displays total deal cost', (tester) async {
@@ -97,9 +94,7 @@ void main() {
     expect(listing.dealAmountCents, '12000001');
     expect(listing.dealAmountCents, listing.fundingTargetCents);
     expect(listing.dealAmountCents, isNot(listing.expectedSaleCents));
-    expect(const InvestorStrings().dealAmountUsd(
-      usdAmountFromCents(listing.dealAmountCents)),
-      'Deal Amount · USD 120,000.01');
+    expect(usdFromCents(listing.dealAmountCents), r'$120,000.01');
   });
 
   test('historical holding amount uses its own approved cost, not sale or actual expenses', () {

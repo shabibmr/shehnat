@@ -55,7 +55,6 @@ class HomeOpportunities extends StatelessWidget {
                           listingId: item.id,
                           child: OpportunityCard(
                             item,
-                            compact: true,
                             categoryName: options?.categories[item.categoryId],
                             origin: options?.countries[item.originCountryId],
                             destination:

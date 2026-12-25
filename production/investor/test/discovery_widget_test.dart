@@ -70,12 +70,13 @@ void main() {
     expect(find.textContaining('opportunities shown'), findsNothing);
     expect(find.text('Capital is at risk.'), findsNothing);
     expect(find.text('No quantities recorded.'), findsNothing);
-    expect(find.text('Cycle · 45 days'), findsOneWidget);
-    expect(find.text('Deal Amount · USD 1,000.00'), findsOneWidget);
-    for (final kept in ['Target', 'Minimum', 'Est. margin']) {
-      expect(find.text(kept), findsOneWidget);
+    expect(find.text('45 days'), findsOneWidget);
+    expect(find.textContaining(r'/$1,000'), findsOneWidget);
+    for (final gone in ['Target', 'Minimum', 'Est. margin']) {
+      expect(find.text(gone), findsNothing);
     }
-    expect(find.text('View opportunity'), findsOneWidget);
+    expect(find.text('View opportunity'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('View opportunity')), findsOneWidget);
     final reads = f.discoveryQueries.length;
     await tester.fling(
       find.byType(OpportunityCard),

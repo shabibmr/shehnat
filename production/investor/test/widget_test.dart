@@ -89,10 +89,10 @@ void main() {
 
     await _openTab(tester, 'Explore');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
-    await Scrollable.ensureVisible(tester.element(find.text('View opportunity')), alignment: .5);
+    final card = find.byKey(const ValueKey('home-listing-$fixtureListingId'));
+    await Scrollable.ensureVisible(tester.element(card), alignment: .5);
     await tester.pumpAndSettle();
-    expect(find.text('View opportunity').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('View opportunity').hitTestable());
+    await tester.tap(card);
     await _settle(tester);
     expect(find.byKey(const Key('screen-SHP-03')), findsOneWidget);
     await reveal(tester, find.text('Invest'));

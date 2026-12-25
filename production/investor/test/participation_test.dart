@@ -95,6 +95,13 @@ Future<void> click(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openCard(WidgetTester tester) async {
+  final card = find.byKey(const ValueKey('home-listing-$fixtureListingId'));
+  await reveal(tester, card);
+  await tester.tap(card);
+  await tester.pumpAndSettle();
+}
+
 Future<void> review(WidgetTester tester, GoRouter router) async {
   router.go('/shipments/$fixtureListingId/invest');
   await tester.pumpAndSettle();
@@ -485,7 +492,7 @@ void main() {
       await capture(tester, "overview");
       container.go('/shipments');
       await tester.pumpAndSettle();
-      await click(tester, 'View opportunity');
+      await openCard(tester);
       await capture(tester, 'opportunity');
       await click(tester, 'Invest');
       await tester.enterText(find.byType(TextFormField), '50.00');
@@ -526,7 +533,7 @@ void main() {
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Shareholder Listing'));
     expect(find.text('Deposit waived'), findsOneWidget);
-    await click(tester, 'View opportunity');
+    await openCard(tester);
     await reveal(tester, find.text('Deal Broker deposit waived'));
     expect(find.text('Treasury stand-in · \$200.00'), findsOneWidget);
     expect(find.textContaining('Deal Broker deposit ·'), findsNothing);

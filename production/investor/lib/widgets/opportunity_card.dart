@@ -13,7 +13,6 @@ import 'package:shehnat_investor/widgets/card_quantities.dart' show shownQuantit
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
-import 'package:shehnat_investor/widgets/opportunity_card_surface.dart';
 
 // Shareable widgets each live in a separately named part file.
 part 'widget_parts/home_opportunity_card.dart';

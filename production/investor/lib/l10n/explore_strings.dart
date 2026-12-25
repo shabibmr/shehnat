@@ -77,9 +77,6 @@ mixin ExploreStrings {
   String get overviewMinimum => 'Minimum';
   String get overviewProfitShare => 'Investor profit share';
   String get overviewCycle => 'Cycle';
-  String get cardTarget => 'Target';
-  String get cardMinimum => 'Minimum';
-  String get cardMargin => 'Est. margin';
   String fundedOfDeal(String funded, String deal) => 'Funded: $funded/$deal';
   String tradeStartEta(int days) => switch (days) {
     0 => 'ETA today',
