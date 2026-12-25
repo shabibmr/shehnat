@@ -150,7 +150,6 @@ mixin CommonStrings {
   String get homePostedProfit => 'Posted profit / loss';
   String get homePostedCapital => 'Posted capital';
   String get homePostedPayout => 'Recorded allocation payout';
-  String get homePostedUnavailable => 'Posted settlement summary unavailable';
   String get navExplore => 'Explore';
   String get navInvestments => 'Investments';
   String get navYou => 'You';

@@ -149,13 +149,13 @@ void main(){
   }
   testWidgets('Home shows the settlement summary once', (tester) async {
     await start(tester, InvestorFixture());
-    expect(find.text('Posted settlement summary'), findsOneWidget);
-    expect(find.text('No posted settlements'), findsOneWidget);
+    expect(find.text('Settlements'), findsOneWidget);
+    expect(find.text('None posted'), findsOneWidget);
     expect(find.byTooltip('View posted settlements'), findsOneWidget);
     expect(find.text('View posted settlements'), findsNothing);
     await tester.tap(find.byKey(const Key('home-wallet-privacy')));
     await tester.pumpAndSettle();
-    expect(find.text('Posted settlement summary'), findsNothing);
+    expect(find.text('Settlements'), findsNothing);
     expect(find.text('View posted settlements'), findsOneWidget);
   });
   testWidgets('Home keeps settled figures when the wallet fails', (tester) async {

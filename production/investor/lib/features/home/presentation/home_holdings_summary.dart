@@ -47,6 +47,9 @@ class HomeHoldingsSummary extends StatelessWidget {
                 )
                 .toString();
         final copy = InvestorStrings.of(context);
+        final none =
+            summary?.holdingCount == '0' ||
+            (summary == null && !p.hasMore && p.items.isEmpty);
         final title = summary == null
             ? (p.hasMore
                   ? copy.portfolioLoadedPage
@@ -76,7 +79,8 @@ class HomeHoldingsSummary extends StatelessWidget {
               ShehnatMetricGroup(
                 inline: true,
                 items: [
-                  if (!hideAmounts)
+                  // "No recorded holdings" already says it.
+                  if (!hideAmounts && !(none && gross == '0'))
                     ShehnatDisplayValue(
                       copy.infoContributions,
                       usdFromCents(gross),
@@ -92,8 +96,7 @@ class HomeHoldingsSummary extends StatelessWidget {
               ),
               if (summary == null && p.hasMore)
                 Text(copy.partialSummaryMoreHoldingsAre),
-              if (summary?.holdingCount == '0' ||
-                  (summary == null && !p.hasMore && p.items.isEmpty))
+              if (none)
                 Text(copy.homeNoHoldings),
               for (final holding in active)
                 DetailReadLease(

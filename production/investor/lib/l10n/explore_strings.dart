@@ -88,7 +88,7 @@ mixin ExploreStrings {
   String get quantityLabel => 'Quantity';
   String get minimumContributionLabel => 'Minimum contribution';
   String get plannedAfterFullFunding => 'Planned, after full funding';
-  String get dealAmountLabel => 'Deal Amount (total planned trade cost)';
+  String get dealAmountLabel => 'Deal Amount';
   String cycleDaysValue(String days) => '$days days';
   String fundedPercent(String percent) => '$percent funded';
   String get cardFrom => 'From';

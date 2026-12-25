@@ -77,7 +77,7 @@ class HomeOpportunityCard extends StatelessWidget {
       ),
     );
     final rule = Divider(height: 1, color: t.line);
-    final dealAmount = 'USD ${usdAmountFromCents(listing.dealAmountCents)}';
+    final dealAmount = usdFromCents(listing.dealAmountCents);
     final strong = text.bodySmall?.copyWith(fontWeight: FontWeight.w700);
 
     return Material(

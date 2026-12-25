@@ -324,9 +324,9 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
               )
             else
               ShehnatDisplayValue(
-                copy.postedStatementTitle,
+                copy.homeSettlements,
                 switch (returns) {
-                  ReadReady<PostedReturnsSummary>() => copy.noPostedSettlements,
+                  ReadReady<PostedReturnsSummary>() => copy.homeNonePosted,
                   ReadFailed<PostedReturnsSummary>() => copy.homePostedUnavailable,
                   _ => copy.loading,
                 },

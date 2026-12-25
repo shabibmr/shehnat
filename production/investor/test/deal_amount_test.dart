@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show Key, ListView;
+import 'package:flutter/widgets.dart' show Key, ListView, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -23,8 +23,16 @@ void main() {
 
   testWidgets('home carousel card displays total deal cost', (tester) async {
     await start(tester, InvestorFixture());
-    expect(find.text(label, skipOffstage: false), findsOneWidget);
-    expect(find.text('USD 1,000.00', skipOffstage: false), findsOneWidget);
+    final card = find.byKey(
+      const ValueKey('home-listing-$fixtureListingId'),
+      skipOffstage: false,
+    );
+    for (final text in ['Deal Amount', r'$1,000.00']) {
+      expect(
+        find.descendant(of: card, matching: find.text(text), skipOffstage: false),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('opportunity detail keeps total deal cost in the overview', (tester) async {

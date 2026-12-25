@@ -16,6 +16,7 @@ import 'package:shehnat_investor/demo/demo_stores.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
@@ -233,6 +234,7 @@ void main() {
             }
             if (scenario == _HomeCase.empty) {
               expect(find.text(_copy.homeNoHoldings), findsOneWidget);
+              expect(find.text(_copy.infoContributions), findsNothing);
             }
             if (scenario == _HomeCase.active ||
                 scenario == _HomeCase.partial) {

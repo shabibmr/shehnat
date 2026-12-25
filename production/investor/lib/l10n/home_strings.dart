@@ -28,6 +28,9 @@ mixin HomeStrings {
   String get yourShipments => 'Your shipments';
   String get availableUsd => 'Available · USD';
   String homeHiName(String name) => 'Hi, $name';
+  String get homeSettlements => 'Settlements';
+  String get homeNonePosted => 'None posted';
+  String get homePostedUnavailable => 'Unavailable';
   String get homeHoldings => 'In active shipments';
   String get homeHoldingsPartial => 'In active shipments (loaded)';
 }
