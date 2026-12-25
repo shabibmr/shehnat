@@ -207,11 +207,21 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                             ),
                           ),
                           if (showArt)
-                            const InvestorDecorativeMotion(
-                              child: InvestorHeroArt(
-                                InvestorIllustration.wallet,
-                                key: Key('home-wallet-art'),
-                                size: 96,
+                            // Cream sets the green wallet off the green card.
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Color(0xFFF6F0DF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Padding(
+                                padding: EdgeInsets.all(ShehnatSpace.space1),
+                                child: InvestorDecorativeMotion(
+                                  child: InvestorHeroArt(
+                                    InvestorIllustration.wallet,
+                                    key: Key('home-wallet-art'),
+                                    size: 96,
+                                  ),
+                                ),
                               ),
                             ),
                         ],
