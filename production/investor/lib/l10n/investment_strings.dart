@@ -4,6 +4,10 @@ import 'common_strings.dart';
 
 /// Copy used only by the investment screens.
 mixin InvestmentStrings on CommonStrings {
+  String get holdingTabOverview => 'Overview';
+  String get holdingTabTracking => 'Tracking';
+  String get holdingTabFinancials => 'Financials';
+  String get holdingTabPayouts => 'Payouts';
   String get calculatorTitle => 'Investment calculator';
   String get calculatorAmount => 'Your preferred investment';
   String get calculatorExpected => 'Expected trade';

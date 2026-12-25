@@ -23,10 +23,10 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 
 import '../data/equity_capital.dart';
 import '../data/equity_history_selection.dart';
@@ -64,13 +64,12 @@ class EquityPage extends StatelessWidget {
           }
         },
         child: BlocBuilder<ReadBloc<EquityAccess>, ReadState<EquityAccess>>(
-          builder: (context, state) => ScaffoldPage(
-            screenId: 'EQ-01',
-            illustration: ShehnatArt.portfolio,
+          builder: (context, state) => JourneyPage(
+            id: 'EQ-01',
             title: strings.equityTitle,
-            purpose: strings.equityAccountPurpose,
-            layout: InvestorPageLayout.detail,
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               if (state is ReadLoading<EquityAccess>) const InvestorLoading(),
               if (state is ReadFailed<EquityAccess>)
                 InvestorNotice(
@@ -102,6 +101,7 @@ class EquityPage extends StatelessWidget {
                 ),
               ),
             ],
+            ),
           ),
         ),
       ),
@@ -126,26 +126,29 @@ class _NoEquityAccess extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = InvestorStrings.of(context);
     final access = context.watch<AccessBloc>().state;
-    return ScaffoldPage(
-      screenId: screenId,
-      illustration: illustration,
+    return JourneyPage(
+      id: screenId,
       title: title,
-      purpose: switch (access) {
-        AccessLoading() => strings.equityAccessChecking,
-        AccessUnavailable() => strings.equityAccessUnknown,
-        AccessReady() => strings.equityAccessRequired,
-      },
-      children: [
-        if (access is AccessLoading) const InvestorLoading(),
-        if (access is AccessReady)
-          InvestorNotice(message: strings.equityNoAccess),
-        if (access is AccessUnavailable)
-          ScreenButton(
-            label: strings.equityRefreshAccess,
-            onPressed: () =>
-                context.read<AccessBloc>().add(const AccessRefreshRequested()),
-          ),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(switch (access) {
+            AccessLoading() => strings.equityAccessChecking,
+            AccessUnavailable() => strings.equityAccessUnknown,
+            AccessReady() => strings.equityAccessRequired,
+          }),
+          const SizedBox(height: ShehnatSpace.space2),
+          if (access is AccessLoading) const InvestorLoading(),
+          if (access is AccessReady)
+            InvestorNotice(message: strings.equityNoAccess),
+          if (access is AccessUnavailable)
+            ScreenButton(
+              label: strings.equityRefreshAccess,
+              onPressed: () =>
+                  context.read<AccessBloc>().add(const AccessRefreshRequested()),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -230,13 +233,12 @@ class TreasuryProfitPage extends StatelessWidget {
         () => access.add(const AccessRefreshRequested()),
       )..load(),
       child: BlocBuilder<_StatementCubit, _StatementState>(
-        builder: (context, state) => ScaffoldPage(
-          screenId: 'EQ-07',
-          illustration: ShehnatArt.documents,
+        builder: (context, state) => JourneyPage(
+          id: 'EQ-07',
           title: strings.equityTreasuryTitle,
-          purpose: strings.equityTreasuryPurpose,
-          layout: InvestorPageLayout.detail,
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             if (state.busy) const InvestorLoading(),
             if (state.error != null)
               InvestorNotice(
@@ -267,6 +269,7 @@ class TreasuryProfitPage extends StatelessWidget {
                   : () => context.read<_StatementCubit>().load(),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -484,13 +487,12 @@ class EquityCapitalPage extends StatelessWidget {
         () => access.add(const AccessRefreshRequested()),
       )..load(),
       child: BlocBuilder<_CapitalCubit, _CapitalState>(
-        builder: (context, state) => ScaffoldPage(
-          screenId: 'EQ-04',
-          illustration: ShehnatArt.bank,
+        builder: (context, state) => JourneyPage(
+          id: 'EQ-04',
           title: strings.equityCapitalTitle,
-          purpose: strings.equityCapitalPurpose,
-          layout: InvestorPageLayout.detail,
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             if (state.busy) const InvestorLoading(),
             if (state.error != null)
               InvestorNotice(
@@ -560,6 +562,7 @@ class EquityCapitalPage extends StatelessWidget {
                   : () => context.read<_CapitalCubit>().load(),
             ),
           ],
+          ),
         ),
       ),
     );

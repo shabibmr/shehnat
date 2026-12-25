@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show ReadContext, WatchContext;
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_summary_header.dart';
 
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
@@ -38,7 +38,7 @@ class WalletPage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        HomeWalletOverview(key: ObjectKey(c.watch<FinancialScope>())),
+        WalletSummaryHeader(key: ObjectKey(c.watch<FinancialScope>())),
         const SizedBox(height: ShehnatSpace.space5),
         ShehnatSectionHeader(
           title: InvestorStrings.of(c).walletTransactionHistory,

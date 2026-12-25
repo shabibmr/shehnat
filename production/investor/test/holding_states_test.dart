@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show Key;
 import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'dart:convert';
 
@@ -62,6 +63,16 @@ void main() {
       router.go(_route);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expectMetric(
+        tester,
+        'Recorded refunds',
+        name == 'cancelled and refunded' ? r'$50.00' : r'$0.00',
+        count: 1,
+      );
+      final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+      await tester.ensureVisible(payoutsTab);
+      await tester.tap(payoutsTab);
+      await tester.pumpAndSettle();
 
       final pending = find.text('Pending settlement', skipOffstage: false);
       final none = find.text(
@@ -100,12 +111,6 @@ void main() {
             findsNothing,
           );
       }
-      expectMetric(
-        tester,
-        'Recorded refunds',
-        name == 'cancelled and refunded' ? r'$50.00' : r'$0.00',
-        count: 1,
-      );
     });
   }
 

@@ -224,6 +224,8 @@ void main() {
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
+      await tester.pumpAndSettle();
       await reveal(tester, find.text('Collection status · Fully paid'));
       expect(find.text('Collection closed · No'), findsOneWidget);
       expectMetric(
@@ -277,6 +279,8 @@ void main() {
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
+      await tester.pumpAndSettle();
       await reveal(tester, find.text('Collection status · Written off'));
       expect(find.text('Collection closed · Yes'), findsOneWidget);
       expectMetric(tester, 'Recorded shipment receipts', r'$0.00', count: 1);
@@ -313,6 +317,8 @@ void main() {
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
+      await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment schedule'));
       expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
       expect(find.text('Effective planned cycle · 45 days'), findsOneWidget);
@@ -344,6 +350,8 @@ void main() {
         };
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment schedule'));
       expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
@@ -378,6 +386,8 @@ void main() {
     final router = await start(tester, f);
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('holding-tab-tracking')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Shipment schedule'));
     expect(find.text('The shipment schedule was updated.'), findsNothing);
     expect(find.textContaining('shipment schedule is overdue'), findsNothing);
@@ -403,6 +413,8 @@ void main() {
         findsOneWidget,
       );
       router.go('/portfolio/$fixtureListingId');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment progress'));
       router.go('/wallet');

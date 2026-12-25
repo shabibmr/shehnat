@@ -137,6 +137,12 @@ Finder get _retry => find.text('Try again');
 
 /// The opportunity page keeps the record behind its row; a holding shows it.
 Future<void> _open(WidgetTester tester) async {
+  final trackingTab = find.byKey(const Key('holding-tab-tracking'));
+  if (trackingTab.evaluate().isNotEmpty) {
+    await tester.tap(trackingTab);
+    await tester.pumpAndSettle();
+    return;
+  }
   final row = find.text('Shipment tracking').hitTestable();
   if (row.evaluate().isEmpty ||
       find.byType(ShipmentMilestoneTimeline).evaluate().isNotEmpty) {
@@ -191,6 +197,11 @@ void main() {
         final router = await _start(tester, p.fixture);
         router.go(location);
         await _settle(tester);
+        final tab = find.byKey(const Key('holding-tab-tracking'));
+        if (tab.evaluate().isNotEmpty) {
+          await tester.tap(tab);
+          await _settle(tester);
+        }
         expect(find.byType(InvestorLoading), findsWidgets);
         expect(find.byType(ShipmentMilestoneTimeline), findsNothing);
         response.complete(_progress([]));
@@ -261,6 +272,11 @@ void main() {
         final router = await _start(tester, p.fixture);
         router.go(location);
         await _settle(tester);
+        final firstTab = find.byKey(const Key('holding-tab-tracking'));
+        if (firstTab.evaluate().isNotEmpty) {
+          await tester.tap(firstTab);
+          await _settle(tester);
+        }
         await _go(tester, router, root);
         late.complete(_progress([_shipment(1, 'Stale consignment')]));
         await tester.pumpAndSettle();
@@ -275,6 +291,7 @@ void main() {
         final p = _Progress();
         final router = await _start(tester, p.fixture);
         await _go(tester, router, location);
+        await _open(tester);
         unawaited(router.push('/shipments/$fixtureListingId'));
         await tester.pumpAndSettle();
         router.pop();
@@ -289,6 +306,7 @@ void main() {
         p.requests.clear();
         await _go(tester, router, root);
         await _go(tester, router, location);
+        await _open(tester);
         expect(p.versions, [version]);
       });
 
@@ -325,6 +343,7 @@ void main() {
     var owner = 'first';
     final p = _Progress((_) => _progress([_shipment(1, 'Seen by $owner')]));
     await _go(tester, await _start(tester, p.fixture), _pinned);
+    await _open(tester);
     expect(find.text('Seen by first'), findsOneWidget);
     final auth = tester.element(find.byType(Scaffold).last).read<AuthBloc>();
     owner = 'signed out';
@@ -338,6 +357,7 @@ void main() {
       GoRouter.of(tester.element(find.byType(Scaffold).last)),
       _pinned,
     );
+    await _open(tester);
     expect(find.text('Seen by second'), findsOneWidget);
     expect(find.text('Seen by first'), findsNothing);
   });
@@ -345,6 +365,7 @@ void main() {
   testWidgets('a pinned holding never shows another revision', (tester) async {
     final p = _Progress((_) => _progress(_two, version: 'version-2'));
     await _go(tester, await _start(tester, p.fixture), _pinned);
+    await _open(tester);
     expect(p.versions, ['version-1']);
     expect(find.byType(ShipmentMilestoneTimeline), findsNothing);
     expect(find.text('First consignment'), findsNothing);
@@ -376,6 +397,7 @@ void main() {
     expect(p.requests, isEmpty);
     holding.complete();
     await tester.pumpAndSettle();
+    await _open(tester);
     expect(p.versions, ['version-1']);
     expect(find.text('Held revision'), findsOneWidget);
     expect(find.text('Newer revision'), findsNothing);
@@ -392,6 +414,7 @@ void main() {
     expect(find.text('Shipment 2 · Goods purchased'), findsOneWidget);
     await _go(tester, router, '/portfolio');
     await _go(tester, router, _pinned);
+    await _open(tester);
     expect(
       find.text('Current approved listing stage · Loaded'),
       findsOneWidget,
@@ -444,6 +467,7 @@ void main() {
       expect(find.textContaining('Goods sold'), findsNothing);
       expect(p.requests, isEmpty, reason: 'a card reads no progress');
       await _go(tester, router, _pinned);
+      await _open(tester);
       expect(find.text('Shipment stage · $label'), findsOneWidget);
       expect(
         find.text('Current approved listing stage · $label'),
@@ -474,6 +498,7 @@ void main() {
     failing = false;
     await tester.tap(_retry);
     await tester.pumpAndSettle();
+    await _open(tester);
     expect(find.text('Shipment progress'), findsOneWidget);
     expect(_timelineNumbers(tester), [1, 2]);
   });
@@ -535,6 +560,8 @@ void main() {
       if (location.startsWith('/shipments/')) {
         await tester.tap(find.text('Shipment tracking').hitTestable());
         await _settle(tester);
+      } else {
+        await _open(tester);
       }
       expect(_timelineNumbers(tester), [1], reason: location);
       expect(

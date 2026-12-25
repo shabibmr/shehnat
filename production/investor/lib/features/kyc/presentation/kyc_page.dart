@@ -2,7 +2,6 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:shehnat_investor/features/documents/pick_file.dart';
@@ -12,6 +11,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/router/screens.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/registration/registration_state.dart';
 import '../data/kyc_repository.dart';
@@ -147,7 +147,7 @@ class _KycFormState extends State<_KycForm> {
       final review=state.review;
       final countries=snapshot?.countries??const <KycCountry>[];
       final ids=countries.map((c)=>c.id).toSet();
-      return ScaffoldPage(illustration:ShehnatArt.verification,layout:InvestorPageLayout.detailedForm,screenId:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),purpose:InvestorStrings.of(context).screenPurpose(screen.id),children:[
+      return JourneyPage(id:screen.id,title:InvestorStrings.of(context).screenTitle(screen.id),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         if(state.busy||_picking)const InvestorLoading(showLabel:false),
         if(state.requiresReload)InvestorNotice(message:InvestorStrings.of(context).kycRecoveryGuide,tone:ShehnatCalloutTone.attention),
         if(state.error!=null)Padding(key:_errorKey,padding:const EdgeInsets.only(bottom:ShehnatSpace.space2),
@@ -240,6 +240,6 @@ class _KycFormState extends State<_KycForm> {
           ScreenButton(label:InvestorStrings.of(context).submitIdentityVerification,illustration:ShehnatArt.documents,onPressed:enabled?()=>context.read<KycBloc>().add(const KycSubmit()):null),
         ],
         ScreenButton(label:InvestorStrings.of(context).refreshVerificationStatus,variant:ShehnatButtonVariant.secondary,onPressed:state.busy||_picking||!widget.isCurrent()?null:()=>context.read<KycBloc>().add(const KycLoad())),
-      ]);
+      ]));
     });
 }

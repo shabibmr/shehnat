@@ -1,7 +1,6 @@
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/withdrawal_page.dart';
 export 'package:shehnat_investor/features/withdrawal/presentation/bank_accounts_page.dart';
@@ -62,13 +61,12 @@ class _KycStatusView extends StatelessWidget {
   Widget build(BuildContext context) {
     final screen = screenById('REG-12');
 
-    return ScaffoldPage(
-      screenId: screen.id,
-      illustration: ShehnatArt.documents,
-      layout: InvestorPageLayout.detail,
+    return JourneyPage(
+      id: screen.id,
       title: InvestorStrings.of(context).screenTitle(screen.id),
-      purpose: InvestorStrings.of(context).screenPurpose(screen.id),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         BlocBuilder<
           ReadBloc<RegistrationStates>,
           ReadState<RegistrationStates>
@@ -139,6 +137,7 @@ class _KycStatusView extends StatelessWidget {
           },
         ),
       ],
+      ),
     );
   }
 }
@@ -169,57 +168,90 @@ class ProfilePage extends StatelessWidget {
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: ShehnatSpace.space3,
         children: [
-          if (signedIn) const ProfileName(),
-          ProfileRow(
-            icon: access is AccessReady && access.party.kycStatus == 'approved'
-                ? Icons.check_circle_outline
-                : Icons.info_outline,
-            label: access is AccessReady
-                ? copy.identityVerification(
-                    registrationStatusLabel(access.party.kycStatus),
-                  )
-                : access is AccessLoading
-                ? copy.loadingVerificationStatus
-                : copy.verificationStatusUnavailable,
-            onTap: () => context.push('/kyc/status'),
-          ),
-          if (access is! AccessReady && access is! AccessLoading)
-            ScreenButton(
-              label: copy.retry,
-              variant: ShehnatButtonVariant.secondary,
-              onPressed: () => context.read<AccessBloc>().add(
-                const AccessRefreshRequested(),
+          Material(
+            color: ShehnatTokens.of(context).surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(ShehnatRadius.card),
+              side: BorderSide(color: ShehnatTokens.of(context).line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (signedIn) const ProfileName(),
+                  ProfileRow(
+                    icon: access is AccessReady &&
+                            access.party.kycStatus == 'approved'
+                        ? Icons.check_circle_outline
+                        : Icons.info_outline,
+                    label: access is AccessReady
+                        ? copy.identityVerification(
+                            registrationStatusLabel(access.party.kycStatus),
+                          )
+                        : access is AccessLoading
+                        ? copy.loadingVerificationStatus
+                        : copy.verificationStatusUnavailable,
+                    onTap: () => context.push('/kyc/status'),
+                  ),
+                  if (access is! AccessReady && access is! AccessLoading)
+                    ScreenButton(
+                      label: copy.retry,
+                      variant: ShehnatButtonVariant.secondary,
+                      onPressed: () => context.read<AccessBloc>().add(
+                        const AccessRefreshRequested(),
+                      ),
+                    ),
+                ],
               ),
             ),
-          if (signedIn) const PersonalDetails(),
-          if (access.canOpenWalletCommands)
-            ProfileRow(
-              label: copy.bankAccounts,
-              onTap: () => context.push('/profile/bank-accounts'),
+          ),
+          Material(
+            color: ShehnatTokens.of(context).surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(ShehnatRadius.card),
+              side: BorderSide(color: ShehnatTokens.of(context).line),
             ),
-          ProfileRow(
-            label: copy.myDocuments,
-            onTap: () => context.push('/profile/documents'),
-          ),
-          ProfileRow(
-            label: copy.kycDocuments,
-            onTap: () => context.push('/kyc'),
-          ),
-          if (access.canAccessEquity)
-            ProfileRow(
-              label: copy.screenTitle('EQ-01'),
-              onTap: () => context.push('/profile/equity'),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (signedIn) const PersonalDetails(),
+                  if (access.canOpenWalletCommands)
+                    ProfileRow(
+                      label: copy.bankAccounts,
+                      onTap: () => context.push('/profile/bank-accounts'),
+                    ),
+                  ProfileRow(
+                    label: copy.myDocuments,
+                    onTap: () => context.push('/profile/documents'),
+                  ),
+                  ProfileRow(
+                    label: copy.kycDocuments,
+                    onTap: () => context.push('/kyc'),
+                  ),
+                  if (access.canAccessEquity)
+                    ProfileRow(
+                      label: copy.screenTitle('EQ-01'),
+                      onTap: () => context.push('/profile/equity'),
+                    ),
+                  ProfileRow(
+                    label: copy.screenTitle('PROF-04'),
+                    onTap: () => context.push('/profile/activity'),
+                  ),
+                  ProfileRow(
+                    label: copy.notifications,
+                    onTap: () => context.push('/profile/notifications'),
+                  ),
+                ],
+              ),
             ),
-          ProfileRow(
-            label: copy.screenTitle('PROF-04'),
-            onTap: () => context.push('/profile/activity'),
           ),
-          ProfileRow(
-            label: copy.notifications,
-            onTap: () => context.push('/profile/notifications'),
-          ),
-          const SizedBox(height: ShehnatSpace.space5),
           if (demo != null || entry != null)
             Material(
               type: MaterialType.transparency,
