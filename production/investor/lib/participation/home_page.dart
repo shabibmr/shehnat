@@ -123,7 +123,6 @@ class _HomePageState extends State<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ...account,
-                sectionGap,
                 const HomeOpportunities(),
                 sectionGap,
                 ...history,
@@ -138,7 +137,7 @@ class _HomePageState extends State<HomePage> {
                 width: 400,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [...account, sectionGap, ...history],
+                  children: [...account, ...history],
                 ),
               ),
               const Expanded(child: HomeOpportunities(grid: true)),

@@ -2,10 +2,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
@@ -13,7 +16,8 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 /// Home previews a few active holdings; Investments lists them all.
 const homePreviewHoldings = 2;
 
-/// Recorded contributions and the first active holdings.
+/// Recorded contributions and the first active holdings. Takes no space when
+/// nothing is held, so it carries its own gap below.
 class HomeHoldingsSummary extends StatelessWidget {
   const HomeHoldingsSummary({super.key, required this.hideAmounts});
   final bool hideAmounts;
@@ -21,6 +25,23 @@ class HomeHoldingsSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.watch<FinancialScope>();
+    return BlocBuilder<ReadBloc<PortfolioData>, ReadState<PortfolioData>>(
+      bloc: scope.portfolio,
+      builder: (context, state) =>
+          state is ReadReady<PortfolioData> && _nothingHeld(state.value)
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _panel(context, scope),
+            ),
+    );
+  }
+
+  bool _nothingHeld(PortfolioData p) =>
+      p.summary?.holdingCount == '0' ||
+      (p.summary == null && !p.hasMore && p.items.isEmpty);
+
+  Widget _panel(BuildContext context, FinancialScope scope) {
     return InvestorReadView(
       quietForKyc: true,
       bloc: scope.portfolio,
@@ -47,9 +68,6 @@ class HomeHoldingsSummary extends StatelessWidget {
                 )
                 .toString();
         final copy = InvestorStrings.of(context);
-        final none =
-            summary?.holdingCount == '0' ||
-            (summary == null && !p.hasMore && p.items.isEmpty);
         final title = summary == null
             ? (p.hasMore
                   ? copy.portfolioLoadedPage
@@ -79,8 +97,7 @@ class HomeHoldingsSummary extends StatelessWidget {
               ShehnatMetricGroup(
                 inline: true,
                 items: [
-                  // "No recorded holdings" already says it.
-                  if (!hideAmounts && !(none && gross == '0'))
+                  if (!hideAmounts)
                     ShehnatDisplayValue(
                       copy.infoContributions,
                       usdFromCents(gross),
@@ -96,8 +113,6 @@ class HomeHoldingsSummary extends StatelessWidget {
               ),
               if (summary == null && p.hasMore)
                 Text(copy.partialSummaryMoreHoldingsAre),
-              if (none)
-                Text(copy.homeNoHoldings),
               for (final holding in active)
                 DetailReadLease(
                   key: ValueKey((holding.id, holding.versionId)),

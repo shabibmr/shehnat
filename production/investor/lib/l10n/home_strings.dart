@@ -15,7 +15,6 @@ mixin HomeStrings {
   String get homeFundsUnavailable =>
       'New contributions are not available right now.';
   String get homeBalanceUnknown => 'Available balance could not be loaded';
-  String get homeNoHoldings => 'No recorded holdings.';
   String get homeLatestNotice => 'Most recent loaded notice';
   String get partialSummaryMoreHoldingsAre => 'Showing part of your holdings.';
   String get viewAllOpportunities => 'View all opportunities';

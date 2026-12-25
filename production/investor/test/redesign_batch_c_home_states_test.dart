@@ -233,7 +233,8 @@ void main() {
               }
             }
             if (scenario == _HomeCase.empty) {
-              expect(find.text(_copy.homeNoHoldings), findsOneWidget);
+              expect(find.text(_copy.yourShipments), findsNothing);
+              expect(find.text(_copy.viewAllHoldings), findsNothing);
               expect(find.text(_copy.infoContributions), findsNothing);
             }
             if (scenario == _HomeCase.active ||
@@ -241,7 +242,7 @@ void main() {
               final id = demo ? holding['id'] : fixtureListingId;
               expect(find.byKey(ValueKey('dashboard-operational-$id')),
                   findsOneWidget);
-              expect(find.text(_copy.homeNoHoldings), findsNothing);
+              expect(find.text(_copy.viewAllHoldings), findsOneWidget);
             }
             if (scenario == _HomeCase.partial) {
               expect(find.text(_copy.partialSummaryMoreHoldingsAre),
