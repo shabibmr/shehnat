@@ -27,7 +27,25 @@ class HomeOpportunities extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShehnatSectionHeader(title: copy.exploreOpportunities),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                copy.exploreOpportunities,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.go('/shipments'),
+              child: Text(copy.homeViewAll, semanticsLabel: copy.viewAllOpportunities),
+            ),
+          ],
+        ),
         const SizedBox(height: ShehnatSpace.space1),
         InvestorReadView(
           quietForKyc: true,
@@ -95,10 +113,6 @@ class HomeOpportunities extends StatelessWidget {
                     );
                   },
                 ),
-        ),
-        TextButton(
-          onPressed: () => context.go('/shipments'),
-          child: Text(copy.viewAllOpportunities),
         ),
       ],
     );

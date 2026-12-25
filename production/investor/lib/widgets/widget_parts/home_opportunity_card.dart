@@ -39,24 +39,10 @@ class HomeOpportunityCard extends StatelessWidget {
     final name = listing.name.endsWith(suffix)
         ? listing.name.substring(0, listing.name.length - suffix.length)
         : listing.name;
-    final title = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            name,
-            semanticsLabel: [name, ?categoryName].join(', '),
-            style: text.titleMedium?.copyWith(fontSize: 20, height: 1.4),
-          ),
-        ),
-        ?quantities,
-      ],
-    );
     final art = InvestorHeroArt(
       tradeIllustration(listing.name, categoryName),
       key: ValueKey('opportunity-card-art-${listing.id}'),
-      size: 220,
+      size: 142,
     );
     final share = shownQuantity(listing.investorProfitPct);
     final terms = Column(
@@ -132,123 +118,122 @@ class HomeOpportunityCard extends StatelessWidget {
         child: InkWell(
           key: ValueKey('home-listing-${listing.id}'),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Center(child: art),
-                if (largeText) ...[
-                  title,
-                  terms,
-                ] else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: ShehnatSpace.space1,
-                    children: [
-                      Expanded(flex: 2, child: title),
-                      Expanded(child: terms),
-                    ],
-                  ),
-                Column(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HomeMaritimeHero(
+                artwork: art,
+                title: name,
+                semanticTitle: [name, ?categoryName].join(', '),
+                actionLabel: copy.viewOpportunity,
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (origin != null && destination != null)
-                      OpportunityJourney(
-                        origin: origin!,
-                        destination: destination!,
-                        progress: progress,
-                      )
-                    else ...[
-                      Text(
-                        copy.opportunityRouteUnavailable,
-                        style: text.bodySmall,
-                      ),
-                      progress,
-                    ],
-                    InvestorReadView(
-                      quietForKyc: true,
-                      bloc: funding,
-                      builder: (allocation) {
-                        final progress = allocation.progress;
-                        final status = fundingStatusLabel(
-                          copy,
-                          progress.status,
-                          progress.remainingCents,
-                        );
-                        if (fundingBasisPoints(
-                              progress.raisedCents,
-                              progress.targetCents,
-                            ) ==
-                            null) {
-                          return Text(
-                            copy.fundingProgressUnavailable,
-                            style: text.bodySmall,
-                          );
-                        }
-                        // Open is what the percentage already says.
-                        if (status == copy.fundingOpen) {
-                          return const SizedBox.shrink();
-                        }
-                        return Text(
-                          status,
-                          textAlign: TextAlign.center,
-                          style: text.bodySmall,
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                if (listing.shareholder.isShareholderListing)
-                  Text(copy.shareholderListing2),
-                if (listing.shareholder.depositWaived)
-                  Text(copy.depositWaived2),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
                   spacing: 12,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: ShehnatSpace.space1 / 2,
-                        children: [
-                          BlocBuilder<
-                            ReadBloc<CurrentFundingAllocation>,
-                            ReadState<CurrentFundingAllocation>
-                          >(
-                            bloc: funding,
-                            builder: (context, state) => Text(switch (state) {
-                              ReadReady(:final value) => copy.fundedOfDeal(
-                                usd(value.progress.raisedCents),
-                                usd(listing.dealAmountCents),
-                              ),
-                              // The deal amount is never hidden.
-                              _ => copy.dealAmountShort(
-                                usd(listing.dealAmountCents),
-                              ),
-                            }, style: text.labelLarge),
-                          ),
-                          if (listing.daysToStart(DateTime.now())
-                              case final days?)
-                            Text(
-                              copy.tradeStartEta(days),
-                              semanticsLabel: copy.tradeStartsIn(days),
-                              style: text.labelLarge,
-                            ),
-                        ],
-                      ),
+                    ?quantities,
+                    Align(
+                      alignment: largeText
+                          ? AlignmentDirectional.centerStart
+                          : AlignmentDirectional.centerEnd,
+                      child: terms,
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 28,
-                      color: t.primary,
-                      semanticLabel: copy.viewOpportunity,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (origin != null && destination != null)
+                          OpportunityJourney(
+                            origin: origin!,
+                            destination: destination!,
+                            progress: progress,
+                          )
+                        else ...[
+                          Text(
+                            copy.opportunityRouteUnavailable,
+                            style: text.bodySmall,
+                          ),
+                          progress,
+                        ],
+                        InvestorReadView(
+                          quietForKyc: true,
+                          bloc: funding,
+                          builder: (allocation) {
+                            final progress = allocation.progress;
+                            final status = fundingStatusLabel(
+                              copy,
+                              progress.status,
+                              progress.remainingCents,
+                            );
+                            if (fundingBasisPoints(
+                                  progress.raisedCents,
+                                  progress.targetCents,
+                                ) ==
+                                null) {
+                              return Text(
+                                copy.fundingProgressUnavailable,
+                                style: text.bodySmall,
+                              );
+                            }
+                            // Open is what the percentage already says.
+                            if (status == copy.fundingOpen) {
+                              return const SizedBox.shrink();
+                            }
+                            return Text(
+                              status,
+                              textAlign: TextAlign.center,
+                              style: text.bodySmall,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    if (listing.shareholder.isShareholderListing)
+                      Text(copy.shareholderListing2),
+                    if (listing.shareholder.depositWaived)
+                      Text(copy.depositWaived2),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: 12,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: ShehnatSpace.space1 / 2,
+                            children: [
+                              BlocBuilder<
+                                ReadBloc<CurrentFundingAllocation>,
+                                ReadState<CurrentFundingAllocation>
+                              >(
+                                bloc: funding,
+                                builder: (context, state) => Text(switch (state) {
+                                  ReadReady(:final value) => copy.fundedOfDeal(
+                                    usd(value.progress.raisedCents),
+                                    usd(listing.dealAmountCents),
+                                  ),
+                                  // The deal amount is never hidden.
+                                  _ => copy.dealAmountShort(
+                                    usd(listing.dealAmountCents),
+                                  ),
+                                }, style: text.labelLarge),
+                              ),
+                              if (listing.daysToStart(DateTime.now())
+                                  case final days?)
+                                Text(
+                                  copy.tradeStartEta(days),
+                                  semanticsLabel: copy.tradeStartsIn(days),
+                                  style: text.labelLarge,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

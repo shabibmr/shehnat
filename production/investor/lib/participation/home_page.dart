@@ -66,7 +66,10 @@ class _HomePageState extends State<HomePage> {
     return JourneyPage(
       id: 'DASH-01',
       title: InvestorStrings.of(c).homeBrand,
-      header: const HomeGreeting(),
+      header: const HomeBrandHeader(),
+      backgroundColor: Theme.of(c).brightness == Brightness.light
+          ? const Color(0xFFF9F4EB)
+          : null,
       actions: const [HomeNotificationBell()],
       pullToRefresh: true,
       refresh: () {
@@ -83,9 +86,11 @@ class _HomePageState extends State<HomePage> {
           }
         }
       },
-      child: _underLogo(c, LayoutBuilder(
+      child: LayoutBuilder(
         builder: (context, bounds) {
           final account = <Widget>[
+            const HomeGreeting(),
+            sectionGap,
             HomeWalletOverview(
               key: ObjectKey(scope),
               hideAmounts: _hideAmounts,
@@ -141,26 +146,8 @@ class _HomePageState extends State<HomePage> {
             ],
           );
         },
-      )),
+      ),
     );
   }
 
-  Widget _underLogo(BuildContext context, Widget page) {
-    Widget logo = Image.asset(
-      'assets/images/logo.png',
-      package: 'shehnat_ui',
-      width: 140,
-      height: 140,
-      semanticLabel: 'Shehnat Halal Investments',
-    );
-    // The lockup is dark green, so a dark page needs a light plate under it.
-    if (Theme.of(context).brightness == Brightness.dark) {
-      logo = ColoredBox(color: Colors.white, child: logo);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: ShehnatSpace.space1,
-      children: [Center(child: logo), page],
-    );
-  }
 }
