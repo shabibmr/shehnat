@@ -22,6 +22,10 @@ mixin HomeStrings {
   String get newApprovedOpportunitiesWillAppear =>
       'New approved opportunities will appear here.';
   String get homeBrand => 'SHEHNAT';
+  String get homeBrandTagline => 'HALAL INVESTMENTS';
+  String get homeJourneySubtitle => 'Your investment journey';
+  String get homeWalletBalance => 'Wallet balance';
+  String get homeViewAll => 'View all';
   String get homeHi => 'Hi';
   String get yourShipments => 'Your shipments';
   String homeHiName(String name) => 'Hi, $name';

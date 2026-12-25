@@ -12,10 +12,12 @@ class JourneyPage extends StatelessWidget {
     this.actions = const [],
     this.emerald = false,
     this.header,
+    this.backgroundColor,
   });
 
   /// A two-line heading shown in the app bar in place of [title].
   final Widget? header;
+  final Color? backgroundColor;
 
   /// Deep-emerald app bar for the two showcase screens.
   final bool emerald;
@@ -30,11 +32,13 @@ class JourneyPage extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Scaffold(
     key: Key('screen-$id'),
+    backgroundColor: backgroundColor,
     appBar: AppBar(
       toolbarHeight: header == null
           ? null
           : MediaQuery.textScalerOf(c).scale(52) + 16,
-      backgroundColor: emerald ? ShehnatTokens.of(c).signatureBg : null,
+      backgroundColor: emerald ? ShehnatTokens.of(c).signatureBg : backgroundColor,
+      surfaceTintColor: backgroundColor == null ? null : Colors.transparent,
       foregroundColor: emerald ? ShehnatTokens.of(c).signatureInk : null,
       iconTheme: emerald
           ? IconThemeData(color: ShehnatTokens.of(c).signatureAccent)

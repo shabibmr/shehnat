@@ -35,18 +35,22 @@ void main(){
     addTearDown(tester.view.resetDevicePixelRatio);
     final fixture = InvestorFixture();
     await start(tester, fixture);
-    final art = find.byKey(const Key('home-wallet-art'));
-    expect(art, findsOneWidget);
-    expect(tester.widget<InvestorHeroArt>(art).illustration,
-      InvestorIllustration.wallet);
+    final wave = find.byKey(const Key('home-wallet-waves'));
+    expect(wave, findsOneWidget);
+    expect(find.byKey(const Key('home-brand-header')), findsOneWidget);
+    expect(find.text('Wallet balance'), findsOneWidget);
+    expect(find.text('Your investment journey'), findsOneWidget);
     final toggle = find.byKey(const Key('home-wallet-privacy'));
     final panel = find.byType(HomeWalletOverview);
     final corner = tester.getTopRight(panel);
     expect((tester.getTopRight(toggle) - corner).distance, lessThan(8));
-    final artAt = tester.getRect(art);
+    final balance = find.descendant(of: panel, matching: find.text(r'$1,000.00'));
+    expect(balance, findsOneWidget);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(tester.getRect(art), artAt);
+    expect(wave, findsOneWidget);
+    final hidden = find.byKey(const Key('home-wallet-hidden'));
+    expect(hidden, findsOneWidget);
     // Nothing is written in its place; only screen readers are told.
     expect(find.descendant(of: panel, matching: find.textContaining('hidden')), findsNothing);
     expect(find.descendant(of: panel, matching: find.textContaining(r'$')), findsNothing);
@@ -87,6 +91,8 @@ void main(){
     expect(journey.destination, 'United Arab Emirates');
     Finder inCard(Finder matching) =>
         find.descendant(of: card, matching: matching);
+    expect(inCard(find.byKey(const Key('home-maritime-hero'))), findsOneWidget);
+    expect(inCard(find.text('View opportunity')), findsOneWidget);
     expect(inCard(find.text('UAE')), findsOneWidget);
     expect(inCard(find.text('60%')), findsOneWidget);
     expect(inCard(find.text('45 days')), findsOneWidget);
