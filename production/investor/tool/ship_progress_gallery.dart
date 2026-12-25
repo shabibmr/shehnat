@@ -21,6 +21,7 @@ class _ShipProgressGalleryState extends State<ShipProgressGallery> {
   static const _samples = <String, int?>{
     '0%': 0,
     '41.05%': 4105,
+    '75%': 7500,
     '100%': 10000,
     'Missing': null,
     'Below range': -1,
@@ -42,9 +43,10 @@ class _ShipProgressGalleryState extends State<ShipProgressGallery> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final direction = _rtl ? TextDirection.rtl : TextDirection.ltr;
-    final size = _compact ? 24.0 : 40.0;
+    final size = _compact ? 24.0 : 44.0;
+    final theme = shehnatTheme(mint: _mint);
     return Theme(
-      data: shehnatTheme(mint: _mint),
+      data: theme,
       child: MediaQuery(
         data: media.copyWith(
           disableAnimations: media.disableAnimations || _reducedMotion,
@@ -59,37 +61,34 @@ class _ShipProgressGalleryState extends State<ShipProgressGallery> {
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    const Text('Funding progress · Synthetic data'),
-                    TickerMode(
-                      enabled: _tickers,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: _compact ? 144 : double.infinity,
-                            child: ShehnatShipProgressIndicator(
-                              basisPoints: _points,
-                              label: _rtl ? 'تقدم التمويل' : 'Funding progress',
-                              unavailableLabel: _rtl
-                                  ? 'غير متاح'
-                                  : 'Unavailable',
-                              animate: _animate,
-                              showLabel: _showLabel,
-                              shipSize: size,
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                        child: TickerMode(
+                          enabled: _tickers,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: SizedBox(
+                              width: _compact ? 144 : double.infinity,
+                              child: ShehnatShipProgressIndicator(
+                                basisPoints: _points,
+                                label: _rtl
+                                    ? 'تقدم التمويل'
+                                    : 'Funding progress',
+                                unavailableLabel: _rtl
+                                    ? 'غير متاح'
+                                    : 'Unavailable',
+                                animate: _animate,
+                                showLabel: _showLabel,
+                                shipSize: size,
+                              ),
                             ),
                           ),
-                          const Divider(),
-                          const Text('Indeterminate'),
-                          SizedBox(
-                            width: _compact ? 144 : double.infinity,
-                            child: ShehnatShipProgressIndicator.indeterminate(
-                              label: _rtl ? 'جارٍ التحميل' : 'Loading',
-                              animate: _animate,
-                              showLabel: _showLabel,
-                              shipSize: size,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                     Slider(
@@ -111,6 +110,24 @@ class _ShipProgressGalleryState extends State<ShipProgressGallery> {
                                 setState(() => _points = sample.value),
                           ),
                       ],
+                    ),
+                    const Divider(),
+                    TickerMode(
+                      enabled: _tickers,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SizedBox(
+                          width: _compact ? 144 : double.infinity,
+                          child: ShehnatShipProgressIndicator.indeterminate(
+                            label: _rtl
+                                ? 'جارٍ التحميل'
+                                : 'Waiting for progress',
+                            animate: _animate,
+                            showLabel: _showLabel,
+                            shipSize: size,
+                          ),
+                        ),
+                      ),
                     ),
                     const Divider(),
                     const Text('Loading transition'),

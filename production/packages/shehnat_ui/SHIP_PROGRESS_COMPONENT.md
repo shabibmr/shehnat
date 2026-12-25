@@ -31,8 +31,9 @@ Focused test: `flutter test test/shehnat_ship_progress_indicator_test.dart`.
 ### Gallery walkthrough
 
 1. Select **0%**, **41.05%**, or **100%**, or scrub the slider. At 41.05%,
-   the water and ship animate while the value stays fixed. At 100%, motion
-   stops. **Missing**, **Below range**, and **Above range** show Unavailable.
+   the two wave layers, wake and ship animate while the value stays fixed.
+   Select **75%** to see the ship pull the water forward. At **100%**, it
+   settles at the destination. **Missing**, **Below range**, and **Above range** show Unavailable.
 2. Watch the indeterminate ship carry a short segment back and forth without
    a percentage. Try the compact size, Mint theme, and Arabic RTL controls.
 3. Hide the indicator labels, then disable widget animation, pause the
