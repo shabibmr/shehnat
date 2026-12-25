@@ -20,6 +20,13 @@ class HomeGreeting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        Text(
+          copy.homeBrand,
+          style: theme.labelLarge?.copyWith(
+            color: ShehnatTokens.of(context).primary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         Semantics(
           header: true,
           child: ShehnatFitText(
