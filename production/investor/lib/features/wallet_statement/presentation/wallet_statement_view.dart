@@ -1,6 +1,5 @@
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/money.dart';
 
@@ -25,7 +24,6 @@ import 'statement_totals_panel.dart';
 
 // Shareable widgets each live in a separately named part file.
 part 'widget_parts/wallet_statement_view.dart';
-part 'widget_parts/recent_wallet_activity_view.dart';
 
 class _WalletStatementViewState extends State<WalletStatementView> {
   late final _from = TextEditingController(

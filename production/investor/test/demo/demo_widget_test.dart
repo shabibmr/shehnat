@@ -161,6 +161,8 @@ void main() {
     expect(saved.state['displayName'], 'Amina Khan');
     expect(saved.list('banks').first['holder'], 'Amina Khan');
     await go(tester, '/profile');
+    await tester.tap(find.text('Personal details'));
+    await settle(tester);
     expect(find.text('+971501112233'), findsOneWidget);
     expect(find.textContaining('Sara'), findsNothing);
     expect(find.textContaining('1990-04-12'), findsNothing);

@@ -57,8 +57,6 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoRecordedDistribution => 'Posted shareholder distribution';
   String get infoEquityRecordedAt => 'Recorded at';
   String get infoNotProvided => 'Not provided';
-  String get infoVerifiedIdentity => 'Recorded identity information';
-  String get infoProfileName => 'Profile display name';
   String get infoApplicationStatus => 'Application status';
   String get infoIdentitySection => 'Identity and contact information';
   String get infoResidenceSection => 'Residential and financial background';
@@ -80,12 +78,10 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoNoticeReadAt => 'Read at';
   String get infoNoticeState => 'Read status';
   String get infoDocumentCreatedAt => 'Created at';
-  String get infoActivityFilters => 'Activity sources';
-  String get infoAllActivity => 'All activity';
-  String get infoPostedWallet => 'Posted wallet';
-  String get infoTopUpRequests => 'Top-up requests';
-  String get infoWithdrawalRequests => 'Withdrawal requests';
-  String get infoInboxDeliveries => 'Inbox deliveries';
-  String infoRecentEventsShown(int visible, int loaded) => '$visible of $loaded recent events shown';
+  String get infoAllActivity => 'All';
+  String get infoPostedWallet => 'Wallet';
+  String get infoTopUpRequests => 'Top-ups';
+  String get infoWithdrawalRequests => 'Withdrawals';
+  String get infoInboxDeliveries => 'Messages';
   String get infoParticipationIdentityUnavailable => 'Unable to confirm the current account and listing. Refresh before continuing.';
 }

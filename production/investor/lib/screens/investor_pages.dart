@@ -1,6 +1,3 @@
-import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
-import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
-import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -14,7 +11,14 @@ export 'package:shehnat_investor/features/notifications/presentation/notificatio
 export 'package:shehnat_investor/features/documents/presentation/document_inventory_page.dart';
 export 'package:shehnat_investor/features/equity/presentation/equity_pages.dart';
 import 'package:shehnat_investor/demo/demo_controls.dart';
+import 'package:shehnat_investor/features/profile/presentation/bloc/profile_bloc.dart';
+import 'package:shehnat_investor/features/profile/presentation/bloc/profile_event.dart';
+import 'package:shehnat_investor/features/profile/presentation/personal_details.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
+import 'package:shehnat_investor/features/profile/presentation/profile_name.dart';
+import 'package:shehnat_investor/features/profile/presentation/profile_row.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
+export 'package:shehnat_investor/features/activity/presentation/activity_page.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -144,168 +148,120 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
-    builder: (context, state) {
-      final screen = screenById('PROF-01');
-      final equityAccess = context.watch<AccessBloc>().state.canAccessEquity;
-      return ScaffoldPage(
-        screenId: screen.id,
-        illustration: ShehnatArt.profile,
-        layout: InvestorPageLayout.detail,
-        title: InvestorStrings.of(context).screenTitle(screen.id),
-        purpose: InvestorStrings.of(context).screenPurpose(screen.id),
+    builder: (context, state) => ProfileDetails(
+      child: Builder(builder: _page),
+    ),
+  );
+
+  Widget _page(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final access = context.watch<AccessBloc>().state;
+    final signedIn = context.watch<AuthBloc>().state is AuthAuthenticated;
+    final demo = context.read<DemoControls?>();
+    final entry = context.read<DemoEntry?>();
+    return JourneyPage(
+      id: 'PROF-01',
+      title: copy.screenTitle('PROF-01'),
+      pullToRefresh: true,
+      refresh: () {
+        context.read<AccessBloc>().add(const AccessRefreshRequested());
+        context.read<ProfileBloc?>()?.add(const ProfileRefreshRequested());
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (context.read<DemoEntry?>() case final entry?)
-            InvestorCompactPanel(
-              child: Material(
-                type: MaterialType.transparency,
-                child: SwitchListTile(
-                  key: const Key('demo-mode-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  value: false,
-                  title: Text(InvestorStrings.of(context).demoMode),
-                  subtitle: Text(
-                    InvestorStrings.of(context).demoModeDescription,
-                  ),
-                  onChanged: (enabled) {
-                    if (enabled) entry.enter();
-                  },
-                ),
+          if (signedIn) const ProfileName(),
+          ProfileRow(
+            icon: access is AccessReady && access.party.kycStatus == 'approved'
+                ? Icons.check_circle_outline
+                : Icons.info_outline,
+            label: access is AccessReady
+                ? copy.identityVerification(
+                    registrationStatusLabel(access.party.kycStatus),
+                  )
+                : access is AccessLoading
+                ? copy.loadingVerificationStatus
+                : copy.verificationStatusUnavailable,
+            onTap: () => context.push('/kyc/status'),
+          ),
+          if (access is! AccessReady && access is! AccessLoading)
+            ScreenButton(
+              label: copy.retry,
+              variant: ShehnatButtonVariant.secondary,
+              onPressed: () => context.read<AccessBloc>().add(
+                const AccessRefreshRequested(),
               ),
             ),
-          if (context.read<DemoControls?>() case final demo?)
-            InvestorCompactPanel(
-              child: Material(
-                type: MaterialType.transparency,
-                child: SwitchListTile(
-                  key: const Key('demo-mode-switch'),
-                  contentPadding: EdgeInsets.zero,
-                  value: true,
-                  title: Text(InvestorStrings.of(context).demoMode),
-                  subtitle: Text(
-                    InvestorStrings.of(context).demoModeDescription,
-                  ),
-                  onChanged: (enabled) {
-                    if (!enabled) demo.exit();
-                  },
-                ),
+          if (signedIn) const PersonalDetails(),
+          if (access.canOpenWalletCommands)
+            ProfileRow(
+              label: copy.bankAccounts,
+              onTap: () => context.push('/profile/bank-accounts'),
+            ),
+          ProfileRow(
+            label: copy.myDocuments,
+            onTap: () => context.push('/profile/documents'),
+          ),
+          ProfileRow(
+            label: copy.kycDocuments,
+            onTap: () => context.push('/kyc'),
+          ),
+          if (access.canAccessEquity)
+            ProfileRow(
+              label: copy.screenTitle('EQ-01'),
+              onTap: () => context.push('/profile/equity'),
+            ),
+          ProfileRow(
+            label: copy.screenTitle('PROF-04'),
+            onTap: () => context.push('/profile/activity'),
+          ),
+          ProfileRow(
+            label: copy.notifications,
+            onTap: () => context.push('/profile/notifications'),
+          ),
+          const SizedBox(height: ShehnatSpace.space5),
+          if (demo != null || entry != null)
+            Material(
+              type: MaterialType.transparency,
+              child: SwitchListTile(
+                key: const Key('demo-mode-switch'),
+                contentPadding: EdgeInsets.zero,
+                value: demo != null,
+                title: Text(copy.demoMode),
+                subtitle: Text(copy.demoModeDescription),
+                onChanged: (enabled) {
+                  if (demo == null) {
+                    if (enabled) entry!.enter();
+                  } else if (!enabled) {
+                    demo.exit();
+                  }
+                },
               ),
             ),
-          const SizedBox(height: 12),
-          ShehnatSectionHeader(
-            title: InvestorStrings.of(context).accountVerification,
-          ),
-          BlocBuilder<AccessBloc, AccessState>(
-            builder: (context, access) => StatusLine(
-              label: access is AccessReady
-                  ? InvestorStrings.of(context).identityVerification(
-                      registrationStatusLabel(access.party.kycStatus),
-                    )
-                  : access is AccessLoading
-                  ? InvestorStrings.of(context).loadingVerificationStatus
-                  : InvestorStrings.of(context).verificationStatusUnavailable,
-            ),
-          ),
-          ScreenButton(
-            label: InvestorStrings.of(context).refreshVerification,
-            variant: ShehnatButtonVariant.secondary,
-            onPressed: () =>
-                context.read<AccessBloc>().add(const AccessRefreshRequested()),
-          ),
-          const ProfileDetails(),
-          const SizedBox(height: ShehnatSpace.space2),
-          if (context.watch<AccessBloc>().state.canOpenWalletCommands) ...[
-            ShehnatSectionHeader(
-              title: InvestorStrings.of(context).accountMoney,
-            ),
-            ScreenButton(
-              label: InvestorStrings.of(context).bankAccounts,
-              illustration: ShehnatArt.bank,
-              variant: ShehnatButtonVariant.secondary,
-              onPressed: () => context.push('/profile/bank-accounts'),
-            ),
-          ],
-          const SizedBox(height: ShehnatSpace.space2),
-          ShehnatSectionHeader(
-            title: InvestorStrings.of(context).accountDocuments,
-          ),
-          ScreenButton(
-            label: InvestorStrings.of(context).myDocuments,
-            illustration: ShehnatArt.documents,
-            variant: ShehnatButtonVariant.secondary,
-            onPressed: () => context.push('/profile/documents'),
-          ),
-          ScreenButton(
-            label: InvestorStrings.of(context).kycDocuments,
-            illustration: ShehnatArt.documents,
-            variant: ShehnatButtonVariant.secondary,
-            onPressed: () => context.push('/kyc'),
-          ),
-          ScreenButton(
-            label: InvestorStrings.of(context).kycStatus,
-            illustration: ShehnatArt.verification,
-            variant: ShehnatButtonVariant.secondary,
-            onPressed: () => context.push('/kyc/status'),
-          ),
-          if (equityAccess) ...[
-            const SizedBox(height: ShehnatSpace.space2),
-            ShehnatSectionHeader(
-              title: InvestorStrings.of(context).accountShareholder,
-            ),
-            ScreenButton(
-              label: InvestorStrings.of(context).equityDashboard,
-              illustration: ShehnatArt.portfolio,
-              variant: ShehnatButtonVariant.secondary,
-              onPressed: () => context.push('/profile/equity'),
-            ),
-          ],
-          const SizedBox(height: ShehnatSpace.space2),
-          ShehnatSectionHeader(
-            title: InvestorStrings.of(context).accountMessages,
-          ),
-          ScreenButton(
-            label: InvestorStrings.of(context).notifications,
-            illustration: ShehnatArt.notification,
-            variant: ShehnatButtonVariant.secondary,
-            onPressed: () => context.push('/profile/notifications'),
-          ),
-          const SizedBox(height: ShehnatSpace.space2),
-          ShehnatSectionHeader(
-            title: InvestorStrings.of(context).accountActivity,
-          ),
-          const AccountActivityPanel(),
-          RecentWalletActivityView(
-            bloc: context.watch<FinancialScope>().recentWalletActivity,
-            quietForKyc: true,
-            onViewStatement: () => context.go('/wallet'),
-          ),
-          const SizedBox(height: ShehnatSpace.space2),
-          ShehnatSectionHeader(
-            title: InvestorStrings.of(context).accountSession,
-          ),
-          if (context.read<DemoControls?>() case final demo?) ...[
-            ScreenButton(
-              label: InvestorStrings.of(context).resetDemo,
-              variant: ShehnatButtonVariant.secondary,
-              onPressed: () => _confirmReset(context, demo),
+          if (demo != null) ...[
+            ProfileRow(
+              label: copy.resetDemo,
+              chevron: false,
+              onTap: () => _confirmReset(context, demo),
             ),
             if (demo.signOut != null)
-              ScreenButton(
-                label: InvestorStrings.of(context).signOut,
-                variant: ShehnatButtonVariant.secondary,
-                onPressed: demo.signOut,
+              ProfileRow(
+                label: copy.signOut,
+                chevron: false,
+                onTap: demo.signOut,
               ),
           ] else
-            ScreenButton(
-              label: InvestorStrings.of(context).signOut,
-              variant: ShehnatButtonVariant.secondary,
-              onPressed: () =>
-                  BlocProvider.of<AuthBloc>(context)
-                      .add(const AuthSignOutRequested()),
+            ProfileRow(
+              label: copy.signOut,
+              chevron: false,
+              onTap: () => BlocProvider.of<AuthBloc>(
+                context,
+              ).add(const AuthSignOutRequested()),
             ),
         ],
-      );
-    },
-  );
+      ),
+    );
+  }
 
   Future<void> _confirmReset(BuildContext context, DemoControls demo) async {
     final copy = InvestorStrings.of(context);

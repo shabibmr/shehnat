@@ -21,6 +21,7 @@ const _routes = [
   '/profile',
   '/profile/bank-accounts',
   '/profile/documents',
+  '/profile/activity',
   '/profile/notifications',
   '/kyc/status',
 ];

@@ -17,7 +17,6 @@ mixin WalletStrings {
       'Enter both dates as DD-MM-YYYY, with the earlier date first, or leave both blank.';
   String appliedPeriod(String from, String through) =>
       'Posted from $from through $through UTC';
-  String get recentAccountActivity => 'Recent account activity';
   String get emptyActivity => 'No account activity yet';
   String activityLabel(AccountEventKind kind) => switch (kind) {
     AccountEventKind.wallet => 'Wallet entry posted',
@@ -110,11 +109,7 @@ mixin WalletStrings {
       'Load all transactions before downloading.';
   String get unableToLoadStatement => 'Unable to load statement';
   String get unableToLoadOlderRecords => 'Unable to load older records';
-  String get recentWalletActivity => 'Recent wallet activity';
-  String get unableToLoadWalletActivity => 'Unable to load wallet activity';
-  String get retryWalletActivity => 'Retry wallet activity';
   String get noRecordedWalletActivity => 'No recorded wallet activity';
-  String get viewWalletStatement => 'View wallet statement';
   String get unableToLoadBankAccounts =>
       'Unable to load bank accounts. Refresh or sign in again.';
   String removeAccountTooltip(String p1) => 'Remove $p1';
@@ -367,8 +362,6 @@ mixin WalletStrings {
       'Request cancelled. The money is back in your wallet.';
   String get noMatchingEventsInThis =>
       'No matching events in this recent activity window.';
-  String get openWalletHistory => 'Open wallet history';
-  String get openNotificationInbox => 'Open notification inbox';
   String get requestSubmittedForReview =>
       'Request submitted. We will review it.';
   String savedRequestPending(String amount) =>

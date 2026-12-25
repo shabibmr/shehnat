@@ -77,7 +77,7 @@ class JourneyPage extends StatelessWidget {
         'SHP-01' ||
         'INV-01' ||
         'WAL-01' => InvestorPageLayout.dashboard,
-        'SHP-03' || 'INV-03' => InvestorPageLayout.detail,
+        'SHP-03' || 'INV-03' || 'PROF-01' || 'PROF-04' => InvestorPageLayout.detail,
         'SHP-11' => InvestorPageLayout.detailedForm,
         _ => InvestorPageLayout.legacy,
       },
