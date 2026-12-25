@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -112,8 +111,6 @@ class _HomePageState extends State<HomePage> {
                 shownInWallet: wallet is! ReadFailed<WalletSnapshot>,
               ),
             ),
-            sectionGap,
-            AccountActivityPanel(compact: true, hideAmounts: _hideAmounts),
           ];
           final wide =
               bounds.maxWidth >= 900 &&

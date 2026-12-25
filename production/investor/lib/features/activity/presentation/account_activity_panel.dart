@@ -1,5 +1,4 @@
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
-import 'package:shehnat_investor/features/activity/presentation/activity_preview_row.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -18,14 +17,7 @@ final class _ActivitySourceCubit extends Cubit<AccountEventKind?> {
 }
 
 class AccountActivityPanel extends StatelessWidget {
-  const AccountActivityPanel({
-    super.key,
-    this.compact = false,
-    this.hideAmounts = false,
-  });
-
-  final bool compact;
-  final bool hideAmounts;
+  const AccountActivityPanel({super.key});
 
   /// The page that holds this kind of record. The feed has no status.
   static String _recordPage(AccountEventKind kind) => switch (kind) {
@@ -34,33 +26,6 @@ class AccountActivityPanel extends StatelessWidget {
     AccountEventKind.withdrawalRequest => '/wallet/withdraw',
     AccountEventKind.inbox => '/profile/notifications',
   };
-
-  Widget _recent(BuildContext context, List<AccountEvent> events) {
-    final copy = InvestorStrings.of(context);
-    // The activity reader validates descending timestamp order.
-    final ordered = events;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (ordered.isEmpty) ShehnatEmptyState(title: copy.emptyActivity),
-        for (final (index, event) in ordered.take(3).indexed) ...[
-          if (index > 0) const Divider(height: 1),
-          Material(
-            type: MaterialType.transparency,
-            child: ActivityPreviewRow(
-              key: ValueKey('home-activity-${event.kind.name}-${event.id}'),
-              title: copy.activityLabel(event.kind),
-              time: formatInstant(context, event.occurredAt),
-              amount: hideAmounts || event.amountCents == null
-                  ? null
-                  : usdFromCents(event.amountCents!),
-              onTap: () => context.go(_recordPage(event.kind)),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,9 +38,7 @@ class AccountActivityPanel extends StatelessWidget {
         child: InvestorReadView(
           quietForKyc: true,
           bloc: scope.activity,
-          builder: (events) => compact
-              ? _recent(context, events)
-              : BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
+          builder: (events) => BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
                 builder: (context, source) {
                   final visible = events
                       .where((event) => source == null || event.kind == source)
@@ -176,15 +139,10 @@ class AccountActivityPanel extends StatelessWidget {
               ),
         ),
     );
-    return compact
-        ? InvestorCompactPanel(
-            title: copy.recentAccountActivity,
-            child: content,
-          )
-        : InvestorArtPanel(
-            title: copy.recentAccountActivity,
-            illustration: ShehnatArt.documents,
-            child: content,
-          );
+    return InvestorArtPanel(
+      title: copy.recentAccountActivity,
+      illustration: ShehnatArt.documents,
+      child: content,
+    );
   }
 }
