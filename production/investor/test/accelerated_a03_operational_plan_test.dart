@@ -9,7 +9,7 @@ void main() {
   testWidgets(
     'opportunity shows authorized operational plan separately from approved review',
     (tester) async {
-      final f = InvestorFixture()
+      final f = InvestorFixture(invested: false)
         ..progressScheduleFields = {
           'originalCycleDays': 30,
           'effectiveCycleDays': 45,
@@ -72,7 +72,7 @@ void main() {
   testWidgets('opportunity does not infer an unfunded forecast or milestones', (
     tester,
   ) async {
-    final f = InvestorFixture()
+    final f = InvestorFixture(invested: false)
       ..progressScheduleFields = {
         'originalCycleDays': 30,
         'effectiveCycleDays': 45,
@@ -108,6 +108,36 @@ void main() {
     expect(
       find.text('No recorded milestones for this shipment.'),
       findsOneWidget,
+    );
+    expect(f.postedKeys, isEmpty);
+  });
+
+  testWidgets('an investor sees shipment tracking before the terms', (
+    tester,
+  ) async {
+    final f = InvestorFixture()
+      ..progressScheduleFields = {
+        'shipments': [
+          {
+            'number': 1,
+            'name': 'Tracked shipment',
+            'plannedStartDays': 0,
+            'stage': 1,
+            'milestones': [
+              {'stage': 1, 'recordedAt': '2026-10-02T00:00:00Z'},
+            ],
+          },
+        ],
+      };
+    final router = await start(tester, f);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Shipment tracking'));
+    expect(find.text('Current operational shipment plan'), findsNothing);
+    expect(find.text('Tracked shipment'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Shipment tracking')).dy,
+      lessThan(tester.getTopLeft(find.text('Participation terms')).dy),
     );
     expect(f.postedKeys, isEmpty);
   });

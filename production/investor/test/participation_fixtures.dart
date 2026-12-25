@@ -83,8 +83,9 @@ class InvestorFixture {
     this.verified = true,
     this.reject = false,
     this.shareholderWaived = false,
+    this.invested = true,
   });
-  final bool enabled, failFirst, empty, verified, reject, shareholderWaived;
+  final bool enabled, failFirst, empty, verified, reject, shareholderWaived, invested;
   Map<String, dynamic> disclosedListing() => {
     ...listingFixture(),
     'approved_version_id': approvedVersion,
@@ -673,7 +674,8 @@ class InvestorFixture {
           'hasMore': statementJourney ? !later : portfolioHasMore,
           if (portfolioSummary != null) 'summary': portfolioSummary,
         };
-      } else if (path == '/api/v1/me/portfolio/$fixtureListingId') {
+      } else if (path == '/api/v1/me/portfolio/$fixtureListingId' &&
+          invested) {
         body = holdingFixture();
       } else {
         return http.Response(jsonEncode({'code': 'not_found'}), 404);

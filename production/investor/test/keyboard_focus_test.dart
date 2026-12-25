@@ -155,7 +155,7 @@ void main() {
 
   testWidgets('choosing a portfolio filter keeps focus on it', (tester) async {
     await open(tester, '/portfolio');
-    final chip = find.text('Active');
+    final chip = find.text('Completed');
     await tabTo(tester, chip);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();

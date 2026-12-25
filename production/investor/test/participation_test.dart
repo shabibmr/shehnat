@@ -147,20 +147,7 @@ void main() {
       );
       expect(find.text('View investment'), findsNothing);
       expect(find.text('Account holdings: 1'), findsOneWidget);
-      await click(tester, 'Active');
-      expect(
-        router.routeInformationProvider.value.uri.queryParameters['group'],
-        'active',
-      );
-      expect(find.text('View investment'), findsOneWidget);
-      router.go('/portfolio?group=cancelled');
-      await tester.pumpAndSettle();
-      expect(
-        find.text('No matching holdings in the loaded records.'),
-        findsOneWidget,
-      );
-      expect(find.text('View investment'), findsNothing);
-      await click(tester, 'All');
+      await click(tester, 'On-going');
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
         isNull,
@@ -170,11 +157,11 @@ void main() {
       router.go('/home');
       await tester.pumpAndSettle();
       await click(tester, 'View all holdings');
-      router.go('/portfolio?group=cancelled');
+      router.go('/portfolio?group=completed');
       await tester.pumpAndSettle();
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
-        'cancelled',
+        'completed',
       );
       expect(
         router.routeInformationProvider.value.uri.queryParameters['statement'],

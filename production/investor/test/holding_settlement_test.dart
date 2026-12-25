@@ -128,7 +128,7 @@ void main() {
     expect(find.text('View investment'), findsNothing);
   });
 
-  testWidgets('filters state the server total and say when the list is partial', (tester) async {
+  testWidgets('tabs say when the list is partial', (tester) async {
     Map<String, dynamic> item(String status) => {
       ...holdingFixture(), 'status': status, 'listing_version_id': status,
     };
@@ -146,17 +146,15 @@ void main() {
     Widget filter(PortfolioData data) =>
         HoldingFilter(portfolio: data, tile: (h) => Text('row-${h.versionId}'));
     await _show(tester, filter(page(['live', 'completed'], more: true)));
-    expect(find.text('Showing 2 of 4'), findsOneWidget);
-    expect(find.text('This list is only partly loaded: 2 of 4. Load more to see the rest.'), findsOneWidget);
-    await tester.tap(find.text('Active'));
-    await tester.pumpAndSettle();
-    expect(find.text('Showing 1 of 2'), findsOneWidget);
+    const partial =
+        'This list is only partly loaded: 2 of 4. Load more to see the rest.';
+    expect(find.text(partial), findsOneWidget);
+    expect(find.text('row-live'), findsOneWidget);
+    // The server has no count that matches either tab, so none is claimed.
     await tester.tap(find.text('Completed'));
     await tester.pumpAndSettle();
-    expect(find.text('Showing 1 of 1'), findsOneWidget);
-    // The server has one joint count for these two, so no total is claimed.
-    await tester.tap(find.text('Cancelled'));
-    await tester.pumpAndSettle();
-    expect(find.text('Showing 0'), findsOneWidget);
+    expect(find.text('row-completed'), findsOneWidget);
+    expect(find.text('row-live'), findsNothing);
+    expect(find.text(partial), findsOneWidget);
   });
 }
