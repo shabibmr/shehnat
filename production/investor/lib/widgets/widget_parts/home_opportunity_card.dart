@@ -56,7 +56,7 @@ class HomeOpportunityCard extends StatelessWidget {
     final art = InvestorHeroArt(
       tradeIllustration(listing.name, categoryName),
       key: ValueKey('opportunity-card-art-${listing.id}'),
-      size: 144,
+      size: 220,
     );
     final share = shownQuantity(listing.investorProfitPct);
     final terms = Column(
