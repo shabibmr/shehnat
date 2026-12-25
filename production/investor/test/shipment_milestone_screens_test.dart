@@ -135,6 +135,27 @@ List<int> _timelineNumbers(WidgetTester tester) => [
 
 Finder get _retry => find.text('Try again');
 
+/// The opportunity page keeps the record behind its row; a holding shows it.
+Future<void> _open(WidgetTester tester) async {
+  final row = find.text('Shipment tracking').hitTestable();
+  if (row.evaluate().isEmpty ||
+      find.byType(ShipmentMilestoneTimeline).evaluate().isNotEmpty) {
+    return;
+  }
+  await tester.tap(row);
+  await tester.pumpAndSettle();
+}
+
+/// Pull to refresh on the opportunity page, the button on a holding.
+Future<void> _refresh(WidgetTester tester) async {
+  final pull = find.byType(RefreshIndicator).hitTestable();
+  if (pull.evaluate().isEmpty) {
+    await tester.tap(find.byIcon(Icons.refresh).hitTestable());
+  } else {
+    unawaited(tester.state<RefreshIndicatorState>(pull).show());
+  }
+}
+
 void main() {
   // Leaving means returning to the tab root: tabs keep their open pages.
   for (final (screen, location, root, version) in [
@@ -147,6 +168,7 @@ void main() {
       ) async {
         final p = _Progress();
         await _go(tester, await _start(tester, p.fixture), location);
+        await _open(tester);
         expect(_timelineNumbers(tester), [1, 2]);
         expect(find.text('First consignment'), findsOneWidget);
         expect(find.text('Second consignment'), findsOneWidget);
@@ -173,6 +195,7 @@ void main() {
         expect(find.byType(ShipmentMilestoneTimeline), findsNothing);
         response.complete(_progress([]));
         await tester.pumpAndSettle();
+        await _open(tester);
         expect(find.byType(InvestorLoading), findsNothing);
         expect(
           find.text(
@@ -191,6 +214,7 @@ void main() {
           (_) => _progress([_shipment(1, 'Unstarted', stages: [])]),
         );
         await _go(tester, await _start(tester, p.fixture), location);
+        await _open(tester);
         expect(
           find.text(
             location == _detail
@@ -213,12 +237,14 @@ void main() {
           var failing = true;
           final p = _Progress((_) => failing ? fail() : _progress(_two));
           await _go(tester, await _start(tester, p.fixture), location);
+        await _open(tester);
           expect(find.byType(ShipmentMilestoneTimeline), findsNothing);
           expect(find.text('First consignment'), findsNothing);
           expect(_retry, findsOneWidget);
           failing = false;
           await tester.tap(_retry);
           await tester.pumpAndSettle();
+          await _open(tester);
           expect(_timelineNumbers(tester), [1, 2]);
           expect(p.versions, [version, version]);
         });
@@ -239,6 +265,7 @@ void main() {
         late.complete(_progress([_shipment(1, 'Stale consignment')]));
         await tester.pumpAndSettle();
         await _go(tester, router, location);
+        await _open(tester);
         expect(find.text('Stale consignment'), findsNothing);
         expect(_timelineNumbers(tester), [1, 2]);
         expect(p.requests, hasLength(2));
@@ -256,7 +283,7 @@ void main() {
         // read on the opportunity page, a second one above a pinned holding.
         expect(p.versions, [version, if (version != null) null]);
         p.requests.clear();
-        await tester.tap(find.byIcon(Icons.refresh).hitTestable());
+        await _refresh(tester);
         await tester.pumpAndSettle();
         expect(p.versions, [version]);
         p.requests.clear();
@@ -274,8 +301,9 @@ void main() {
           (_) => ++calls == 1 ? _progress(_two) : late.future,
         );
         await _go(tester, await _start(tester, p.fixture), location);
+        await _open(tester);
         expect(_timelineNumbers(tester), [1, 2]);
-        await tester.tap(find.byIcon(Icons.refresh).hitTestable());
+        await _refresh(tester);
         await _settle(tester);
         tester
             .element(find.byType(Scaffold).last)
@@ -359,7 +387,8 @@ void main() {
     final p = _Progress();
     final router = await _start(tester, p.fixture);
     await _go(tester, router, _detail);
-    expect(find.text('Current operational stage · Loaded'), findsOneWidget);
+    await _open(tester);
+    expect(find.text('Loaded'), findsOneWidget);
     expect(find.text('Shipment 2 · Goods purchased'), findsOneWidget);
     await _go(tester, router, '/portfolio');
     await _go(tester, router, _pinned);
@@ -423,7 +452,8 @@ void main() {
       expect(find.text('Shipment 1 · Written off'), findsOneWidget);
       expect(find.textContaining('Goods sold'), sold);
       await _go(tester, router, _detail);
-      expect(find.text('Current operational stage · $label'), findsOneWidget);
+      await _open(tester);
+      expect(find.text(label), findsOneWidget);
       expect(find.text('Shipment 1 · Written off'), findsOneWidget);
       expect(find.textContaining('Goods sold'), sold);
     });
@@ -502,6 +532,10 @@ void main() {
     ]) {
       GoRouter.of(tester.element(find.byType(Scaffold).last)).go(location);
       await _settle(tester);
+      if (location.startsWith('/shipments/')) {
+        await tester.tap(find.text('Shipment tracking').hitTestable());
+        await _settle(tester);
+      }
       expect(_timelineNumbers(tester), [1], reason: location);
       expect(
         find.text('Goods purchased\n${shown(tester, recorded[0])}'),

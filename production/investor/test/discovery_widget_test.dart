@@ -10,7 +10,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start, review, click;
+import 'participation_test.dart' show start, review, click, reveal;
 
 import 'information_assertions.dart';
 
@@ -29,11 +29,31 @@ void main() {
     expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
     expect(find.text('Understand the risk'), findsOneWidget);
     expect(find.text('Investor profit share'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('open-investment-calculator')));
-    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    await reveal(tester, find.text('How it’s worked out'));
     expect(find.byKey(const Key('investment-calculator')), findsOneWidget);
     expect(f.writes, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opportunity page reads again when pulled down', (tester) async {
+    final f = InvestorFixture();
+    var reads = 0;
+    f.intercept = (r) async {
+      if (r.url.path.endsWith('/progress')) reads++;
+      return null;
+    };
+    final router = await start(tester, f);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    final before = reads;
+    await tester.fling(
+      find.byKey(const Key('opportunity-overview')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(reads, greaterThan(before));
   });
 
   for (final (status, remaining, reason) in [
@@ -283,9 +303,13 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
+      await reveal(tester, find.text('Shipment tracking'));
+      await tester.tap(find.text('Shipment tracking'));
+      await tester.pumpAndSettle();
       expectMetric(tester, 'Expected cost', r'$1,000.00');
       expectMetric(tester, 'Recorded paid expenses', r'$10.00');
-      expectMetric(tester, 'Recorded received sales', r'$0.00');
+      // Nothing received shows nothing.
+      expect(find.text('Recorded received sales'), findsNothing);
       expect(f.writes, 0);
       expect(tester.takeException(), isNull);
     },

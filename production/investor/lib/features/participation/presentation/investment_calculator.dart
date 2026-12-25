@@ -6,7 +6,6 @@ import 'package:shehnat_investor/features/participation/presentation/bloc/invest
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 
 String _usd(BigInt cents) => usdFromCents(cents.toString());
 String _amount(BigInt cents) => usdEditableAmountFromCents(cents.toString());
@@ -52,8 +51,13 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
     try {
       terms = ProjectionTerms.fromApproved(widget.detail, widget.funding);
     } on FormatException {
-      return InvestorCompactPanel(title: copy.calculatorTitle,
-        child: Text(copy.calculatorUnavailable));
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShehnatSectionHeader(title: copy.calculatorTitle),
+          Text(copy.calculatorUnavailable),
+        ],
+      );
     }
     return BlocBuilder<InvestmentCalculatorCubit, InvestmentCalculatorState>(
       builder: (context, state) {
@@ -84,47 +88,105 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
           key: const Key('investment-calculator'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InvestorCompactPanel(
-              title: copy.calculatorTitle,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            ShehnatSectionHeader(title: copy.calculatorTitle),
+            TextField(
+              key: const Key('calculator-amount'),
+              controller: _controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: copy.calculatorAmount,
+                prefixText: r'$ ',
+                suffixText: 'USD',
+                errorText: state.amount.isNotEmpty && p == null && !exceptional
+                    ? copy.calculatorRange(_usd(terms.minimum), _usd(terms.maximum))
+                    : null,
+              ),
+              onChanged: cubit.changeAmount,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8, runSpacing: 4,
+              children: [
+                for (final cents in presets)
+                  ChoiceChip(label: Text(_usd(cents)),
+                    selected: p?.investment == cents,
+                    onSelected: (_) => _select(cents)),
+              ],
+            ),
+            if (terms.minimum < terms.maximum)
+              Slider(
+                value: selected.toDouble(),
+                min: terms.minimum.toDouble(),
+                max: terms.maximum.toDouble(),
+                label: _usd(selected),
+                onChanged: (value) => _select(BigInt.from(value.round())),
+                semanticFormatterCallback: (value) => _usd(BigInt.from(value.round())),
+              ),
+            Text(copy.calculatorRange(_usd(terms.minimum), _usd(terms.maximum)),
+              style: text.bodySmall),
+            const SizedBox(height: ShehnatSpace.space3),
+            if (exceptional)
+              ShehnatCallout(message: copy.calculatorExceptional, tone: ShehnatCalloutTone.attention)
+            else if (expected == null || loss == null)
+              Text(copy.calculatorEnterAmount)
+            else ...[
+              // The headline is always the expected trade; the loss case is
+              // beside it, and the switch only changes the working below.
+              Text(copy.calculatorReturn, style: text.bodyMedium),
+              Semantics(
+                container: true,
+                label: '${copy.calculatorReturn}: ${_usd(expected.payout)}',
+                child: ExcludeSemantics(
+                  child: Text(_usd(expected.payout), key: const Key('calculator-return'),
+                    style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+              ),
+              Wrap(
+                spacing: ShehnatSpace.space1,
                 children: [
-                  TextField(
-                    key: const Key('calculator-amount'),
-                    controller: _controller,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(
-                      labelText: copy.calculatorAmount,
-                      prefixText: r'$ ',
-                      suffixText: 'USD',
-                      errorText: state.amount.isNotEmpty && p == null && !exceptional
-                          ? copy.calculatorRange(_usd(terms.minimum), _usd(terms.maximum))
-                          : null,
+                  Text(copy.calculatorProfit),
+                  Text(_usd(expected.yourResult), key: const Key('calculator-profit'),
+                    style: text.titleMedium),
+                ],
+              ),
+              MergeSemantics(
+                child: Wrap(
+                  spacing: ShehnatSpace.space1,
+                  children: [
+                    Text(copy.calculatorRoi),
+                    Text(expected.roi, key: const Key('calculator-roi'),
+                      style: text.titleMedium),
+                  ],
+                ),
+              ),
+              Text(copy.calculatorCycle(widget.detail.listing.cycleDays),
+                style: text.bodySmall),
+              const SizedBox(height: ShehnatSpace.space2),
+              ShehnatMetricGroup(
+                inline: true,
+                items: [
+                  for (final (label, result) in [
+                    (copy.calculatorCompareExpected, expected.yourResult),
+                    (copy.calculatorCompareLoss, loss.yourResult),
+                  ])
+                    ShehnatDisplayValue(
+                      label,
+                      _usd(result),
+                      numeric: true,
+                      metadata: copy.profitOrLossWord('$result'),
                     ),
-                    onChanged: cubit.changeAmount,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8, runSpacing: 4,
-                    children: [
-                      for (final cents in presets)
-                        ChoiceChip(label: Text(_usd(cents)),
-                          selected: p?.investment == cents,
-                          onSelected: (_) => _select(cents)),
-                    ],
-                  ),
-                  if (terms.minimum < terms.maximum)
-                    Slider(
-                      value: selected.toDouble(),
-                      min: terms.minimum.toDouble(),
-                      max: terms.maximum.toDouble(),
-                      label: _usd(selected),
-                      onChanged: (value) => _select(BigInt.from(value.round())),
-                      semanticFormatterCallback: (value) => _usd(BigInt.from(value.round())),
-                    ),
-                  Text(copy.calculatorRange(_usd(terms.minimum), _usd(terms.maximum)),
-                    style: text.bodySmall),
-                  const SizedBox(height: 12),
+                ],
+              ),
+            ],
+            const SizedBox(height: ShehnatSpace.space2),
+            Material(
+              type: MaterialType.transparency,
+              child: ExpansionTile(
+                key: const PageStorageKey('calculator-working'),
+                tilePadding: EdgeInsets.zero,
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                title: Text(copy.howItsWorkedOut),
+                children: [
                   Wrap(
                     spacing: 8,
                     children: [
@@ -137,76 +199,16 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                     ],
                   ),
                   if (state.lossScenario) Text(copy.calculatorLossNote, style: text.bodySmall),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (exceptional)
-              ShehnatCallout(message: copy.calculatorExceptional, tone: ShehnatCalloutTone.attention)
-            else if (p == null)
-              InvestorCompactPanel(child: Text(copy.calculatorEnterAmount))
-            else ...[
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: tokens.signatureBg,
-                  borderRadius: BorderRadius.circular(ShehnatRadius.panel),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(copy.calculatorReturn, style: text.bodyMedium?.copyWith(color: tokens.signatureInk)),
-                    Semantics(
-                      container: true,
-                      label: '${copy.calculatorReturn}: ${_usd(p.payout)}',
-                      child: ExcludeSemantics(
-                        child: Text(_usd(p.payout), key: const Key('calculator-return'),
-                          style: text.headlineMedium?.copyWith(color: tokens.signatureInk, fontWeight: FontWeight.w700)),
+                  if (!exceptional && p != null) ...[
+                    if (state.lossScenario)
+                      ShehnatMetricGroup(
+                        inline: true,
+                        items: [
+                          ShehnatDisplayValue(copy.calculatorReturn, _usd(p.payout), numeric: true),
+                          ShehnatDisplayValue(copy.calculatorRoi, p.roi, numeric: true),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(copy.calculatorProfit, style: text.bodyMedium?.copyWith(color: tokens.signatureInk)),
-                    Text(_usd(p.yourResult), key: const Key('calculator-profit'),
-                      style: text.titleLarge?.copyWith(color: tokens.signatureAccent)),
-                    const SizedBox(height: 8),
-                    Text(copy.calculatorRoi, style: text.bodyMedium?.copyWith(color: tokens.signatureInk)),
-                    Semantics(
-                      container: true,
-                      label: '${copy.calculatorRoi}: ${p.roi}',
-                      child: ExcludeSemantics(
-                        child: Text(p.roi, key: const Key('calculator-roi'),
-                          style: text.headlineMedium?.copyWith(color: tokens.signatureAccent, fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(copy.calculatorCycle(widget.detail.listing.cycleDays),
-                      style: text.bodySmall?.copyWith(color: tokens.signatureInk)),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Both outcomes stay visible whichever scenario is selected.
-              if (expected != null && loss != null)
-                InvestorCompactPanel(
-                  title: copy.calculatorCompare,
-                  child: ShehnatMetricGroup(
-                    minimumCellWidth: 136,
-                    maxColumns: 2,
-                    items: [
-                      for (final (label, result) in [
-                        (copy.calculatorCompareExpected, expected.yourResult),
-                        (copy.calculatorCompareLoss, loss.yourResult),
-                      ])
-                        ShehnatDisplayValue(
-                          label,
-                          _usd(result),
-                          numeric: true,
-                          metadata: copy.profitOrLossWord('$result'),
-                        ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 12),
+                    const SizedBox(height: ShehnatSpace.space3),
               _Breakdown(
                 title: copy.calculatorCapital,
                 chart: _AllocationBar(parts: [
@@ -257,18 +259,21 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 ],
                 (copy.calculatorYourMargin, _usd(p.yourResult)),
               ]),
-              if (terms.shareholderBps != null)
-                Padding(padding: const EdgeInsets.only(top: 8),
-                  child: Text(copy.calculatorShareholderNote, style: text.bodySmall)),
-            ],
-            const SizedBox(height: 12),
-            Text(copy.calculatorTermsVersion(widget.detail.ruleRevision),
-              style: text.bodySmall),
-            Text(copy.calculatorRuleNote, style: text.bodySmall),
-            const SizedBox(height: 8),
-            Text(copy.calculatorDisclaimer, style: text.bodySmall),
-            const SizedBox(height: 4),
-            Text(copy.calculatorNoBalancePromise, style: text.bodySmall),
+                    if (terms.shareholderBps != null)
+                      Padding(padding: const EdgeInsets.only(top: 8),
+                        child: Text(copy.calculatorShareholderNote, style: text.bodySmall)),
+                  ],
+                  const SizedBox(height: ShehnatSpace.space2),
+                  Text(copy.calculatorTermsVersion(widget.detail.ruleRevision),
+                    style: text.bodySmall),
+                  Text(copy.calculatorRuleNote, style: text.bodySmall),
+                  const SizedBox(height: 8),
+                  Text(copy.calculatorDisclaimer, style: text.bodySmall),
+                  const SizedBox(height: 4),
+                  Text(copy.calculatorNoBalancePromise, style: text.bodySmall),
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -283,10 +288,12 @@ class _Breakdown extends StatelessWidget {
   final Widget? chart;
 
   @override
-  Widget build(BuildContext context) => InvestorCompactPanel(
-    title: title,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: ShehnatSpace.space3),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ShehnatSectionHeader(title: title),
         if (chart != null) ...[
           chart!,
           const SizedBox(height: 8),

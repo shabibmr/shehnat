@@ -111,7 +111,7 @@ void main() {
     );
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Shipment quantities'));
+    await reveal(tester, find.text('Unable to load'));
     expect(find.text('Unable to load'), findsOneWidget);
     expect(find.text('No quantities recorded.'), findsNothing);
   });
