@@ -134,6 +134,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                     TextField(
                       key: const Key('calculator-amount'),
                       controller: _controller,
+                      textAlign: TextAlign.end,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -205,159 +206,49 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                   borderRadius: BorderRadius.circular(ShehnatRadius.card),
                   side: BorderSide(color: tokens.line),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // The headline is always the expected trade; the loss case is
-                    // beside it, and the switch only changes the working below.
-                    ColoredBox(
-                      color: tokens.surfaceSubtle,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [
-                            Text(
-                              copy.calculatorReturn,
-                              style: text.labelMedium?.copyWith(
-                                color: tokens.inkMuted,
-                              ),
-                            ),
-                            Semantics(
-                              container: true,
-                              label:
-                                  '${copy.calculatorReturn}: ${_usd(expected.payout)}',
-                              child: ExcludeSemantics(
-                                child: Text(
-                                  _usd(expected.payout),
-                                  key: const Key('calculator-return'),
-                                  style: text.headlineMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: tokens.ink,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Text(
-                              copy.calculatorCycle(
-                                widget.detail.listing.cycleDays,
-                              ),
-                              style: text.bodySmall?.copyWith(
-                                color: tokens.inkMuted,
-                              ),
-                            ),
-                          ],
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  // The headline is always the expected trade; the loss case is
+                  // beside it, and the switch only changes the working below.
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: ShehnatSpace.space1,
+                    children: [
+                      _Tile(
+                        copy.calculatorReturn,
+                        _usd(expected.payout),
+                        valueKey: const Key('calculator-return'),
+                        valueStyle: text.headlineMedium,
+                        note: copy.calculatorCycle(
+                          widget.detail.listing.cycleDays,
                         ),
                       ),
-                    ),
-                    Divider(height: 1, color: tokens.line),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: LayoutBuilder(
-                        builder: (context, bounds) {
-                          final exp = expected!;
-                          final stacked =
-                              bounds.maxWidth < 300 ||
-                              MediaQuery.textScalerOf(context).scale(16) > 22;
-                          final profit = Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 2,
-                            children: [
-                              Text(
-                                copy.calculatorProfit,
-                                style: text.labelMedium?.copyWith(
-                                  color: tokens.inkMuted,
-                                ),
-                              ),
-                              Text(
-                                _usd(exp.yourResult),
-                                key: const Key('calculator-profit'),
-                                style: text.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: exp.yourResult.isNegative
-                                      ? tokens.statusNegative
-                                      : tokens.statusPositive,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                          final roi = MergeSemantics(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 2,
-                              children: [
-                                Text(
-                                  copy.calculatorRoi,
-                                  style: text.labelMedium?.copyWith(
-                                    color: tokens.inkMuted,
-                                  ),
-                                ),
-                                Text(
-                                  exp.roi,
-                                  key: const Key('calculator-roi'),
-                                  style: text.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (stacked) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 12,
-                              children: [profit, roi],
-                            );
-                          }
-                          return Row(
-                            children: [
-                              Expanded(child: profit),
-                              Container(
-                                width: 1,
-                                height: 38,
-                                color: tokens.line,
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(child: roi),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                    Divider(height: 1, color: tokens.line),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      child: ShehnatMetricGroup(
-                        inline: true,
-                        items: [
-                          for (final (label, result) in [
-                            (copy.calculatorCompareExpected, expected.yourResult),
-                            (copy.calculatorCompareLoss, loss.yourResult),
-                          ])
-                            ShehnatDisplayValue(
-                              label,
-                              _usd(result),
-                              numeric: true,
-                              metadata: copy.profitOrLossWord('$result'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                      _TileGrid([
+                        _Tile(
+                          copy.calculatorProfit,
+                          _usd(expected.yourResult),
+                          valueKey: const Key('calculator-profit'),
+                          valueColor: expected.yourResult.isNegative
+                              ? tokens.statusNegative
+                              : tokens.statusPositive,
+                        ),
+                        _Tile(
+                          copy.calculatorRoi,
+                          expected.roi,
+                          valueKey: const Key('calculator-roi'),
+                        ),
+                        for (final (label, result) in [
+                          (copy.calculatorCompareExpected, expected.yourResult),
+                          (copy.calculatorCompareLoss, loss.yourResult),
+                        ])
+                          _Tile(
+                            label,
+                            _usd(result),
+                            note: copy.profitOrLossWord('$result'),
+                          ),
+                      ]),
+                    ],
+                  ),
                 ),
               ),
             Material(
@@ -410,21 +301,10 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                       if (state.lossScenario)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: ShehnatMetricGroup(
-                            inline: true,
-                            items: [
-                              ShehnatDisplayValue(
-                                copy.calculatorReturn,
-                                _usd(p.payout),
-                                numeric: true,
-                              ),
-                              ShehnatDisplayValue(
-                                copy.calculatorRoi,
-                                p.roi,
-                                numeric: true,
-                              ),
-                            ],
-                          ),
+                          child: _TileGrid([
+                            _Tile(copy.calculatorReturn, _usd(p.payout)),
+                            _Tile(copy.calculatorRoi, p.roi),
+                          ]),
                         ),
                       const SizedBox(height: ShehnatSpace.space2),
                       _Breakdown(
@@ -552,51 +432,122 @@ class _Breakdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = ShehnatTokens.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: ShehnatSpace.space2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShehnatSectionHeader(title: title),
+          if (chart != null) ...[chart!, const SizedBox(height: 8)],
+          _TileGrid([
+            for (var i = 0; i < rows.length; i++)
+              _Tile(rows[i].$1, rows[i].$2, strong: i == rows.length - 1),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tiles in two columns, read left to right then down; one column when the
+/// space or the reader's text size leaves no room. A last odd tile takes the
+/// full width.
+class _TileGrid extends StatelessWidget {
+  const _TileGrid(this.tiles);
+  final List<_Tile> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final columns =
+            bounds.maxWidth < 280 ||
+                MediaQuery.textScalerOf(context).scale(16) > 22
+            ? 1
+            : 2;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: ShehnatSpace.space1,
+          children: [
+            for (var i = 0; i < tiles.length; i += columns)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: ShehnatSpace.space1,
+                  children: [
+                    for (final tile in tiles.skip(i).take(columns))
+                      Expanded(child: tile),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Label at the top left, value at the bottom right.
+class _Tile extends StatelessWidget {
+  const _Tile(
+    this.label,
+    this.value, {
+    this.note,
+    this.valueKey,
+    this.valueStyle,
+    this.valueColor,
+    this.strong = false,
+  });
+  final String label;
+  final String value;
+  final String? note;
+  final Key? valueKey;
+  final TextStyle? valueStyle;
+  final Color? valueColor;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ShehnatTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodySmall?.copyWith(color: t.inkMuted);
+    return MergeSemantics(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: t.bg,
+          color: t.surfaceSubtle,
           borderRadius: BorderRadius.circular(ShehnatRadius.card),
-          border: Border.all(color: t.line),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: 8,
             children: [
-              ShehnatSectionHeader(title: title),
-              if (chart != null) ...[
-                chart!,
-                const SizedBox(height: 8),
-              ],
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i == rows.length - 1) Divider(color: t.line),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: Text(rows[i].$1)),
-                      const SizedBox(width: 12),
-                      Flexible(
-                        child: Text(
-                          rows[i].$2,
-                          textAlign: TextAlign.end,
-                          textDirection: TextDirection.ltr,
-                          style: TextStyle(
-                            fontWeight: i == rows.length - 1
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
+              Text(
+                label,
+                style: text.labelMedium?.copyWith(color: t.inkMuted),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    value,
+                    key: valueKey,
+                    textAlign: TextAlign.end,
+                    textDirection: TextDirection.ltr,
+                    style: (valueStyle ?? text.titleMedium)?.copyWith(
+                      fontWeight: strong || valueStyle != null
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                      color: valueColor ?? t.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-              ],
+                  if (note != null)
+                    Text(note!, textAlign: TextAlign.end, style: muted),
+                ],
+              ),
             ],
           ),
         ),
