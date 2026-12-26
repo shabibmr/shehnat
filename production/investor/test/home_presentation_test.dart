@@ -333,12 +333,22 @@ void main(){
     expect(find.text('Welcome back'),findsNothing);
     expect(find.textContaining('Hi, '),findsOneWidget);
     expect(find.text('Account actions',skipOffstage:false),findsNothing);
-    // Home logo image is removed while the SHEHNAT label above the greeting stays.
-    final logoImages = tester.widgetList<Image>(find.byType(Image)).where((img) {
-      final provider = img.image;
-      return provider is AssetImage && provider.assetName.contains('logo.png');
+    // Shehnat logo is centered in the AppBar and overflows its bottom edge.
+    final logoFinder = find.byWidgetPredicate((widget) {
+      return widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName.contains('logo.png');
     });
-    expect(logoImages, isEmpty);
+    expect(logoFinder, findsOneWidget);
+    final appBar = find.byType(AppBar);
+    expect(
+      (tester.getCenter(logoFinder).dx - tester.getCenter(appBar).dx).abs(),
+      lessThan(2),
+    );
+    expect(
+      tester.getBottomRight(logoFinder).dy,
+      greaterThan(tester.getBottomRight(appBar).dy),
+    );
   });
   testWidgets('Home notification badge stays within bounds for 99+ unread', (tester) async {
     for (final width in [320.0, 390.0]) {
@@ -356,12 +366,14 @@ void main(){
       await tester.pumpAndSettle();
       final bell = find.byKey(const Key('home-notifications'));
       final bellRect = tester.getRect(bell);
+      final badge = find.descendant(of: bell, matching: find.byType(Badge));
       final label = find.descendant(of: bell, matching: find.text('99+'));
+      expect(badge, findsOneWidget);
       expect(label, findsOneWidget);
-      final labelRect = tester.getRect(label);
-      expect(labelRect.right, lessThanOrEqualTo(bellRect.right));
-      expect(labelRect.right, lessThanOrEqualTo(width));
-      expect(labelRect.top, greaterThanOrEqualTo(0));
+      final badgeRect = tester.getRect(badge);
+      expect(badgeRect.right, lessThanOrEqualTo(bellRect.right));
+      expect(badgeRect.right, lessThanOrEqualTo(width - 8));
+      expect(badgeRect.top, greaterThanOrEqualTo(0));
       expect(tester.takeException(), isNull);
     }
   });

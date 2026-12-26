@@ -73,6 +73,7 @@ class _HomePageState extends State<HomePage> {
       id: 'DASH-01',
       title: InvestorStrings.of(c).homeBrand,
       header: const HomeGreeting(),
+      appBarCenterLogo: _appBarLogo(c),
       actions: const [HomeNotificationBell()],
       pullToRefresh: true,
       refresh: () {
@@ -149,5 +150,25 @@ class _HomePageState extends State<HomePage> {
         },
       ),
     );
+  }
+
+  Widget _appBarLogo(BuildContext context) {
+    final logo = Image.asset(
+      'assets/images/logo.png',
+      package: 'shehnat_ui',
+      width: 88,
+      height: 88,
+      semanticLabel: 'Shehnat Halal Investments',
+    );
+    if (Theme.of(context).brightness == Brightness.dark) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Padding(padding: const EdgeInsets.all(4), child: logo),
+      );
+    }
+    return logo;
   }
 }

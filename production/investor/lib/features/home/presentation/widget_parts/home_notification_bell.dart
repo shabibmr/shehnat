@@ -15,10 +15,12 @@ class HomeNotificationBell extends StatelessWidget {
         final count = state is ReadReady<String>
             ? BigInt.parse(state.value)
             : BigInt.zero;
-        final endPad = MediaQuery.textScalerOf(context).scale(16);
+        final endPad = MediaQuery.textScalerOf(context).scale(22);
+        const bellIcon = Icon(Icons.notifications_outlined, size: 28);
         return IconButton(
           key: const Key('home-notifications'),
           tooltip: copy.notifications,
+          iconSize: 28,
           onPressed: () async {
             await context.push('/profile/notifications');
             if (!scope.isClosed) {
@@ -26,16 +28,16 @@ class HomeNotificationBell extends StatelessWidget {
             }
           },
           icon: count <= BigInt.zero
-              ? const Icon(Icons.notifications_outlined)
+              ? bellIcon
               : Stack(
                   alignment: AlignmentDirectional.bottomStart,
                   children: [
                     Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(2, 8, endPad, 0),
-                      child: const Icon(Icons.notifications_outlined),
+                      padding: EdgeInsetsDirectional.fromSTEB(2, 10, endPad, 2),
+                      child: bellIcon,
                     ),
                     PositionedDirectional(
-                      top: 0,
+                      top: 2,
                       end: 0,
                       child: Badge(
                         label: Text(
