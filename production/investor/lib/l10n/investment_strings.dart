@@ -42,12 +42,12 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorTreasuryRetained => 'Treasury net profit / loss after split';
   String get calculatorUnavailable => 'Projection unavailable. Refresh the approved opportunity and funding details.';
   String get calculatorExceptional => 'Loss exceeds projected capital. Independent review is required; no payout is projected.';
-  String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future contributions, Treasury funding, expenses and receipts may differ. Your margin covers only this new contribution; other capital includes prior contributions, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on individual contributions at settlement. Capital is at risk; returns are not guaranteed.';
+  String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future amounts invested, Treasury funding, expenses and receipts may differ. Your margin covers only this new amount invested; other capital includes amounts already invested, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on each amount invested at settlement. Capital is at risk; returns are not guaranteed.';
   String get calculatorRuleNote => 'This is an estimate based on Financial Policy V1.1, not a settlement quote. It may not match this listing’s exact terms. Your final amount is worked out at settlement.';
   String calculatorTermsVersion(int revision) => 'Terms version $revision';
   String calculatorRange(String min, String max) => 'Minimum $min · Remaining eligible capital $max';
   String calculatorCycle(int days) => 'Projected over $days days · Not annualised';
-  String get calculatorNoBalancePromise => 'Your available wallet balance, eligibility and current terms will be checked at contribution review.';
+  String get calculatorNoBalancePromise => 'Your available wallet balance, eligibility and current terms will be checked before the amount is invested.';
   String get calculatorShareholderNote => 'Only positive Treasury profit is split under the disclosed shareholder terms. Beneficiaries are not identified in this view; no shareholder amount is added to your or the broker’s projected margin.';
   String get calculatorEnterAmount => 'Enter a preferred investment amount.';
   String journalTime(String time) => 'Posted · $time';
@@ -113,7 +113,7 @@ mixin InvestmentStrings on CommonStrings {
   String get equityCapitalRefresh => 'Refresh capital record';
   String equityCapitalKind(String kind) => switch (kind) {
     'opening_balance' => 'Opening balance',
-    'contribution' => 'Contribution',
+    'contribution' => 'Invested',
     'withdrawal' => 'Withdrawal',
     _ => 'Adjustment',
   };
@@ -169,7 +169,7 @@ mixin InvestmentStrings on CommonStrings {
   String get reviewYourContribution => 'Review your investment';
   String get noProjectedPayoutIsPromised =>
       'No projected payout is promised. Settlement fees and profit or loss follow the approved terms.';
-  String get noContributionsYet => 'No contributions yet';
+  String get noContributionsYet => 'Nothing invested yet';
   String get yourContribution => 'Your investment';
   String get totalContributed => 'Total invested';
   String get moreContributionReferencesAreAvailable =>

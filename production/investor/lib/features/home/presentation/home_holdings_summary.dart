@@ -16,7 +16,7 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 /// Home previews a few active holdings; Investments lists them all.
 const homePreviewHoldings = 2;
 
-/// Recorded contributions and the first active holdings. Takes no space when
+/// Invested amounts and the first active holdings. Takes no space when
 /// nothing is held, so it carries its own gap below.
 class HomeHoldingsSummary extends StatelessWidget {
   const HomeHoldingsSummary({super.key, required this.hideAmounts});

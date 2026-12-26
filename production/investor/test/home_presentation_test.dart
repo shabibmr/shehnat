@@ -345,11 +345,11 @@ void main(){
     final appBar = find.byType(AppBar);
     expect(tester.getTopLeft(logoFinder).dx, lessThan(16));
     final greeting = find.textContaining('Hi, ');
+    final card = find.byType(HomeWalletOverview);
+    expect(tester.getBottomLeft(greeting).dy, lessThan(tester.getTopLeft(card).dy));
     expect(
-      tester.getTopRight(greeting).dx,
-      greaterThan(
-        tester.getTopLeft(find.byKey(const Key('home-notifications'))).dx - 24,
-      ),
+      tester.getTopLeft(card).dy - tester.getBottomLeft(greeting).dy,
+      greaterThanOrEqualTo(ShehnatSpace.space3),
     );
     expect(
       tester.getBottomRight(logoFinder).dy,
@@ -416,7 +416,7 @@ void main(){
     const copy=InvestorStrings();
     expect(copy.recordLabel('photo_id'),'Photo ID');
     expect(copy.recordLabel('proof_of_address'),'Proof of address');
-    expect(copy.recordLabel('shipment_contribution'),'Shipment contribution');
+    expect(copy.recordLabel('shipment_contribution'),'Shipment invested');
     expect(copy.recordLabel('wallet_topup'),'Wallet top-up');
     expect(copy.recordLabel(''),'');
   });

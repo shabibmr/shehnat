@@ -103,7 +103,7 @@ mixin AccountStrings {
   String get kycDocumentInventoryScope => 'Your uploaded documents.';
   String get kycFilterDocuments => 'Filter by document type';
   String get welcomeRisk =>
-      'Investment returns are uncertain. Some or all contributed capital may be lost.';
+      'Investment returns are uncertain. Some or all invested capital may be lost.';
   String get authWorking => 'Session check in progress.';
   String get authUnavailable =>
       'Sign-in is not available right now. Contact support.';

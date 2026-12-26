@@ -65,7 +65,9 @@ class JourneyPage extends StatelessWidget {
           : null,
       centerTitle: header == null ? null : false,
       title: header == null
-          ? Semantics(header: true, child: Text(title))
+          ? appBarLogo == null
+              ? Semantics(header: true, child: Text(title))
+              : null
           : appBarLogo == null
           ? header
           : Padding(

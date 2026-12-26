@@ -507,7 +507,7 @@ class _InvestState extends State<_InvestForm> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
+                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across invested capital',
                           ),
                           const SizedBox(height: 12),
                           if (data

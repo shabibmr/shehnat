@@ -35,7 +35,7 @@ mixin ExploreStrings {
   String get fundingClosed => 'Funding is closed.';
   String get investmentReviewOnly => 'Review or recover investment';
   String get investmentReviewOnlyHint =>
-      'New contributions require verified account eligibility. Existing review and recovery remain available.';
+      'A new amount can be invested only with a verified account. Existing review and recovery remain available.';
   String get category => 'Category';
   String get originCountry => 'Origin country';
   String get destinationCountry => 'Destination country';

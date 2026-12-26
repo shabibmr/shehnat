@@ -72,7 +72,6 @@ class _HomePageState extends State<HomePage> {
     return JourneyPage(
       id: 'DASH-01',
       title: InvestorStrings.of(c).homeBrand,
-      header: const HomeGreeting(),
       appBarLogo: _appBarLogo(c),
       actions: const [HomeNotificationBell()],
       pullToRefresh: true,
@@ -93,6 +92,8 @@ class _HomePageState extends State<HomePage> {
       child: LayoutBuilder(
         builder: (context, bounds) {
           final account = <Widget>[
+            const HomeGreeting(),
+            const SizedBox(height: ShehnatSpace.space3),
             HomeWalletOverview(
               key: ObjectKey(scope),
               hideAmounts: _hideAmounts,

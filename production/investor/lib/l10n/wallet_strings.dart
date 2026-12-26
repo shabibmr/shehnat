@@ -336,7 +336,7 @@ mixin WalletStrings {
   String get withdrawalRejected => 'Withdrawal rejected';
   String get withdrawalRecordedAsPaid => 'Withdrawal recorded as paid';
   String get withdrawalFailed => 'Withdrawal failed';
-  String get contributionRefundRecorded => 'Contribution refund recorded';
+  String get contributionRefundRecorded => 'Invested amount refund recorded';
   String get walletTopUpRecorded => 'Wallet top-up recorded';
   String get walletTopUpReversalRecorded => 'Wallet top-up reversal recorded';
   String get yourDeliveredInAppAccount =>

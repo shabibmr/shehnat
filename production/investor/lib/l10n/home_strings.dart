@@ -12,7 +12,7 @@ mixin HomeStrings {
   String get homePrivacyShow => 'Show my Home amounts';
   String get homeWalletHidden => 'Balance hidden.';
   String get homeFundsUnavailable =>
-      'New contributions are not available right now.';
+      'New amounts cannot be invested right now.';
   String get homeBalanceUnknown => 'Available balance could not be loaded';
   String get homeLatestNotice => 'Most recent loaded notice';
   String get partialSummaryMoreHoldingsAre => 'Showing part of your holdings.';
