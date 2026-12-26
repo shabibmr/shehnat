@@ -12,14 +12,15 @@ class JourneyPage extends StatelessWidget {
     this.actions = const [],
     this.emerald = false,
     this.header,
-    this.appBarCenterLogo,
+    this.appBarLogo,
   });
 
   /// A two-line heading shown in the app bar in place of [title].
   final Widget? header;
 
-  /// Optional centered logo that can overflow the bottom edge of the app bar.
-  final Widget? appBarCenterLogo;
+  /// Optional logo at the leading end that overflows the bottom of the app bar.
+  /// The [header] is then pushed to the trailing side.
+  final Widget? appBarLogo;
 
   /// Deep-emerald app bar for the two showcase screens.
   final bool emerald;
@@ -62,7 +63,16 @@ class JourneyPage extends StatelessWidget {
       titleSpacing: header != null && MediaQuery.sizeOf(c).width >= 840
           ? ShehnatSpace.space4
           : null,
-      title: header ?? Semantics(header: true, child: Text(title)),
+      centerTitle: header == null ? null : false,
+      title: header == null
+          ? Semantics(header: true, child: Text(title))
+          : appBarLogo == null
+          ? header
+          : Padding(
+              // Keeps the heading clear of the logo.
+              padding: const EdgeInsetsDirectional.only(start: 88),
+              child: SizedBox(width: double.infinity, child: header),
+            ),
       actionsPadding: const EdgeInsetsDirectional.only(end: ShehnatSpace.space2),
       actions: [
         if (refresh != null && !pullToRefresh)
@@ -74,10 +84,10 @@ class JourneyPage extends StatelessWidget {
         ...actions,
       ],
     );
-    final overflowHeight = appBarCenterLogo == null ? 0.0 : 28.0;
+    final overflowHeight = appBarLogo == null ? 0.0 : 28.0;
     return Scaffold(
       key: Key('screen-$id'),
-      appBar: appBarCenterLogo == null
+      appBar: appBarLogo == null
           ? appBar
           : PreferredSize(
               preferredSize: appBar.preferredSize,
@@ -85,13 +95,10 @@ class JourneyPage extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   appBar,
-                  Positioned(
-                    left: 0,
-                    right: 0,
+                  PositionedDirectional(
+                    start: ShehnatSpace.space1,
                     bottom: -overflowHeight,
-                    child: IgnorePointer(
-                      child: Center(child: appBarCenterLogo!),
-                    ),
+                    child: IgnorePointer(child: appBarLogo!),
                   ),
                 ],
               ),
@@ -125,7 +132,7 @@ class JourneyPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (appBarCenterLogo != null) SizedBox(height: overflowHeight),
+            if (appBarLogo != null) SizedBox(height: overflowHeight),
             if (illustration != null) ...[
               Align(
                 alignment: AlignmentDirectional.centerStart,

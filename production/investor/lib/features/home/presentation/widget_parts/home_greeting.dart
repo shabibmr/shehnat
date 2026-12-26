@@ -17,7 +17,7 @@ class HomeGreeting extends StatelessWidget {
         : null;
     final name = CompanionPresentation.fromAccess(access, accountId).name;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
@@ -32,6 +32,7 @@ class HomeGreeting extends StatelessWidget {
           child: ShehnatFitText(
             name == null ? copy.homeHi : copy.homeHiName(name),
             style: theme.headlineSmall,
+            textAlign: TextAlign.end,
           ),
         ),
       ],

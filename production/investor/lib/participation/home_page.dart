@@ -73,7 +73,7 @@ class _HomePageState extends State<HomePage> {
       id: 'DASH-01',
       title: InvestorStrings.of(c).homeBrand,
       header: const HomeGreeting(),
-      appBarCenterLogo: _appBarLogo(c),
+      appBarLogo: _appBarLogo(c),
       actions: const [HomeNotificationBell()],
       pullToRefresh: true,
       refresh: () {

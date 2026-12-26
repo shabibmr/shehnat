@@ -333,7 +333,7 @@ void main(){
     expect(find.text('Welcome back'),findsNothing);
     expect(find.textContaining('Hi, '),findsOneWidget);
     expect(find.text('Account actions',skipOffstage:false),findsNothing);
-    // Shehnat logo is centered in the AppBar and overflows its bottom edge.
+    // Shehnat logo sits at the left end and overflows the bottom edge.
     final logoFinder = find.byWidgetPredicate((widget) {
       return widget is Image &&
           widget.image is AssetImage &&
@@ -341,41 +341,33 @@ void main(){
     });
     expect(logoFinder, findsOneWidget);
     final appBar = find.byType(AppBar);
+    expect(tester.getTopLeft(logoFinder).dx, lessThan(16));
+    final greeting = find.textContaining('Hi, ');
     expect(
-      (tester.getCenter(logoFinder).dx - tester.getCenter(appBar).dx).abs(),
-      lessThan(2),
+      tester.getTopRight(greeting).dx,
+      greaterThan(
+        tester.getTopLeft(find.byKey(const Key('home-notifications'))).dx - 24,
+      ),
     );
     expect(
       tester.getBottomRight(logoFinder).dy,
       greaterThan(tester.getBottomRight(appBar).dy),
     );
   });
-  testWidgets('Home notification badge stays within bounds for 99+ unread', (tester) async {
-    for (final width in [320.0, 390.0]) {
-      final fixture = InvestorFixture()
-        ..intercept = (request) async =>
-            request.url.path == '/api/v1/me/notifications'
-            ? http.Response(
-                jsonEncode({'items': [], 'unreadCount': '120', 'hasMore': false}),
-                200,
-              )
-            : null;
-      await start(tester, fixture);
-      tester.view.physicalSize = Size(width, 844);
-      tester.view.devicePixelRatio = 1;
-      await tester.pumpAndSettle();
-      final bell = find.byKey(const Key('home-notifications'));
-      final bellRect = tester.getRect(bell);
-      final badge = find.descendant(of: bell, matching: find.byType(Badge));
-      final label = find.descendant(of: bell, matching: find.text('99+'));
-      expect(badge, findsOneWidget);
-      expect(label, findsOneWidget);
-      final badgeRect = tester.getRect(badge);
-      expect(badgeRect.right, lessThanOrEqualTo(bellRect.right));
-      expect(badgeRect.right, lessThanOrEqualTo(width - 8));
-      expect(badgeRect.top, greaterThanOrEqualTo(0));
-      expect(tester.takeException(), isNull);
-    }
+  testWidgets('Home notification bell shows no unread count', (tester) async {
+    final fixture = InvestorFixture()
+      ..intercept = (request) async =>
+          request.url.path == '/api/v1/me/notifications'
+          ? http.Response(
+              jsonEncode({'items': [], 'unreadCount': '120', 'hasMore': false}),
+              200,
+            )
+          : null;
+    await start(tester, fixture);
+    final bell = find.byKey(const Key('home-notifications'));
+    expect(bell, findsOneWidget);
+    expect(find.descendant(of: bell, matching: find.byType(Badge)), findsNothing);
+    expect(find.text('99+'), findsNothing);
   });
   testWidgets('Home shows account actions while verification is unfinished',(tester)async{
     await start(tester,InvestorFixture(verified:false));

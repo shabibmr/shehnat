@@ -23,7 +23,6 @@ import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 
 // Shareable widgets each live in a separately named part file.
 part 'widget_parts/home_greeting.dart';

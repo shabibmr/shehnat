@@ -8,11 +8,9 @@ import '../data/inbox.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
-    show BlocProvider, BlocBuilder, BlocListener, ReadContext, WatchContext;
+    show BlocProvider, BlocBuilder, ReadContext, WatchContext;
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -45,21 +43,7 @@ class NotificationsPage extends StatelessWidget {
       create: (_) =>
           InboxCubit(api, current: () => auth.isCurrentSession(session.account))
             ..refresh(),
-      // Keeps the Home badge in step with what the inbox has just read.
-      child: BlocListener<InboxCubit, InboxState>(
-        listenWhen: (previous, next) =>
-            next.unreadCount != null &&
-            next.unreadCount != previous.unreadCount,
-        listener: (context, state) {
-          final scope = context.read<FinancialScope?>();
-          if (scope != null && !scope.isClosed) {
-            scope.unreadNotifications.add(const ReadRequested(silent: true));
-          }
-        },
-        child: _InboxView(
-          current: () => auth.isCurrentSession(session.account),
-        ),
-      ),
+      child: _InboxView(current: () => auth.isCurrentSession(session.account)),
     );
   }
 }

@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/features/notifications/data/inbox.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/features/activity/domain/account_event.dart';
@@ -779,9 +778,6 @@ final class InvestorReadRepository {
       readAccountActivity(await _api.accountActivity());
   InvestorReadRepository(this._api);
   final InvestorApi _api;
-
-  Future<String> unreadNotifications() async =>
-      InboxPage.fromJson(await _api.notifications()).unreadCount;
 
   Future<DiscoveryOptions> listingOptions() =>
       DiscoveryRepository(_api).loadOptions();
