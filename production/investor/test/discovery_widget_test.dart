@@ -121,6 +121,7 @@ void main() {
         find.byKey(const Key('discovery-search')),
         'Second',
       );
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       expect(find.text('Second opportunity'), findsOneWidget);
       expect(find.text('Agricultural goods'), findsNothing);
@@ -236,6 +237,7 @@ void main() {
       await tester.pumpAndSettle();
       final search = find.byKey(const Key('discovery-search'));
       await tester.enterText(search, 'missing');
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       expect(find.text('No matching opportunities'), findsOneWidget);
       final editable = find.descendant(
