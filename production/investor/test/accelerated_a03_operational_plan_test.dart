@@ -64,7 +64,7 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
       await tester.pumpAndSettle();
-      expectMetric(tester, 'Est Margin', r'$200.00', count: 1);
+      expectMetric(tester, 'Est Margin', r'$200', count: 1);
       expect(find.text('Whole shipment'), findsNothing);
       expect(f.postedKeys, isEmpty);
     },

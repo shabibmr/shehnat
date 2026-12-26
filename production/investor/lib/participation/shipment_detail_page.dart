@@ -378,9 +378,16 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
                 ShehnatMetricGroup(
                   inline: true,
                   items: [
-                    _money(copy.dealAmountTitle, d.listing.dealAmountCents),
-                    _money(copy.estSales, d.listing.expectedSaleCents),
-                    _money(copy.estMargin, margin),
+                    for (final (label, cents) in [
+                      (copy.dealAmountTitle, d.listing.dealAmountCents),
+                      (copy.estSales, d.listing.expectedSaleCents),
+                      (copy.estMargin, margin),
+                    ])
+                      ShehnatDisplayValue(
+                        label,
+                        _shortUsd(cents),
+                        numeric: true,
+                      ),
                   ],
                 ),
               ],
@@ -631,6 +638,10 @@ class _OpportunityOverview extends StatelessWidget {
   }
 }
 
+/// Dollars without the cents when there are none.
+String _shortUsd(String cents) =>
+    usdFromCents(cents).replaceFirst(RegExp(r'\.00$'), '');
+
 /// Funding progress, with the Deal Amount where the bar ends.
 class _FundingBar extends StatelessWidget {
   const _FundingBar(this.d, {required this.stacked});
@@ -652,10 +663,10 @@ class _FundingBar extends StatelessWidget {
       unavailableLabel: copy.fundingProgressUnavailable,
     );
     final amount = Text(
-      usdFromCents(d.listing.dealAmountCents),
+      _shortUsd(d.listing.dealAmountCents),
       key: const Key('opportunity-deal-amount'),
       semanticsLabel:
-          '${copy.dealAmountTitle} ${usdFromCents(d.listing.dealAmountCents)}',
+          '${copy.dealAmountTitle} ${_shortUsd(d.listing.dealAmountCents)}',
       style: Theme.of(context).textTheme.titleMedium?.copyWith(
         fontWeight: FontWeight.w700,
         fontFeatures: const [FontFeature.tabularFigures()],
