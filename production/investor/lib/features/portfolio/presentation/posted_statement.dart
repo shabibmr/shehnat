@@ -1,11 +1,9 @@
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/l10n/information_strings.dart';
-import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
+import 'payout_figures.dart';
 import 'posted_allocation_figures.dart';
 
 /// Posted capital, profit or loss, and payout. History rows stay hidden when
@@ -16,6 +14,7 @@ class PostedSettlementView extends StatelessWidget {
     required this.summary,
     required this.returns,
     this.showHistory = false,
+    this.showEmpty = false,
     this.onOpen,
     this.onOpenHolding,
   });
@@ -23,6 +22,10 @@ class PostedSettlementView extends StatelessWidget {
   final PostedReturnsSummary summary;
   final PostedReturns returns;
   final bool showHistory;
+
+  /// Says there is nothing, for a screen the investor opened to see results.
+  /// Elsewhere an empty statement takes no space.
+  final bool showEmpty;
   final VoidCallback? onOpen;
   final void Function(String listingId, String? versionId)? onOpenHolding;
 
@@ -30,105 +33,45 @@ class PostedSettlementView extends StatelessWidget {
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final agreement = postedStatementAgreement(summary, returns);
-    final empty =
-        summary.allocationCount == '0' &&
+    if (summary.allocationCount == '0' &&
         returns.items.isEmpty &&
-        agreement != PostedStatementAgreement.conflict;
+        agreement != PostedStatementAgreement.conflict) {
+      return showEmpty
+          ? Text(copy.noPostedSettlements)
+          : const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InvestorArtPanel(
-          title: copy.postedStatementTitle,
-          illustration: ShehnatArt.documents,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (empty)
-                Text(InvestorStrings.of(context).noPostedSettlements)
-              else ...[
-                ShehnatMetricGroup(
-                  minimumCellWidth: 136,
-                  maxColumns: 1,
-                  items: [
-                    ShehnatDisplayValue(
-                      copy.infoRecordedPayout,
-                      usdFromCents(summary.payoutCents),
-                      numeric: true,
-                      total: true,
-                      metadata: copy.payoutMakeup,
-                    ),
-                  ],
-                ),
-                const Divider(),
-                ShehnatMetricGroup(
-                  minimumCellWidth: 136,
-                  items: [
-                    ShehnatDisplayValue(
-                      copy.infoPostedCapital,
-                      usdFromCents(summary.capitalCents),
-                      numeric: true,
-                    ),
-                    ShehnatDisplayValue(
-                      copy.infoPostedProfitLoss,
-                      usdFromCents(summary.profitLossCents),
-                      numeric: true,
-                      metadata: copy.profitOrLossWord(summary.profitLossCents),
-                    ),
-                    ShehnatDisplayValue(
-                      copy.infoPostedAllocations,
-                      summary.allocationCount,
-                      numeric: true,
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: ShehnatSpace.space2),
-              if (agreement == PostedStatementAgreement.conflict)
-                ShehnatCallout(
-                  message: copy.postedStatementConflict,
-                  tone: ShehnatCalloutTone.attention,
-                ),
-              if (onOpen != null)
-                ShehnatButton(
-                  label: copy.viewPostedSettlements,
-                  onPressed: onOpen,
-                  variant: ShehnatButtonVariant.secondary,
-                ),
-            ],
-          ),
+        ShehnatHeading(copy.resultsTitle),
+        PayoutFigures(
+          payoutCents: summary.payoutCents,
+          capitalCents: summary.capitalCents,
+          profitLossCents: summary.profitLossCents,
         ),
-        if (showHistory && agreement != PostedStatementAgreement.conflict) ...[
-          const SizedBox(height: 16),
-          ShehnatHeading(InvestorStrings.of(context).postedSettlementReturns),
-          const SizedBox(height: 8),
-          if (returns.items.isEmpty)
-            ShehnatEmptyState(
-              title: empty
-                  ? copy.noPostedSettlements
-                  : copy.postedSettlementReturns,
-              illustration: ShehnatArt.portfolio,
+        if (agreement == PostedStatementAgreement.conflict)
+          ShehnatCallout(
+            message: copy.postedStatementConflict,
+            tone: ShehnatCalloutTone.attention,
+          ),
+        if (onOpen != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: onOpen,
+              child: Text(copy.viewPostedSettlements),
             ),
-          for (final row in returns.items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: InvestorCompactPanel(
-                title: InvestorStrings.of(context).postedSettlement,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    PostedAllocationFigures(row),
-                    if (onOpenHolding != null)
-                      ShehnatButton(
-                        label: InvestorStrings.of(context).viewContribution,
-                        onPressed: () =>
-                            onOpenHolding!(row.listingId, row.versionId),
-                        variant: ShehnatButtonVariant.secondary,
-                      ),
-                  ],
-                ),
-              ),
+          ),
+        if (showHistory && agreement != PostedStatementAgreement.conflict)
+          for (final row in returns.items) ...[
+            const Divider(),
+            PostedAllocationFigures(
+              row,
+              onTap: onOpenHolding == null
+                  ? null
+                  : () => onOpenHolding!(row.listingId, row.versionId),
             ),
-        ],
+          ],
       ],
     );
   }

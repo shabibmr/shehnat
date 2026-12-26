@@ -9,7 +9,9 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Product category · Food'));
+    // The card leaves the category out; its tab above the list names it.
+    await reveal(tester, find.text('Food'));
+    expect(find.text('Product category · Food'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });
 

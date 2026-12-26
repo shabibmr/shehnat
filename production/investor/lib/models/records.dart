@@ -193,6 +193,7 @@ class ListingSummary {
     required this.investorProfitPct,
     required this.cycleDays,
     required this.stage,
+    this.tradeStart,
     this.shareholder = const ShareholderDisclosure(),
   });
 
@@ -210,6 +211,10 @@ class ListingSummary {
       investorProfitPct: reqDecimal(json, 'investor_profit_pct'),
       cycleDays: reqInt(json, 'cycle_days'),
       stage: reqInt(json, 'stage'),
+      tradeStart: switch (optString(json, 'trade_start_date')) {
+        final date? => DateTime.parse('${date}T00:00:00Z'),
+        null => null,
+      },
       shareholder: ShareholderDisclosure.fromJson(json),
     );
   }
@@ -234,7 +239,18 @@ class ListingSummary {
   final String investorProfitPct;
   final int cycleDays;
   final int stage;
+
+  /// The calendar day the Deal Broker expects trading to start, if given.
+  final DateTime? tradeStart;
   final ShareholderDisclosure shareholder;
+
+  /// Whole days left until [tradeStart]; null without one or once it passed.
+  int? daysToStart(DateTime now) {
+    final days = tradeStart
+        ?.difference(DateTime.utc(now.year, now.month, now.day))
+        .inDays;
+    return days == null || days < 0 ? null : days;
+  }
 }
 
 class FundingProgress {

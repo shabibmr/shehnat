@@ -24,10 +24,16 @@ class ShehnatDisplayValue {
     this.numeric = false,
     this.metadata,
     this.total = false,
+    this.onTap,
+    this.actionLabel,
   });
   final String label, value;
   final String? metadata;
   final bool numeric, total;
+
+  /// Only an inline [ShehnatMetricGroup] row acts on these.
+  final VoidCallback? onTap;
+  final String? actionLabel;
 }
 
 Color _readableMuted(ShehnatTokens t, Color background) {

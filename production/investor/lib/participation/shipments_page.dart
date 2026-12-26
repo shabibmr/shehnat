@@ -187,6 +187,7 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
       return JourneyPage(
         id: 'SHP-01',
         title: InvestorStrings.of(context).navExplore,
+        pullToRefresh: true,
         refresh: () {
           bloc.add(const DiscoveryRefreshRequested());
           _portfolio.add(const ReadRequested(silent: true));
@@ -294,15 +295,6 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
               ),
             ],
             if (data != null && !checking) ...[
-              Text(
-                InvestorStrings.of(context)
-                    .opportunitiesShown('${listings.length}'),
-              ),
-              if (data.hasMore)
-                Text(
-                  InvestorStrings.of(context)
-                      .moreMatchingOpportunitiesAreAvailable,
-                ),
               if (listings.isEmpty)
                 ShehnatEmptyState(
                   illustration: ShehnatArt.shipment,
@@ -333,10 +325,14 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                             listingId: item.id,
                             child: OpportunityCard(
                               item,
-                              quantities: CardQuantities([
-                                for (final card in listings)
-                                  (listingId: card.id, versionId: null),
-                              ], index),
+                              quantities: CardQuantities(
+                                [
+                                  for (final card in listings)
+                                    (listingId: card.id, versionId: null),
+                                ],
+                                index,
+                                hideEmpty: true,
+                              ),
                               categoryName:
                                   data.options.categories[item.categoryId],
                               origin:

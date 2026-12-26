@@ -2,7 +2,6 @@ import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
@@ -15,6 +14,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 
 import '../data/withdrawal_data.dart';
@@ -29,11 +29,10 @@ class WithdrawPage extends StatelessWidget {
     final access = context.read<AccessBloc>();
     final session = auth.state;
     if (session is! AuthAuthenticated) {
-      return ScaffoldPage(
-        illustration: ShehnatArt.withdraw,
-        screenId: 'WAL-05',
+      return JourneyPage(
+        id: 'WAL-05',
         title: InvestorStrings.of(context).withdraw,
-        purpose: InvestorStrings.of(context).signInToContinue,
+        child: Text(InvestorStrings.of(context).signInToContinue),
       );
     }
     return BlocProvider<WithdrawalCubit>(
@@ -123,14 +122,18 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
         final recorded = data?.history.items
             .where((item) => item.id == state.receipt?.id)
             .firstOrNull;
-        return ScaffoldPage(
-          illustration: ShehnatArt.withdraw,
-          screenId: 'WAL-05',
+        return JourneyPage(
+          id: 'WAL-05',
           title: InvestorStrings.of(context).withdraw,
-          layout: InvestorPageLayout.detailedForm,
-          purpose: InvestorStrings.of(context).requestAnInternalWithdrawalHold,
-          children: [
-            if (state.busy) const InvestorLoading(showLabel: false),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InvestorNotice(
+                message:
+                    InvestorStrings.of(context).requestAnInternalWithdrawalHold,
+              ),
+              const SizedBox(height: ShehnatSpace.space2),
+              if (state.busy) const InvestorLoading(showLabel: false),
             if (state.error != null)
               InvestorNotice(
                 message: state.error!,
@@ -353,7 +356,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                           children: [
                             ShehnatFact(
                               InvestorStrings.of(context)
-                                  .bankTransferRecorded('${item.payoutSentOn}'),
+                                  .bankTransferRecorded(formatDateText('${item.payoutSentOn}')),
                             ),
                             ShehnatFact(
                               InvestorStrings.of(context)
@@ -380,6 +383,7 @@ class _WithdrawalFormState extends State<_WithdrawalForm> {
                 Text(InvestorStrings.of(context).historyLimitReachedRefreshTo),
             ],
           ],
+          ),
         );
       },
     ),

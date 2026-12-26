@@ -16,13 +16,13 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/posted_statement.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/widgets/investor_companion.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 
 // Shareable widgets each live in a separately named part file.
 part 'widget_parts/home_greeting.dart';
@@ -160,83 +160,102 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
           return Material(
             color: t.signatureBg,
             borderRadius: BorderRadius.circular(ShehnatRadius.panel),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
+            child: Stack(
+              children: [
+              Padding(
+              // The top leaves room for the eye in the corner.
+              padding: const EdgeInsets.fromLTRB(20, 40, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ShehnatFitText(
-                          copy.availableUsd,
-                          style: text.labelLarge?.copyWith(
-                            color: t.signatureAccent,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final showArt =
+                          constraints.maxWidth >= 240 &&
+                          MediaQuery.textScalerOf(context).scale(16) <= 24;
+                      final balance = usdFromCents(w.walletBalanceCents);
+                      // Cream sets the green wallet off the green card.
+                      const art = DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xFFF6F0DF),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.all(ShehnatSpace.space1),
+                          child: InvestorDecorativeMotion(
+                            child: InvestorHeroArt(
+                              InvestorIllustration.wallet,
+                              key: Key('home-wallet-art'),
+                              size: 96,
+                            ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        key: const Key('home-wallet-privacy'),
-                        color: t.signatureAccent,
-                        tooltip: hidden
-                            ? copy.homePrivacyShow
-                            : copy.homePrivacyHide,
-                        icon: Icon(
-                          hidden
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                        onPressed: _togglePrivacy,
-                      ),
-                    ],
-                  ),
-                  if (hidden)
-                    Text(
-                      copy.homeWalletHidden,
-                      key: const Key('home-wallet-hidden'),
-                      textAlign: TextAlign.center,
-                    )
-                  else ...[
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final showArt = constraints.maxWidth >= 240 &&
-                            MediaQuery.textScalerOf(context).scale(16) <= 24;
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      );
+                      return SizedBox(
+                        // The same height either way, so hiding the balance
+                        // does not move the card.
+                        height: showArt ? 112 : 68,
+                        child: Stack(
                           children: [
-                            Expanded(
-                              child: ShehnatFitText(
-                                usdFromCents(w.walletBalanceCents),
-                                style: text.displaySmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                            if (hidden)
+                              Semantics(
+                                key: const Key('home-wallet-hidden'),
+                                container: true,
+                                label: copy.homeWalletHidden,
+                                child: const SizedBox.expand(),
+                              )
+                            else
+                              Row(
+                                spacing: ShehnatSpace.space1,
+                                children: [
+                                  Expanded(
+                                    child: Center(
+                                      child: SizedBox(
+                                        height: 68,
+                                        width: double.infinity,
+                                        child: Semantics(
+                                          container: true,
+                                          label: copy.availableBalance(balance),
+                                          excludeSemantics: true,
+                                          child: ShehnatFitText(
+                                            balance,
+                                            style: text.displaySmall?.copyWith(
+                                              fontSize: 56,
+                                              height: 1.2,
+                                              fontWeight: FontWeight.w700,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (showArt)
+                                    const SizedBox(width: 112, height: 112),
+                                ],
+                              ),
+                            if (showArt)
+                              Positioned.fill(
+                                child: AnimatedAlign(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: hidden
+                                      ? Alignment.center
+                                      : AlignmentDirectional.centerEnd,
+                                  child: art,
                                 ),
                               ),
-                            ),
-                            if (showArt) ...[
-                              const SizedBox(width: ShehnatSpace.space1),
-                              const InvestorDecorativeMotion(
-                                child: InvestorHeroArt(
-                                  InvestorIllustration.wallet,
-                                  key: Key('home-wallet-art'),
-                                  size: 92,
-                                ),
-                              ),
-                            ],
                           ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: ShehnatSpace.space2),
-                    Divider(color: t.signatureLine, height: 1),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: _overview(context, w),
-                    ),
-                    Divider(color: t.signatureLine, height: 1),
-                  ],
+                        ),
+                      );
+                    },
+                  ),
+                  if (!hidden) _overview(context, w),
                   if (allowed) ...[
                     const SizedBox(height: ShehnatSpace.space2),
                     LayoutBuilder(
@@ -272,18 +291,25 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                       },
                     ),
                   ],
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: t.signatureAccent,
-                    ),
-                    onPressed: () => context.go('/wallet'),
-                    child: ShehnatFitText(
-                      copy.homeWalletOpen,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
                 ],
               ),
+              ),
+              PositionedDirectional(
+                top: 0,
+                end: 0,
+                child: IconButton(
+                  key: const Key('home-wallet-privacy'),
+                  color: t.signatureAccent,
+                  tooltip: hidden ? copy.homePrivacyShow : copy.homePrivacyHide,
+                  icon: Icon(
+                    hidden
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: _togglePrivacy,
+                ),
+              ),
+              ],
             ),
           );
         },
@@ -308,33 +334,33 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
             );
         return BlocBuilder<ReadBloc<PostedReturnsSummary>, ReadState<PostedReturnsSummary>>(
           bloc: context.read<FinancialScope>().postedReturnsSummary,
-          builder: (context, returns) => ShehnatMetricGroup(
-          minimumCellWidth: 112,
-          maxColumns: 2,
-          centered: true,
-          items: [
-            ShehnatDisplayValue(
-              portfolio?.hasMore == true
-                  ? copy.homeHoldingsPartial
-                  : copy.homeHoldings,
-              held == null ? '—' : usdFromCents('$held'),
-              numeric: true,
-            ),
+          builder: (context, returns) {
+            // Nothing is shown for a zero, only for figures and failures.
+            final items = [
+            if (state is! ReadLoading<PortfolioData> &&
+                (held != BigInt.zero || portfolio?.hasMore == true))
+              ShehnatDisplayValue(
+                portfolio?.hasMore == true
+                    ? copy.homeHoldingsPartial
+                    : copy.homeHoldings,
+                held == null ? '—' : usdFromCents('$held'),
+                numeric: true,
+              ),
             if (returns is ReadReady<PostedReturnsSummary> &&
-                returns.value.allocationCount != '0')
+                BigInt.parse(returns.value.profitLossCents) != BigInt.zero)
               ShehnatDisplayValue(
                 copy.infoPostedProfitLoss,
                 usdFromCents(returns.value.profitLossCents),
                 numeric: true,
+                onTap: () => context.go('/portfolio?statement=posted'),
+                actionLabel: copy.viewPostedSettlements,
               )
-            else
+            else if (returns is ReadFailed<PostedReturnsSummary>)
               ShehnatDisplayValue(
-                copy.postedStatementTitle,
-                switch (returns) {
-                  ReadReady<PostedReturnsSummary>() => copy.noPostedSettlements,
-                  ReadFailed<PostedReturnsSummary>() => copy.homePostedUnavailable,
-                  _ => copy.loading,
-                },
+                copy.homeSettlements,
+                copy.homePostedUnavailable,
+                onTap: () => context.go('/portfolio?statement=posted'),
+                actionLabel: copy.viewPostedSettlements,
               ),
             // Money on hold explains a lower available balance.
             if (w.withdrawalHoldCents != '0')
@@ -349,8 +375,16 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                 usdFromCents(w.complianceHoldCents),
                 numeric: true,
               ),
-          ],
-          ),
+            ];
+            if (items.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Divider(color: ShehnatTokens.of(context).line, height: 1),
+                ShehnatMetricGroup(inline: true, items: items),
+              ],
+            );
+          },
         );
       },
     );

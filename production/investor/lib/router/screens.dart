@@ -122,6 +122,18 @@ const investorScreens = <AppScreen>[
     destination: ScreenDestination.account,
   ),
   AppScreen(
+    id: 'PROF-04',
+    path: '/profile/activity',
+    group: ScreenGroup.investor,
+    destination: ScreenDestination.account,
+  ),
+  AppScreen(
+    id: 'PROF-05',
+    path: '/profile/settings',
+    group: ScreenGroup.investor,
+    destination: ScreenDestination.account,
+  ),
+  AppScreen(
     id: 'PROF-02',
     path: '/profile/notifications',
     group: ScreenGroup.investor,

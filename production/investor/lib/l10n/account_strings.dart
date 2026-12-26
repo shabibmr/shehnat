@@ -72,8 +72,8 @@ mixin AccountStrings {
   String get submitIdentityVerification => 'Submit identity verification';
   String get refreshVerificationStatus => 'Refresh verification status';
   String get displayName => 'Display name';
-  String get saveDisplayName => 'Save display name';
-  String get refreshPersonalDetails => 'Refresh personal details';
+  String get save => 'Save';
+  String get aboutVerifiedDetails => 'About verified details';
   String get enterADisplayNameOf =>
       'Enter a display name of 1 to 200 characters.';
   String get displayNameUpdated => 'Display name updated.';
@@ -103,7 +103,7 @@ mixin AccountStrings {
   String get kycDocumentInventoryScope => 'Your uploaded documents.';
   String get kycFilterDocuments => 'Filter by document type';
   String get welcomeRisk =>
-      'Investment returns are uncertain. Some or all contributed capital may be lost.';
+      'Investment returns are uncertain. Some or all invested capital may be lost.';
   String get authWorking => 'Session check in progress.';
   String get authUnavailable =>
       'Sign-in is not available right now. Contact support.';
@@ -146,11 +146,9 @@ mixin AccountStrings {
   String identityVerification(String p1) => 'Identity verification: $p1';
   String get setUpVerifiedBankAccounts => 'Set up verified bank accounts';
   String get refreshStatus => 'Refresh status';
-  String get refreshVerification => 'Refresh verification';
   String get bankAccounts => 'Bank accounts';
   String get kycDocuments => 'KYC documents';
   String get kycStatus => 'KYC status';
-  String get equityDashboard => 'Equity dashboard';
   String get signOut => 'Sign out';
   String get notSubmitted => 'Not submitted';
   String get draft => 'Draft';
@@ -193,9 +191,9 @@ mixin AccountStrings {
   String get lastName => 'Last name';
   String get dateOfBirth => 'Date of birth';
   String get idExpiryDate => 'ID expiry date';
-  String get idExpiryDateYyyyMm => 'ID expiry date (YYYY-MM-DD)';
+  String get idExpiryDateDdMm => 'ID expiry date (DD-MM-YYYY)';
   String get enterTheIdExpiryDate =>
-      'Enter the ID expiry date as YYYY-MM-DD.';
+      'Enter the ID expiry date as DD-MM-YYYY.';
   String get thisIdHasExpired =>
       'This ID has expired. Use an ID that is still valid.';
   String get mobileNumber => 'Mobile number';
@@ -227,7 +225,7 @@ mixin AccountStrings {
       'Acceptance is recorded only when your complete identity verification application is submitted.';
   String get selectAnIdentityDocumentType =>
       'Select an identity document type.';
-  String get dateOfBirthYyyyMm => 'Date of birth (YYYY-MM-DD)';
+  String get dateOfBirthDdMm => 'Date of birth (DD-MM-YYYY)';
   String get mobileNumberCountryCode => 'Mobile number (+country code)';
   String get addressLineOptional => 'Address line 2 (optional)';
   String get regionOptional => 'Region (optional)';
@@ -342,13 +340,6 @@ mixin AccountStrings {
   String get kycStepWaiting => 'Complete the steps above first';
   String kycNextStep(String step) => 'Next: $step';
 
-  String get accountVerification => 'Identity and verification';
-  String get accountMoney => 'Payout details';
-  String get accountDocuments => 'Documents and legal';
-  String get accountMessages => 'Messages';
-  String get accountShareholder => 'Shareholder';
-  String get accountActivity => 'Recent activity';
-  String get accountSession => 'Session';
 
   String get uploadedDocuments => 'Uploaded documents';
   String get uploadedDocumentsScope =>
@@ -363,4 +354,12 @@ mixin AccountStrings {
   String get investmentAgreements => 'Investment agreements';
   String get investmentAgreementsMissing =>
       'Separate agreement files are not available in the app yet. The terms you accepted are listed under recorded acceptance receipts.';
+  String get settingsAppearance => 'Appearance';
+  String get settingsThemeMode => 'Theme';
+  String get settingsThemeLight => 'Light';
+  String get settingsThemeDark => 'Dark';
+  String get settingsPrivacy => 'Privacy';
+  String get settingsHideBalanceByDefault => 'Hide balance by default';
+  String get settingsHideBalanceDescription =>
+      'Mask wallet and Home balances when you open the app.';
 }

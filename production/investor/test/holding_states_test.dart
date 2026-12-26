@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show Key;
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -61,6 +63,16 @@ void main() {
       router.go(_route);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expectMetric(
+        tester,
+        'Recorded refunds',
+        name == 'cancelled and refunded' ? r'$50.00' : r'$0.00',
+        count: 1,
+      );
+      final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+      await tester.ensureVisible(payoutsTab);
+      await tester.tap(payoutsTab);
+      await tester.pumpAndSettle();
 
       final pending = find.text('Pending settlement', skipOffstage: false);
       final none = find.text(
@@ -74,25 +86,31 @@ void main() {
       );
       switch (state.profitCents) {
         case 202:
-          expectMetric(tester, 'Recorded payout', r'$52.02', count: 1);
-          expect(find.text('Profit', skipOffstage: false), findsOneWidget);
-          expect(find.text('Loss', skipOffstage: false), findsNothing);
+          expect(find.text(r'$52.02', skipOffstage: false), findsOneWidget);
+          expect(
+            find.textContaining(r'Profit $2.02', skipOffstage: false),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(r'Loss $', skipOffstage: false),
+            findsNothing,
+          );
         case -101:
-          expectMetric(tester, 'Recorded payout', r'$48.99', count: 1);
-          expect(find.text('Loss', skipOffstage: false), findsOneWidget);
-          expect(find.text('Profit', skipOffstage: false), findsNothing);
+          expect(find.text(r'$48.99', skipOffstage: false), findsOneWidget);
+          expect(
+            find.textContaining(r'Loss $1.01', skipOffstage: false),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(r'Profit $', skipOffstage: false),
+            findsNothing,
+          );
         default:
           expect(
-            find.text('Recorded payout', skipOffstage: false),
+            find.byType(PayoutFigures, skipOffstage: false),
             findsNothing,
           );
       }
-      expectMetric(
-        tester,
-        'Recorded refunds',
-        name == 'cancelled and refunded' ? r'$50.00' : r'$0.00',
-        count: 1,
-      );
     });
   }
 

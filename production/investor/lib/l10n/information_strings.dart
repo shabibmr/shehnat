@@ -3,10 +3,7 @@ import 'investor_strings.dart';
 /// Structured information labels share the Investor locale boundary.
 /// English only, consistent with InvestorStrings' supported locale policy.
 extension InvestorInformationStrings on InvestorStrings {
-  String get infoNetCapital => 'Net contributed capital';
-  String get infoContributions => 'Recorded contributions';
-  String get infoActiveHoldings => 'Active holdings';
-  String get infoCompletedHoldings => 'Completed holdings';
+  String get infoContributions => 'Invested';
   String get infoOtherHoldings => 'Holdings with other listing statuses';
   String get infoCompletionUnavailable => 'Completion date unavailable.';
   String get infoExpectedMargin => 'Expected listing margin';
@@ -20,16 +17,13 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoWalletDebit => 'Wallet debit';
   String get infoRequestedWalletDebit => 'Requested wallet debit';
   String get infoRecordedPayout => 'Recorded payout';
-  String get infoPostedCapital => 'Posted capital';
   String get infoPostedProfitLoss => 'Posted profit / loss';
-  String get infoPostedAllocations => 'Posted allocations';
   String infoOperationalCompletion(String date) => 'Operational completion · $date';
   String get infoAccountHoldings => 'Account holdings';
   String get infoLoadedHoldings => 'Holdings shown';
-  String get infoCancelledOtherHoldings => 'Cancelled and other listing statuses';
   String get infoCapital => 'Capital';
   String get infoProfitLoss => 'Profit / loss';
-  String get infoContributed => 'Contributed';
+  String get infoContributed => 'Invested';
   String get infoExpectedShipmentSale => 'Expected shipment sale';
   String get infoConfirmedShipmentInvoice => 'Confirmed shipment invoice';
   String get infoRecordedShipmentReceipts => 'Recorded shipment receipts';
@@ -39,7 +33,7 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoOperationalAmounts => 'Shipment-wide recorded amounts';
   String get infoVisibleHoldings => 'Holdings matching this filter';
   String infoVisibleCount(int visible, int loaded) => '$visible of $loaded loaded holdings';
-  String get infoStatementFilters => 'Statement filters';
+  String get infoStatementFilters => 'Filters';
   String get infoStatementDownloads => 'Statement downloads';
   String get infoBeneficiary => 'Beneficiary';
   String get infoBank => 'Bank';
@@ -50,7 +44,6 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoRequestDetails => 'Recorded request details';
   String get infoCreatedAt => 'Created';
   String get infoExpiresAt => 'Expires';
-  String get infoPostedAt => 'Posted';
   String get infoWithdrawalBeneficiary => 'Verified beneficiary';
   String get infoWithdrawalReview => 'Review withdrawal request';
   String infoWithdrawalReviewMessage(String amount, String bank) => '$amount to $bank. The amount is held until approved.';
@@ -64,8 +57,6 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoRecordedDistribution => 'Posted shareholder distribution';
   String get infoEquityRecordedAt => 'Recorded at';
   String get infoNotProvided => 'Not provided';
-  String get infoVerifiedIdentity => 'Recorded identity information';
-  String get infoProfileName => 'Profile display name';
   String get infoApplicationStatus => 'Application status';
   String get infoIdentitySection => 'Identity and contact information';
   String get infoResidenceSection => 'Residential and financial background';
@@ -87,12 +78,10 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoNoticeReadAt => 'Read at';
   String get infoNoticeState => 'Read status';
   String get infoDocumentCreatedAt => 'Created at';
-  String get infoActivityFilters => 'Activity sources';
-  String get infoAllActivity => 'All activity';
-  String get infoPostedWallet => 'Posted wallet';
-  String get infoTopUpRequests => 'Top-up requests';
-  String get infoWithdrawalRequests => 'Withdrawal requests';
-  String get infoInboxDeliveries => 'Inbox deliveries';
-  String infoRecentEventsShown(int visible, int loaded) => '$visible of $loaded recent events shown';
+  String get infoAllActivity => 'All';
+  String get infoPostedWallet => 'Wallet';
+  String get infoTopUpRequests => 'Top-ups';
+  String get infoWithdrawalRequests => 'Withdrawals';
+  String get infoInboxDeliveries => 'Messages';
   String get infoParticipationIdentityUnavailable => 'Unable to confirm the current account and listing. Refresh before continuing.';
 }

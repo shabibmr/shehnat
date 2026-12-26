@@ -7,10 +7,21 @@ class JourneyPage extends StatelessWidget {
     required this.title,
     required this.child,
     this.refresh,
+    this.pullToRefresh = false,
     this.illustration,
     this.actions = const [],
     this.emerald = false,
+    this.header,
+    this.appBarLogo,
   });
+
+  /// A two-line heading shown in the app bar in place of [title].
+  final Widget? header;
+
+  /// Optional logo at the leading end that overflows the bottom of the app bar.
+  /// The [header] is then pushed to the trailing side. The content starts right
+  /// under the bar, so its first row must keep clear of the logo.
+  final Widget? appBarLogo;
 
   /// Deep-emerald app bar for the two showcase screens.
   final bool emerald;
@@ -19,10 +30,15 @@ class JourneyPage extends StatelessWidget {
   final ShehnatArt? illustration;
   final Widget child;
   final VoidCallback? refresh;
+
+  /// Pulling the page down calls [refresh], in place of the button.
+  final bool pullToRefresh;
   @override
-  Widget build(BuildContext c) => Scaffold(
-    key: Key('screen-$id'),
-    appBar: AppBar(
+  Widget build(BuildContext c) {
+    final appBar = AppBar(
+      toolbarHeight: header == null
+          ? null
+          : MediaQuery.textScalerOf(c).scale(52) + 16,
       backgroundColor: emerald ? ShehnatTokens.of(c).signatureBg : null,
       foregroundColor: emerald ? ShehnatTokens.of(c).signatureInk : null,
       iconTheme: emerald
@@ -44,9 +60,24 @@ class JourneyPage extends StatelessWidget {
               ),
             )
           : null,
-      title: Semantics(header: true, child: Text(title)),
+      // Lines the heading up with the page content on wide screens.
+      titleSpacing: (header != null || appBarLogo != null) &&
+              MediaQuery.sizeOf(c).width >= 840
+          ? ShehnatSpace.space4
+          : null,
+      centerTitle: (header == null && appBarLogo == null) ? null : false,
+      title: header == null
+          ? appBarLogo ?? Semantics(header: true, child: Text(title))
+          : appBarLogo == null
+          ? header
+          : Padding(
+              // Keeps the heading clear of the logo.
+              padding: const EdgeInsetsDirectional.only(start: 88),
+              child: SizedBox(width: double.infinity, child: header),
+            ),
+      actionsPadding: const EdgeInsetsDirectional.only(end: ShehnatSpace.space2),
       actions: [
-        if (refresh != null)
+        if (refresh != null && !pullToRefresh)
           IconButton(
             tooltip: InvestorStrings.of(c).refresh,
             onPressed: refresh,
@@ -54,31 +85,72 @@ class JourneyPage extends StatelessWidget {
           ),
         ...actions,
       ],
-    ),
-    body: InvestorContent(
-      storageKey: ValueKey('$id:$title'),
-      layout: switch (id) {
-        'DASH-01' ||
-        'SHP-01' ||
-        'INV-01' ||
-        'WAL-01' => InvestorPageLayout.dashboard,
-        'SHP-03' || 'INV-03' => InvestorPageLayout.detail,
-        'SHP-11' => InvestorPageLayout.detailedForm,
-        _ => InvestorPageLayout.legacy,
-      },
-      child: illustration == null
-          ? child
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ShehnatIllustration(illustration!, size: 88),
-                ),
-                const SizedBox(height: ShehnatSpace.space1),
-                child,
-              ],
+    );
+    final inlineLogo = appBarLogo != null && header == null;
+    final overflowHeight = appBarLogo == null || inlineLogo ? 0.0 : 28.0;
+    return Scaffold(
+      key: Key('screen-$id'),
+      appBar: appBarLogo == null || inlineLogo
+          ? appBar
+          : PreferredSize(
+              preferredSize: appBar.preferredSize,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  appBar,
+                  PositionedDirectional(
+                    start: ShehnatSpace.space1,
+                    bottom: -overflowHeight,
+                    child: IgnorePointer(child: appBarLogo!),
+                  ),
+                ],
+              ),
             ),
-    ),
-  );
+      body: _refreshable(InvestorContent(
+        storageKey: ValueKey('$id:$title'),
+        topPadding: appBarLogo != null && header == null ? 0 : null,
+        layout: switch (id) {
+          'DASH-01' ||
+          'SHP-01' ||
+          'INV-01' ||
+          'WAL-01' => InvestorPageLayout.dashboard,
+          'SHP-03' ||
+          'INV-03' ||
+          'PROF-01' ||
+          'PROF-03' ||
+          'PROF-04' ||
+          'PROF-05' ||
+          'PROF-DOCS' ||
+          'PROF-NOTIF' ||
+          'REG-12' ||
+          'WAL-04' ||
+          'COM-01' ||
+          'EQ-01' ||
+          'EQ-02' ||
+          'EQ-03' ||
+          'EQ-04' ||
+          'EQ-07' => InvestorPageLayout.detail,
+          'SHP-11' || 'REG-04' || 'WAL-02' || 'WAL-05' => InvestorPageLayout.detailedForm,
+          _ => InvestorPageLayout.legacy,
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (illustration != null) ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ShehnatIllustration(illustration!, size: 88),
+              ),
+              const SizedBox(height: ShehnatSpace.space1),
+            ],
+            child,
+          ],
+        ),
+      )),
+    );
+  }
+
+  Widget _refreshable(Widget content) => pullToRefresh && refresh != null
+      ? RefreshIndicator(onRefresh: () async => refresh!(), child: content)
+      : content;
 }

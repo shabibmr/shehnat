@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/portfolio/presentation/posted_allocation_figures.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 
 import 'dart:io';
@@ -7,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 
 import 'information_assertions.dart';
 
@@ -93,6 +96,13 @@ Future<void> click(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> openCard(WidgetTester tester) async {
+  final card = find.byKey(const ValueKey('home-listing-$fixtureListingId'));
+  await reveal(tester, card);
+  await tester.tap(card);
+  await tester.pumpAndSettle();
+}
+
 Future<void> review(WidgetTester tester, GoRouter router) async {
   router.go('/shipments/$fixtureListingId/invest');
   await tester.pumpAndSettle();
@@ -104,24 +114,29 @@ Future<void> review(WidgetTester tester, GoRouter router) async {
 }
 
 void main() {
-  testWidgets('opportunity calculator amount prefills existing contribution review', (tester) async {
-    final fixture = InvestorFixture();
-    final router = await start(tester, fixture);
-    router.go('/shipments/$fixtureListingId');
-    await tester.pumpAndSettle();
-    final input = find.byKey(const Key('calculator-amount'));
-    await reveal(tester, input);
-    await tester.enterText(input, '50.25');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('calculator-roi')), findsOneWidget);
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
-    await click(tester, 'Invest');
-    final amount = find.byType(TextFormField);
-    expect(tester.widget<TextFormField>(amount).controller?.text, '50.25');
-    expect(find.text('Review investment'), findsOneWidget);
-    expect(find.byType(Checkbox), findsNothing);
-  });
+  testWidgets(
+    'opportunity calculator amount prefills existing contribution review',
+    (tester) async {
+      final fixture = InvestorFixture();
+      final router = await start(tester, fixture);
+      router.go('/shipments/$fixtureListingId');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opportunity-tab-calculator')));
+      await tester.pumpAndSettle();
+      final input = find.byKey(const Key('calculator-amount'));
+      await reveal(tester, input);
+      await tester.enterText(input, '50.25');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('calculator-roi')), findsOneWidget);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await click(tester, 'Invest');
+      final amount = find.byType(TextFormField);
+      expect(tester.widget<TextFormField>(amount).controller?.text, '50.25');
+      expect(find.text('Review investment'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+    },
+  );
 
   testWidgets(
     'dashboard shortcuts open the requested portfolio listing group',
@@ -145,14 +160,18 @@ void main() {
         find.text('No matching holdings in the loaded records.'),
         findsOneWidget,
       );
-      expect(find.text('View investment'), findsNothing);
-      expect(find.text('Account holdings: 1'), findsOneWidget);
+      expect(
+        tester.widget<ShehnatEmptyState>(find.byType(ShehnatEmptyState)).illustration,
+        ShehnatArt.shipment,
+      );
+      expect(holdingRows(), findsNothing);
+      expect(find.text('Net invested'), findsOneWidget);
       await click(tester, 'On-going');
       expect(
         router.routeInformationProvider.value.uri.queryParameters['group'],
         isNull,
       );
-      expect(find.text('View investment'), findsOneWidget);
+      expect(holdingRows(), findsOneWidget);
       expect(fixture.postedKeys, isEmpty);
       router.go('/home');
       await tester.pumpAndSettle();
@@ -169,13 +188,15 @@ void main() {
       );
       router.go('/home');
       await tester.pumpAndSettle();
-      await click(tester, 'View posted settlements');
+      // With nothing settled, Home has no settlement row to open.
+      expect(find.byTooltip('View posted settlements'), findsNothing);
+      router.go('/portfolio?statement=posted');
+      await tester.pumpAndSettle();
       final posted = router.routeInformationProvider.value.uri;
       expect(posted.path, '/portfolio');
       expect(posted.queryParameters['statement'], 'posted');
-      expect(find.text('Posted settlement summary'), findsOneWidget);
-      expect(find.text('No posted settlements'), findsWidgets);
-      expect(find.text('Posted capital'), findsNothing);
+      expect(find.text('No posted settlements'), findsOneWidget);
+      expect(find.byType(PayoutFigures), findsNothing);
     },
   );
 
@@ -207,6 +228,8 @@ void main() {
         };
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Collection status · Fully paid'));
       expect(find.text('Collection closed · No'), findsOneWidget);
@@ -261,6 +284,8 @@ void main() {
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
+      await tester.pumpAndSettle();
       await reveal(tester, find.text('Collection status · Written off'));
       expect(find.text('Collection closed · Yes'), findsOneWidget);
       expectMetric(tester, 'Recorded shipment receipts', r'$0.00', count: 1);
@@ -297,6 +322,8 @@ void main() {
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
+      await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment schedule'));
       expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
       expect(find.text('Effective planned cycle · 45 days'), findsOneWidget);
@@ -328,6 +355,8 @@ void main() {
         };
       final router = await start(tester, f);
       router.go('/portfolio/$fixtureListingId?versionId=version-1');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment schedule'));
       expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
@@ -362,6 +391,8 @@ void main() {
     final router = await start(tester, f);
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('holding-tab-tracking')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Shipment schedule'));
     expect(find.text('The shipment schedule was updated.'), findsNothing);
     expect(find.textContaining('shipment schedule is overdue'), findsNothing);
@@ -378,9 +409,17 @@ void main() {
       await click(tester, 'Load more');
       expect(f.portfolioQueries.any((q) => q['offset'] == '1'), isTrue);
       await reveal(tester, find.text('Second shipment'));
-      await reveal(tester, find.text('Posted settlement'));
-      expectMetric(tester, 'Profit / loss', r'-$1.01', count: 1);
+      await reveal(tester, find.byType(PostedAllocationFigures));
+      expect(
+        find.descendant(
+          of: find.byType(PostedAllocationFigures),
+          matching: find.textContaining(r'Loss $1.01'),
+        ),
+        findsOneWidget,
+      );
       router.go('/portfolio/$fixtureListingId');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('holding-tab-tracking')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment progress'));
       router.go('/wallet');
@@ -399,10 +438,17 @@ void main() {
       expect(find.text('Synthetic credit'), findsOneWidget);
       final filter = find.byKey(const Key('wallet-direction-filter'));
       // Return to the top of the wallet statement before selecting the filter.
-      for (var i = 0; i < 10 && filter.hitTestable().evaluate().isEmpty; i++) {
+      for (
+        var i = 0;
+        i < 10 &&
+            find.text('Filters').hitTestable().evaluate().isEmpty;
+        i++
+      ) {
         await tester.drag(find.byType(ListView).last, const Offset(0, 350));
         await tester.pumpAndSettle();
       }
+      await click(tester, 'Filters');
+      await tester.ensureVisible(filter);
       await tester.tap(filter);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Credits').last);
@@ -465,7 +511,7 @@ void main() {
       await capture(tester, "overview");
       container.go('/shipments');
       await tester.pumpAndSettle();
-      await click(tester, 'View opportunity');
+      await openCard(tester);
       await capture(tester, 'opportunity');
       await click(tester, 'Invest');
       await tester.enterText(find.byType(TextFormField), '50.00');
@@ -506,7 +552,9 @@ void main() {
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Shareholder Listing'));
     expect(find.text('Deposit waived'), findsOneWidget);
-    await click(tester, 'View opportunity');
+    await openCard(tester);
+    await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Deal Broker deposit waived'));
     expect(find.text('Treasury stand-in · \$200.00'), findsOneWidget);
     expect(find.textContaining('Deal Broker deposit ·'), findsNothing);
@@ -622,7 +670,10 @@ void main() {
       expect(find.text('Identity verification: Approved'), findsOneWidget);
       f.currentVerification = false;
       f.investmentPermission = false;
-      await tester.tap(find.text('Refresh verification'));
+      await tester.drag(
+        find.byKey(const Key('screen-PROF-01')),
+        const Offset(0, 400),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Identity verification: Under review'), findsOneWidget);
       router.go('/shipments/$fixtureListingId/invest');

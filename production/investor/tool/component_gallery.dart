@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/activity/presentation/activity_preview_row.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/features/kyc/presentation/verification_stepper.dart';
 import 'package:shehnat_investor/participation/data.dart';
@@ -428,6 +429,33 @@ class _Gallery extends StatelessWidget {
         InvestorCompactPanel(
           title: tr('Record', 'سجل'),
           child: ShehnatMetricGroup(items: values),
+        ),
+        // Home pieces: ruled figure rows, route with funding, and activity.
+        InvestorCompactPanel(
+          title: tr('Home rows', 'صفوف الرئيسية'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              ShehnatMetricGroup(inline: true, items: values),
+              OpportunityJourney(
+                origin: tr('Kenya', 'كينيا'),
+                destination: tr('United Arab Emirates', 'الإمارات'),
+                progress: ShehnatFundingProgress(
+                  basisPoints: 8400,
+                  marker: const SailingShip(),
+                  label: tr('Funded', 'الممول'),
+                  unavailableLabel: tr('Unavailable', 'غير متاح'),
+                ),
+              ),
+              ActivityPreviewRow(
+                title: tr('Wallet entry posted', 'قيد في المحفظة'),
+                time: '1 Jan, 9:00 AM',
+                amount: r'$50,000.00',
+                onTap: () {},
+              ),
+            ],
+          ),
         ),
       ],
       GallerySection.buttons => [

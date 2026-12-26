@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -29,7 +30,17 @@ void main() {
     router.go(_invest);
     await tester.pumpAndSettle();
     expect(find.text('Step 1 of 3 · Choose your amount'), findsOneWidget);
+    expect(find.textContaining('You may fund the exact remainder'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
+    final portfolioArt = tester
+        .widgetList<ShehnatIllustration>(
+          find.descendant(
+            of: find.byKey(const Key('screen-SHP-11')),
+            matching: find.byType(ShehnatIllustration),
+          ),
+        )
+        .where((widget) => widget.art == ShehnatArt.portfolio);
+    expect(portfolioArt, isEmpty);
     await capture(tester, 'invest-1-amount');
 
     await _enter(tester, '50.00');
@@ -182,10 +193,13 @@ void main() {
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
     await capture(tester, 'holding-top');
+    final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+    await tester.ensureVisible(payoutsTab);
+    await tester.tap(payoutsTab);
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Settled to you'));
     expect(find.text(r'$48.99'), findsOneWidget);
-    expect(find.text(r'-$1.01'), findsOneWidget);
-    expect(find.text('Loss'), findsOneWidget);
+    expect(find.textContaining(r'Loss $1.01'), findsOneWidget);
     expect(find.text('Pending settlement'), findsNothing);
     await capture(tester, 'holding-settled');
   });
@@ -195,8 +209,12 @@ void main() {
     final router = await start(tester, f);
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
+    final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+    await tester.ensureVisible(payoutsTab);
+    await tester.tap(payoutsTab);
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Pending settlement'));
-    expect(find.text('Recorded payout'), findsNothing);
+    expect(find.byType(PayoutFigures), findsNothing);
   });
 
   testWidgets('an unavailable holding shows no figures and offers a retry', (tester) async {
@@ -242,11 +260,19 @@ void main() {
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
     // Money collected for the shipment is not the investor's settlement.
+    final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+    await tester.ensureVisible(payoutsTab);
+    await tester.tap(payoutsTab);
+    await tester.pumpAndSettle();
     expect(find.text('Pending settlement'), findsOneWidget);
+    expect(find.byType(PayoutFigures), findsNothing);
+    final trackingTab = find.byKey(const Key('holding-tab-tracking'));
+    await tester.ensureVisible(trackingTab);
+    await tester.tap(trackingTab);
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Only recorded milestones are shown. This is not a live location.'));
     await reveal(tester, find.text(r'$1,100.01'));
     await reveal(tester, find.text(r'$99.99'));
-    expect(find.text('Recorded payout'), findsNothing);
   });
 
   for (final width in [320.0, 768.0, 1200.0]) {

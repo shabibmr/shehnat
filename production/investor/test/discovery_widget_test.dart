@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
+import 'package:shehnat_investor/widgets/opportunity_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_bloc.dart';
@@ -9,7 +11,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_event.dart';
 
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start, review, click;
+import 'participation_test.dart' show start, review, click, reveal;
 
 import 'information_assertions.dart';
 
@@ -24,15 +26,39 @@ void main() {
     final art = find.byKey(const Key('opportunity-detail-art'));
     expect(art, findsOneWidget);
     expect(tester.widget<InvestorHeroArt>(art).illustration,
-      InvestorIllustration.ship);
+      InvestorIllustration.goods);
     expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
-    expect(find.text('Understand the risk'), findsOneWidget);
+    expect(find.text('Understand the risk'), findsNothing);
+    expect(find.text('Opportunity Details'), findsOneWidget);
+    expect(find.byKey(const Key('opportunity-deal-amount')), findsOneWidget);
     expect(find.text('Investor profit share'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('open-investment-calculator')));
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    await tester.tap(find.byKey(const Key('opportunity-tab-calculator')));
     await tester.pumpAndSettle();
+    await reveal(tester, find.text('How it’s worked out'));
     expect(find.byKey(const Key('investment-calculator')), findsOneWidget);
     expect(f.writes, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('opportunity page reads again when pulled down', (tester) async {
+    final f = InvestorFixture();
+    var reads = 0;
+    f.intercept = (r) async {
+      if (r.url.path.endsWith('/progress')) reads++;
+      return null;
+    };
+    final router = await start(tester, f);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    final before = reads;
+    await tester.fling(
+      find.byKey(const Key('opportunity-overview')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(reads, greaterThan(before));
   });
 
   for (final (status, remaining, reason) in [
@@ -57,6 +83,33 @@ void main() {
     });
   }
 
+  testWidgets('explore card drops repeated lines and pulls to refresh', (
+    tester,
+  ) async {
+    final f = InvestorFixture(invested: false);
+    final router = await start(tester, f);
+    router.go('/shipments');
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.refresh), findsNothing);
+    expect(find.textContaining('opportunities shown'), findsNothing);
+    expect(find.text('Capital is at risk.'), findsNothing);
+    expect(find.text('No quantities recorded.'), findsNothing);
+    expect(find.text('45 days'), findsOneWidget);
+    expect(find.textContaining(r'/$1,000'), findsOneWidget);
+    for (final gone in ['Target', 'Minimum', 'Est. margin']) {
+      expect(find.text(gone), findsNothing);
+    }
+    expect(find.text('View opportunity'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('View opportunity')), findsOneWidget);
+    final reads = f.discoveryQueries.length;
+    await tester.fling(
+      find.byType(OpportunityCard),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(f.discoveryQueries.length, greaterThan(reads));
+  });
   testWidgets(
     'discovery searches beyond the first page without manually loading it',
     (tester) async {
@@ -70,10 +123,11 @@ void main() {
         find.byKey(const Key('discovery-search')),
         'Second',
       );
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       expect(find.text('Second opportunity'), findsOneWidget);
       expect(find.text('Agricultural goods'), findsNothing);
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
       expect(fixture.discoveryQueries.last, {'q': 'Second'});
     },
   );
@@ -126,13 +180,13 @@ void main() {
     final f = InvestorFixture()..portfolioHasMore = true;
     await start(tester, f);
     expectMetric(tester, 'In active shipments (loaded)', r'$50.00');
-    expectMetric(tester, 'Recorded contributions', r'$50.00');
+    expectMetric(tester, 'Invested', r'$50.00');
     expect(find.text('Recorded refunds'), findsNothing);
     expect(find.text('Showing part of your holdings.'), findsOneWidget);
     expect(find.text('Withdrawal holds'), findsNothing);
   });
   testWidgets(
-    'account-wide status counts are on Investments with more holdings available',
+    'Investments leads with the account-wide net invested, without counts',
     (tester) async {
       final f = InvestorFixture()
         ..portfolioHasMore = true
@@ -146,8 +200,9 @@ void main() {
       expect(find.text('Other'), findsNothing);
       router.go('/portfolio');
       await tester.pumpAndSettle();
-      expectMetric(tester, 'Active holdings', '2');
-      expectMetric(tester, 'Completed holdings', '2');
+      expect(find.text('Net invested'), findsOneWidget);
+      expect(find.text(r'$150.00'), findsOneWidget);
+      expect(find.textContaining('Active holdings'), findsNothing);
     },
   );
   testWidgets('dashboard distinguishes posted loss from projected proceeds', (
@@ -158,15 +213,14 @@ void main() {
     // Home gives the result once; the rest is on the settlement page.
     expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
     expect(find.text('Posted capital'), findsNothing);
-    final link = find.text('View posted settlements');
+    final link = find.byTooltip('View posted settlements');
     await tester.ensureVisible(link);
     await tester.pumpAndSettle();
     await tester.tap(link);
     await tester.pumpAndSettle();
-    expectMetric(tester, 'Posted capital', r'$50.00');
-    expectMetric(tester, 'Posted profit / loss', r'-$1.01');
-    expectMetric(tester, 'Recorded payout', r'$48.99');
-    expectMetric(tester, 'Posted allocations', '1');
+    expect(find.byType(PayoutFigures), findsWidgets);
+    expect(find.text(r'Capital $50.00 · Loss $1.01'), findsWidgets);
+    expect(find.text(r'$48.99'), findsWidgets);
     expect(
       find.text(
         'All posted allocations in this statement are loaded. Expected returns are not included. Recorded payout is not proof of external payment.',
@@ -185,6 +239,7 @@ void main() {
       await tester.pumpAndSettle();
       final search = find.byKey(const Key('discovery-search'));
       await tester.enterText(search, 'missing');
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       expect(find.text('No matching opportunities'), findsOneWidget);
       final editable = find.descendant(
@@ -194,31 +249,36 @@ void main() {
       expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
       await tester.enterText(search, 'India');
       await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
       final fields = find.byType(DropdownButtonFormField<String>);
       expect(fields, findsNWidgets(3));
       await tester.ensureVisible(fields.at(0));
       await tester.tap(fields.at(0));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Food').last);
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       await tester.ensureVisible(fields.at(1));
       await tester.tap(fields.at(1));
       await tester.pumpAndSettle();
       await tester.tap(find.text('India').last);
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       await tester.ensureVisible(fields.at(2));
       await tester.tap(fields.at(2));
       await tester.pumpAndSettle();
       await tester.tap(find.text('United Arab Emirates').last);
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
       await tester.ensureVisible(find.text('Clear filters'));
       await tester.tap(find.text('Clear filters'));
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       expect(tester.widget<TextFormField>(search).controller!.text, isEmpty);
-      expect(find.text('1 opportunities shown'), findsOneWidget);
+      expect(find.byType(OpportunityCard), findsOneWidget);
     },
   );
   testWidgets(
@@ -256,9 +316,13 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
+      await reveal(tester, find.text('Shipment tracking'));
+      await tester.tap(find.text('Shipment tracking'));
+      await tester.pumpAndSettle();
       expectMetric(tester, 'Expected cost', r'$1,000.00');
       expectMetric(tester, 'Recorded paid expenses', r'$10.00');
-      expectMetric(tester, 'Recorded received sales', r'$0.00');
+      // Nothing received shows nothing.
+      expect(find.text('Recorded received sales'), findsNothing);
       expect(f.writes, 0);
       expect(tester.takeException(), isNull);
     },

@@ -21,6 +21,9 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 
+import 'package:shehnat_investor/widgets/opportunity_card.dart';
+import 'package:shehnat_investor/participation/data.dart';
+
 import 'journey_page.dart';
 
 class PortfolioPage extends StatelessWidget {
@@ -34,14 +37,14 @@ class PortfolioPage extends StatelessWidget {
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'INV-01',
-    illustration: ShehnatArt.portfolio,
+    pullToRefresh: true,
     title: InvestorStrings.of(c).myShipments,
     refresh: () => c.read<FinancialScope>().refreshPortfolioReads(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showPostedStatement) ...[
-          _PostedStatementSection(showHistory: true),
+          _PostedStatementSection(showEmpty: true),
           sectionGap,
           TextButton(
             onPressed: () => c.go('/portfolio'),
@@ -60,13 +63,10 @@ class PortfolioPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 if (items.isEmpty && !json.hasMore)
                   ShehnatEmptyState(
-                    illustration: ShehnatArt.portfolio,
+                    illustration: ShehnatArt.shipment,
                     title: InvestorStrings.of(c).noContributionsYet,
-                    body: InvestorStrings.of(c)
-                        .yourConfirmedContributionsWillAppear,
                     action: ShehnatButton(
                       label: InvestorStrings.of(c).exploreOpportunities,
-                      illustration: ShehnatArt.shipment,
                       onPressed: () => c.go('/shipments'),
                     ),
                   )
@@ -78,63 +78,15 @@ class PortfolioPage extends StatelessWidget {
                     onSelected: (group) => c.go(
                       _portfolioLocation(group, statement: showPostedStatement),
                     ),
-                    tile: (h) => Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: ShehnatPanel(
-                        title: h.name,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(InvestorStrings.of(c).listingStatus(h.status)),
-                            // Stage 5 is a sale or a write-off. The list cannot
-                            // tell which; the holding page can.
-                            Text(
-                              InvestorStrings.of(c).shipmentStage(
-                                h.stage == 5
-                                    ? InvestorStrings.of(c).soldOrWrittenOff
-                                    : InvestorStrings.of(c).homeStage(h.stage),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            ShehnatMetricGroup(
-                              minimumCellWidth: 136,
-                              maxColumns: 2,
-                              items: [
-                                ShehnatDisplayValue(
-                                  InvestorStrings.of(c).infoContributed,
-                                  usdFromCents(h.contributedCents),
-                                  numeric: true,
-                                  total: true,
-                                ),
-                                if (h.refundedCents != '0')
-                                  ShehnatDisplayValue(
-                                    InvestorStrings.of(c).recordedRefunds,
-                                    usdFromCents(h.refundedCents),
-                                    numeric: true,
-                                    total: true,
-                                  ),
-                                if (h.dealAmountCents case final amount?)
-                                  ShehnatDisplayValue(
-                                    InvestorStrings.of(c).dealAmount,
-                                    usdFromCents(amount),
-                                    numeric: true,
-                                  ),
-                              ],
-                            ),
-                            CardQuantities([
-                              for (final card in json.items)
-                                (listingId: card.id, versionId: card.versionId),
-                            ], json.items.indexOf(h)),
-                            const SizedBox(height: 16),
-                            ShehnatButton(
-                              label: InvestorStrings.of(c).viewContribution,
-                              onPressed: () => c.push(
-                                holdingLocation(h.id, versionId: h.versionId),
-                              ),
-                              variant: ShehnatButtonVariant.secondary,
-                            ),
-                          ],
-                        ),
+                    tile: (h) => _HoldingRow(
+                      h,
+                      quantities: CardQuantities(
+                        [
+                          for (final card in json.items)
+                            (listingId: card.id, versionId: card.versionId),
+                        ],
+                        json.items.indexOf(h),
+                        hideEmpty: true,
                       ),
                     ),
                   ),
@@ -144,7 +96,7 @@ class PortfolioPage extends StatelessWidget {
         ),
         if (!showPostedStatement) ...[
           sectionGap,
-          _PostedStatementSection(showHistory: true, quietForKyc: true),
+          _PostedStatementSection(quietForKyc: true),
         ],
       ],
     ),
@@ -153,10 +105,10 @@ class PortfolioPage extends StatelessWidget {
 
 class _PostedStatementSection extends StatelessWidget {
   const _PostedStatementSection({
-    required this.showHistory,
+    this.showEmpty = false,
     this.quietForKyc = false,
   });
-  final bool showHistory, quietForKyc;
+  final bool showEmpty, quietForKyc;
   @override
   Widget build(BuildContext c) => InvestorReadView(
     quietForKyc: quietForKyc,
@@ -167,12 +119,110 @@ class _PostedStatementSection extends StatelessWidget {
       builder: (returns) => PostedSettlementView(
         summary: summary,
         returns: returns,
-        showHistory: showHistory,
+        showHistory: true,
+        showEmpty: showEmpty,
         onOpenHolding: (id, versionId) =>
             c.push(holdingLocation(id, versionId: versionId)),
       ),
     ),
   );
+}
+
+/// One shipment: the investor's money, and the ship along its stages.
+class _HoldingRow extends StatelessWidget {
+  const _HoldingRow(this.holding, {required this.quantities});
+  final Holding holding;
+  final Widget quantities;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = holding;
+    final copy = InvestorStrings.of(context);
+    final text = Theme.of(context).textTheme;
+    final amount = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Semantics(
+            label:
+                '${copy.infoContributed} ${usdFromCents(h.contributedCents)}',
+            excludeSemantics: true,
+            child: ShehnatFitText(
+              usdFromCents(h.contributedCents),
+              textDirection: TextDirection.ltr,
+              style: text.titleMedium?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+        const Icon(Icons.chevron_right),
+      ],
+    );
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: ValueKey('holding-${h.id}-${h.versionId}'),
+        onTap: () =>
+            context.push(holdingLocation(h.id, versionId: h.versionId)),
+        child: Padding(
+          padding: const EdgeInsets.only(top: ShehnatSpace.space2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: ShehnatSpace.space2,
+                children: [
+                  Text(h.name, style: text.titleMedium),
+                  amount,
+                ],
+              ),
+              // The words below say the stage; the bar only pictures it.
+              if (h.stage >= 0 && h.stage <= 6)
+                ExcludeSemantics(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: ShehnatSpace.space1,
+                    ),
+                    child: ShehnatFundingProgress(
+                      basisPoints: h.stage * 10000 ~/ 6,
+                      label: '',
+                      unavailableLabel: '',
+                      marker: const SailingShip(),
+                    ),
+                  ),
+                ),
+              // Stage 5 is a sale or a write-off. The list cannot tell which;
+              // the holding page can.
+              Wrap(
+                spacing: ShehnatSpace.space2,
+                children: [
+                  Text(
+                    h.stage == 5
+                        ? copy.soldOrWrittenOff
+                        : copy.homeStage(h.stage),
+                  ),
+                  if (h.status != 'live') Text(copy.listingStatus(h.status)),
+                  quantities,
+                ],
+              ),
+              if (h.refundedCents != '0')
+                Text('${copy.refundedLabel} ${usdFromCents(h.refundedCents)}'),
+              if (h.dealAmountCents case final deal?)
+                Text(
+                  '${copy.dealAmount} ${usdFromCents(deal)}',
+                  style: text.bodySmall,
+                ),
+              const SizedBox(height: ShehnatSpace.space2),
+              const Divider(height: 1),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 String _portfolioLocation(ListingGroup group, {bool statement = false}) {

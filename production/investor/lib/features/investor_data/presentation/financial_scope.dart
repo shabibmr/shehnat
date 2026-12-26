@@ -44,14 +44,7 @@ final class FinancialScope {
     return _activity ??= _start(_repository.activity);
   }
 
-  ReadBloc<String>? _unread;
-  ReadBloc<String> get unreadNotifications {
-    _ensureOpen();
-    return _unread ??= _start(_repository.unreadNotifications);
-  }
-
   ReadBloc<WalletSnapshot>? _wallet;
-  WalletStatementBloc? _recentWalletActivity;
   WalletStatementBloc? _statement;
   ReadBloc<PortfolioData>? _portfolio;
   ReadBloc<PostedReturns>? _returns;
@@ -83,14 +76,6 @@ final class FinancialScope {
   ReadBloc<WalletSnapshot> get wallet {
     _ensureOpen();
     return _wallet ??= _start(_repository.wallet);
-  }
-
-  WalletStatementBloc get recentWalletActivity {
-    _ensureOpen();
-    return _recentWalletActivity ??= WalletStatementBloc(
-      _repository.transactions,
-      limit: WalletStatementBloc.recentActivitySize,
-    )..add(const WalletStatementRefreshRequested());
   }
 
   WalletStatementBloc get walletStatement {
@@ -239,8 +224,6 @@ final class FinancialScope {
     _ensureOpen();
     _discovery?.add(const DiscoveryRefreshRequested());
     _refreshSummaries();
-    _recentWalletActivity?.add(const WalletStatementRefreshRequested());
-    _unread?.add(const ReadRequested(silent: true));
     _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
     _listings?.add(const ReadRequested());
@@ -270,7 +253,6 @@ final class FinancialScope {
     _ensureOpen();
     _activity?.add(const ReadRequested());
     _wallet?.add(const ReadRequested());
-    _recentWalletActivity?.add(const WalletStatementRefreshRequested());
     _statement?.add(const WalletStatementRefreshRequested());
     // Participation uses its own wallet snapshot; refresh already-open contexts.
     for (final bloc in _participations.values) {
@@ -288,13 +270,12 @@ final class FinancialScope {
       ..._details.values, ..._funding.values, ..._progress.values,
       ..._holdings.values, ..._participations.values, ..._quantities.values,
       ..._summaries.values,
-      if (account) ...[_wallet, _activity, _unread],
+      if (account) ...[_wallet, _activity],
     ]) {
       bloc?.add(read);
     }
     if (account) {
       const statement = WalletStatementRefreshRequested(silent: true);
-      _recentWalletActivity?.add(statement);
       _statement?.add(statement);
     }
   }
@@ -328,9 +309,7 @@ final class FinancialScope {
       if (_listings != null) _listings!.close(),
       if (_listingOptions != null) _listingOptions!.close(),
       if (_activity != null) _activity!.close(),
-      if (_unread != null) _unread!.close(),
       if (_wallet != null) _wallet!.close(),
-      if (_recentWalletActivity != null) _recentWalletActivity!.close(),
       if (_statement != null) _statement!.close(),
       if (_portfolio != null) _portfolio!.close(),
       if (_returns != null) _returns!.close(),
@@ -352,9 +331,7 @@ final class FinancialScope {
     _listings = null;
     _listingOptions = null;
     _activity = null;
-    _unread = null;
     _wallet = null;
-    _recentWalletActivity = null;
     _statement = null;
     _portfolio = null;
     _returns = null;

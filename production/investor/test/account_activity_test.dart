@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/activity/data/account_activity.dart';
+import 'package:shehnat_investor/features/activity/presentation/account_activity_panel.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, reveal;
@@ -39,32 +39,17 @@ void main() {
       );
     }
   });
-  testWidgets('Home shows recent recorded activity and masks personal amounts', (tester) async {
+  testWidgets('activity opens from Account and is not on Home', (tester) async {
     final fixture = InvestorFixture()..accountEvents = [event, notice];
     final router = await start(tester, fixture);
-    final wallet = find.byKey(const ValueKey(
-      'home-activity-wallet-00000000-0000-4000-8000-000000000001',
-    ));
-    final inbox = find.byKey(const ValueKey(
-      'home-activity-inbox-00000000-0000-4000-8000-000000000001',
-    ));
-    await reveal(tester, wallet);
-    expect(wallet, findsOneWidget);
-    expect(inbox, findsOneWidget);
-    expect(find.descendant(of: wallet, matching: find.text(r'-$90,071,992,547,409.93')), findsOneWidget);
-    final toggle = find.byKey(const Key('home-wallet-privacy'));
-    // The previous assertion scrolled down to the recent activity, so return
-    // to the wallet hero rather than dragging only in the forward direction.
-    await tester.ensureVisible(toggle);
+    expect(find.byType(AccountActivityPanel), findsNothing);
+    router.go('/profile');
     await tester.pumpAndSettle();
-    expect(toggle.hitTestable(), findsOneWidget);
-    await tester.tap(toggle);
+    expect(find.byType(AccountActivityPanel), findsNothing);
+    await reveal(tester, find.text('Activity'));
+    await tester.tap(find.text('Activity'));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: wallet, matching: find.text(r'-$90,071,992,547,409.93')), findsNothing);
-    await reveal(tester, inbox);
-    await tester.tap(inbox);
-    await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/profile/notifications');
+    expect(find.byType(AccountActivityPanel), findsOneWidget);
   });
 
   testWidgets('dashboard distinguishes requests, inbox and posted funds', (
@@ -80,7 +65,7 @@ void main() {
           {...event, 'kind': 'top_up_request', 'amount_cents': '345'},
         ],
     );
-    router.go('/profile');
+    router.go('/profile/activity');
     await tester.pumpAndSettle();
     for (final label in [
       'Wallet entry posted',

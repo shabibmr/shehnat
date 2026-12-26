@@ -16,6 +16,7 @@ import 'package:shehnat_investor/demo/demo_stores.dart';
 import 'package:shehnat_investor/features/home/presentation/home_overview.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
@@ -218,7 +219,6 @@ void main() {
               if (scenario == _HomeCase.restricted) {
                 expect(inWallet(_copy.addFunds), findsNothing);
                 expect(inWallet(_copy.withdraw), findsNothing);
-                expect(inWallet(_copy.homeWalletOpen), findsOneWidget);
                 final router = GoRouter.of(tester.element(panel));
                 for (final path in ['/wallet/add', '/wallet/withdraw']) {
                   router.go(path);
@@ -232,14 +232,16 @@ void main() {
               }
             }
             if (scenario == _HomeCase.empty) {
-              expect(find.text(_copy.homeNoHoldings), findsOneWidget);
+              expect(find.text(_copy.yourShipments), findsNothing);
+              expect(find.text(_copy.viewAllHoldings), findsNothing);
+              expect(find.text(_copy.infoContributions), findsNothing);
             }
             if (scenario == _HomeCase.active ||
                 scenario == _HomeCase.partial) {
               final id = demo ? holding['id'] : fixtureListingId;
               expect(find.byKey(ValueKey('dashboard-operational-$id')),
                   findsOneWidget);
-              expect(find.text(_copy.homeNoHoldings), findsNothing);
+              expect(find.text(_copy.viewAllHoldings), findsOneWidget);
             }
             if (scenario == _HomeCase.partial) {
               expect(find.text(_copy.partialSummaryMoreHoldingsAre),

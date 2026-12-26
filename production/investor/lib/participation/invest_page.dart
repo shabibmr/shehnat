@@ -187,7 +187,7 @@ class _InvestState extends State<_InvestForm> {
     if (state case ParticipationSucceeded(:final receipt)) {
       return JourneyPage(
         id: 'SHP-11',
-        illustration: ShehnatArt.portfolio,
+        illustration: ShehnatArt.shipment,
         title: InvestorStrings.of(context).contributionConfirmed,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,7 +216,7 @@ class _InvestState extends State<_InvestForm> {
             sectionGap,
             ShehnatButton(
               label: InvestorStrings.of(context).viewInPortfolio,
-              illustration: ShehnatArt.portfolio,
+              illustration: ShehnatArt.shipment,
               onPressed: () {
                 final review = state.pending?.review;
                 // Legacy recoveries do not identify an exact historical
@@ -246,7 +246,7 @@ class _InvestState extends State<_InvestForm> {
       canPop: !busy,
       child: JourneyPage(
         id: 'SHP-11',
-        illustration: ShehnatArt.portfolio,
+        illustration: ShehnatArt.shipment,
         title: InvestorStrings.of(context).participate,
         refresh: busy
             ? null
@@ -393,12 +393,6 @@ class _InvestState extends State<_InvestForm> {
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
-                          helperText: InvestorStrings.of(context)
-                              .minimumUsdYouMayFund(
-                                formatCents(
-                                  data.detail.listing.minimumInvestmentCents,
-                                ),
-                              ),
                           validator: (v) {
                             try {
                               return validateContribution(
@@ -415,7 +409,7 @@ class _InvestState extends State<_InvestForm> {
                         sectionGap,
                         ShehnatButton(
                           label: InvestorStrings.of(context).reviewContribution,
-                          illustration: ShehnatArt.portfolio,
+                          illustration: ShehnatArt.shipment,
                           onPressed: canReview
                               ? () {
                                   if (_form.currentState!.validate()) {
@@ -513,7 +507,7 @@ class _InvestState extends State<_InvestForm> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across contributions',
+                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across invested capital',
                           ),
                           const SizedBox(height: 12),
                           if (data
@@ -575,7 +569,7 @@ class _InvestState extends State<_InvestForm> {
                   >(
                     bloc: widget.scope.quantities(widget.listingId),
                     builder: (context, quantities) => ShehnatButton(
-                      illustration: ShehnatArt.portfolio,
+                      illustration: ShehnatArt.shipment,
                       label: busy
                           ? InvestorStrings.of(context).investProcessing
                           : pending == null

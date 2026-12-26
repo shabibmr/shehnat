@@ -275,6 +275,11 @@ class DemoBackend extends http.BaseClient {
     'investor_profit_pct': '${d['poolPct']}',
     'cycle_days': d['cycleDays'],
     'stage': d['stage'],
+    // 7 to 30 days after posting, steady for each deal.
+    'trade_start_date': DemoEngine.iso(
+      (d['createdAt'] as int) +
+          Duration(days: 7 + (d['cycleDays'] as int) % 24).inMilliseconds,
+    ).substring(0, 10),
   };
 
   /// Only deals still open to investment, newest first.

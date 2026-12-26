@@ -5,14 +5,14 @@ import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/session/session.dart';
 
 void main() {
-  test('catalog is 18 investor screens plus 3 equity screens', () {
-    expect(investorScreens, hasLength(18));
+  test('catalog is 20 investor screens plus 3 equity screens', () {
+    expect(investorScreens, hasLength(20));
     expect(equityScreens, hasLength(3));
     final ids = [
       ...investorScreens,
       ...equityScreens,
     ].map((screen) => screen.id);
-    expect(ids.toSet(), hasLength(21));
+    expect(ids.toSet(), hasLength(23));
     final paths = {
       for (final screen in [...investorScreens, ...equityScreens])
         screen.path: screen.destination,
@@ -33,6 +33,8 @@ void main() {
       '/wallet/add': ScreenDestination.wallet,
       '/wallet/withdraw': ScreenDestination.wallet,
       '/profile': ScreenDestination.account,
+      '/profile/activity': ScreenDestination.account,
+      '/profile/settings': ScreenDestination.account,
       '/profile/bank-accounts': ScreenDestination.account,
       '/profile/documents': ScreenDestination.account,
       '/profile/notifications': ScreenDestination.account,

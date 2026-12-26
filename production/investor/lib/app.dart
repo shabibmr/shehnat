@@ -21,6 +21,7 @@ import 'features/authentication/presentation/bloc/auth_bloc.dart';
 import 'features/authentication/presentation/bloc/auth_event.dart';
 import 'features/authentication/presentation/bloc/auth_state.dart';
 import 'features/investor_data/presentation/financial_scope.dart';
+import 'features/settings/presentation/investor_preferences_cubit.dart';
 import 'demo/demo_controls.dart';
 import 'demo/demo_app.dart';
 import 'demo/demo_tag.dart';
@@ -64,6 +65,8 @@ class ShehnatInvestorApp extends StatefulWidget {
 class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   late final SessionRepository _repository;
   DemoSettings? _demoSettings;
+  late final InvestorPreferencesCubit _preferences;
+  bool _ownsPreferences = false;
   bool _demoActive = false;
   int _demoRun = 0;
   late final AuthBloc _auth;
@@ -85,6 +88,10 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _demoSettings = widget.demo == null ? context.read<DemoSettings?>() : null;
+    final inheritedPrefs = context.read<InvestorPreferencesCubit?>();
+    _ownsPreferences = inheritedPrefs == null;
+    _preferences =
+        inheritedPrefs ?? InvestorPreferencesCubit(_demoSettings?.prefs);
     _repository =
         widget.sessionRepository ??
         (devTokenEnabled
@@ -343,6 +350,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _api.close();
     unawaited(_financial.close());
     unawaited(_auth.close());
+    if (_ownsPreferences) unawaited(_preferences.close());
     super.dispose();
   }
 
@@ -352,16 +360,19 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     final session = _session;
     final signedIn = session != null && _auth.isCurrentSession(session);
     if (_demoActive && settings != null && session != null && signedIn) {
-      return DemoApp(
-        key: ValueKey((session.accountId, _demoRun)),
-        prefs: settings.prefs,
-        clock: settings.clock,
-        prefix: demoPrefixFor(session.accountId),
-        loadUser: () => _loadDemoUser(session),
-        controls: DemoControls(
-          exit: () => _switchDemo(false),
-          reset: _resetDemo,
-          signOut: _signOutDemo,
+      return BlocProvider<InvestorPreferencesCubit>.value(
+        value: _preferences,
+        child: DemoApp(
+          key: ValueKey((session.accountId, _demoRun)),
+          prefs: settings.prefs,
+          clock: settings.clock,
+          prefix: demoPrefixFor(session.accountId),
+          loadUser: () => _loadDemoUser(session),
+          controls: DemoControls(
+            exit: () => _switchDemo(false),
+            reset: _resetDemo,
+            signOut: _signOutDemo,
+          ),
         ),
       );
     }
@@ -390,15 +401,20 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
         if (widget.demo case final demo?)
           RepositoryProvider<DemoControls>.value(value: demo),
       ],
-      child: BlocProvider<AuthBloc>.value(
-        value: _auth,
-        child: BlocProvider<AccessBloc>.value(
-          value: _access,
-          child: MaterialApp.router(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: _auth),
+          BlocProvider<AccessBloc>.value(value: _access),
+          BlocProvider<InvestorPreferencesCubit>.value(value: _preferences),
+        ],
+        child: BlocBuilder<InvestorPreferencesCubit, InvestorPreferences>(
+          builder: (context, prefs) => MaterialApp.router(
             title: InvestorStrings.brandTitle, // Same as web/index.html.
             localizationsDelegates: const [InvestorStrings.delegate],
             supportedLocales: const [Locale('en')],
             theme: investorTheme(),
+            darkTheme: investorDarkTheme(),
+            themeMode: prefs.themeMode,
             debugShowCheckedModeBanner: false,
             routerConfig: _router.router,
             builder: (context, child) {

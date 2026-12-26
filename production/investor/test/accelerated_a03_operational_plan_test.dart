@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show Key;
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,7 +10,7 @@ void main() {
   testWidgets(
     'opportunity shows authorized operational plan separately from approved review',
     (tester) async {
-      final f = InvestorFixture(invested: false)
+      final f = InvestorFixture()
         ..progressScheduleFields = {
           'originalCycleDays': 30,
           'effectiveCycleDays': 45,
@@ -35,18 +36,14 @@ void main() {
       final router = await start(tester, f);
       router.go('/shipments/$fixtureListingId');
       await tester.pumpAndSettle();
-      await reveal(tester, find.text('Current operational shipment plan'));
+      await openTracking(tester);
       expect(
         find.text(
           'Current operational information is read separately from the investment review. It does not establish the reviewed terms revision or a settlement date.',
         ),
         findsNothing,
       );
-      expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
-      expect(
-        find.text('For the whole shipment, not your return.'),
-        findsOneWidget,
-      );
+      expect(find.text('The shipment is overdue.'), findsOneWidget);
       expect(
         find.text(
           'Operational completion is not a settlement or payment date.',
@@ -65,6 +62,10 @@ void main() {
         find.text('Goods purchased\n${shown(tester, '2026-10-02T00:00:00Z')}'),
         findsOneWidget,
       );
+      await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
+      await tester.pumpAndSettle();
+      expectMetric(tester, 'Est Margin', r'$200', count: 1);
+      expect(find.text('Whole shipment'), findsNothing);
       expect(f.postedKeys, isEmpty);
     },
   );
@@ -72,7 +73,7 @@ void main() {
   testWidgets('opportunity does not infer an unfunded forecast or milestones', (
     tester,
   ) async {
-    final f = InvestorFixture(invested: false)
+    final f = InvestorFixture()
       ..progressScheduleFields = {
         'originalCycleDays': 30,
         'effectiveCycleDays': 45,
@@ -96,7 +97,7 @@ void main() {
     final router = await start(tester, f);
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Current operational shipment plan'));
+    await openTracking(tester);
     expect(
       find.text('Funding-based shipment forecast unavailable.'),
       findsOneWidget,
@@ -133,12 +134,39 @@ void main() {
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Shipment tracking'));
-    expect(find.text('Current operational shipment plan'), findsNothing);
-    expect(find.text('Tracked shipment'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Shipment tracking')).dy,
-      lessThan(tester.getTopLeft(find.text('Participation terms')).dy),
-    );
+    expect(find.text('Tracked shipment'), findsNothing);
+    expect(find.text('Shipment tracking'), findsOneWidget);
+    expect(find.text('Deal Amount'), findsNothing);
+    await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
+    await tester.pumpAndSettle();
+    expect(find.text('Deal Amount'), findsOneWidget);
     expect(f.postedKeys, isEmpty);
   });
+
+  testWidgets('someone not invested sees only that a shipment is overdue', (
+    tester,
+  ) async {
+    final f = InvestorFixture(invested: false)
+      ..progressScheduleFields = {
+        'schedule': {
+          'originalCycleDays': 30,
+          'effectiveCycleDays': 45,
+          'fundedAt': '2026-10-01T00:00:00Z',
+          'revisedExpectedAt': '2026-11-15T00:00:00Z',
+          'late': true,
+        },
+      };
+    final router = await start(tester, f);
+    router.go('/shipments/$fixtureListingId');
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('The shipment is overdue.'));
+    expect(find.text('Shipment tracking'), findsNothing);
+    expect(find.textContaining('Expected operational completion'), findsNothing);
+  });
+}
+
+Future<void> openTracking(WidgetTester tester) async {
+  await reveal(tester, find.text('Shipment tracking'));
+  await tester.tap(find.text('Shipment tracking'));
+  await tester.pumpAndSettle();
 }

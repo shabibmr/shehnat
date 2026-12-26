@@ -1,40 +1,48 @@
-import 'package:flutter/widgets.dart' show Key, ListView;
+import 'package:flutter/widgets.dart' show Key, ListView, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/money.dart';
-import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, review, reveal;
 import 'information_assertions.dart';
 
 const label = 'Deal Amount (total planned trade cost)';
-const cardLine = '$label · USD 1,000.00';
 
 void main() {
-  testWidgets('opportunity card displays total deal cost beside the funding target', (tester) async {
+  testWidgets('opportunity card displays total deal cost', (tester) async {
     final router = await start(tester, InvestorFixture(invested: false));
     router.go('/shipments');
     await tester.pumpAndSettle();
-    expect(find.text(cardLine), findsOneWidget);
-    expect(find.text('Target'), findsOneWidget);
+    expect(find.textContaining(r'/$1,000'), findsOneWidget);
   });
 
   testWidgets('home carousel card displays total deal cost', (tester) async {
     await start(tester, InvestorFixture());
-    expect(find.text(cardLine, skipOffstage: false), findsOneWidget);
+    final card = find.byKey(
+      const ValueKey('home-listing-$fixtureListingId'),
+      skipOffstage: false,
+    );
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.textContaining(r'/$1,000'),
+        skipOffstage: false,
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('opportunity detail keeps total deal cost in the overview', (tester) async {
     final router = await start(tester, InvestorFixture());
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    expectMetric(tester, label, r'$1,000.00', count: 1);
+    // The deal amount is the funding target, so the overview states it once.
     expect(
       find.descendant(
         of: find.byKey(const Key('opportunity-overview')),
-        matching: find.text(label),
+        matching: find.text(r'$200.00 of $1,000.00 funded'),
       ),
       findsOneWidget,
     );
@@ -55,6 +63,8 @@ void main() {
     final router = await start(tester, InvestorFixture());
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('holding-tab-financials')));
+    await tester.pumpAndSettle();
     await reveal(tester, find.text(label));
     expectMetric(tester, label, r'$1,000.00', count: 1);
   });
@@ -63,8 +73,7 @@ void main() {
     final router = await start(tester, InvestorFixture());
     router.go('/portfolio');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text(label));
-    expectMetric(tester, label, r'$2,500.00', count: 1);
+    await reveal(tester, find.text('$label \$2,500.00'));
   });
 
   test('a holding without a recorded deal amount shows none, never zero', () {
@@ -87,9 +96,7 @@ void main() {
     expect(listing.dealAmountCents, '12000001');
     expect(listing.dealAmountCents, listing.fundingTargetCents);
     expect(listing.dealAmountCents, isNot(listing.expectedSaleCents));
-    expect(const InvestorStrings().dealAmountUsd(
-      usdAmountFromCents(listing.dealAmountCents)),
-      'Deal Amount (total planned trade cost) · USD 120,000.01');
+    expect(usdFromCents(listing.dealAmountCents), r'$120,000.01');
   });
 
   test('historical holding amount uses its own approved cost, not sale or actual expenses', () {

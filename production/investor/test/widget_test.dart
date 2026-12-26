@@ -89,10 +89,10 @@ void main() {
 
     await _openTab(tester, 'Explore');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
-    await Scrollable.ensureVisible(tester.element(find.text('View opportunity')), alignment: .5);
+    final card = find.byKey(const ValueKey('home-listing-$fixtureListingId'));
+    await Scrollable.ensureVisible(tester.element(card), alignment: .5);
     await tester.pumpAndSettle();
-    expect(find.text('View opportunity').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('View opportunity').hitTestable());
+    await tester.tap(card);
     await _settle(tester);
     expect(find.byKey(const Key('screen-SHP-03')), findsOneWidget);
     await reveal(tester, find.text('Invest'));
@@ -108,10 +108,14 @@ void main() {
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
     // Explore above needed an opportunity not yet held; this part needs one held.
     fixture.invested = true;
-    await tester.tap(find.byTooltip('Refresh').hitTestable());
+    await tester.fling(
+      find.byType(RefreshIndicator).hitTestable(),
+      const Offset(0, 400),
+      1000,
+    );
     await _settle(tester);
-    await reveal(tester, find.text('View investment'));
-    await tester.tap(find.text('View investment'));
+    await reveal(tester, holdingRows());
+    await tester.tap(holdingRows());
     await _settle(tester);
     expect(find.byKey(const Key('screen-INV-03')), findsOneWidget);
     await tester.pageBack();
@@ -146,16 +150,17 @@ void main() {
     expect(find.byKey(const Key('screen-REG-04')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
-    await reveal(tester, find.text('KYC status'));
-    await tester.tap(find.text('KYC status'));
+    final identity = find.textContaining('Identity verification:');
+    await reveal(tester, identity);
+    await tester.tap(identity);
     await _settle(tester);
     expect(find.byKey(const Key('screen-REG-12')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
 
     expect(find.byType(Switch), findsNothing);
-    await reveal(tester, find.text('Equity dashboard'));
-    await tester.tap(find.text('Equity dashboard'));
+    await reveal(tester, find.text('Equity'));
+    await tester.tap(find.text('Equity'));
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
     expect(find.text('No posted shareholder distributions'), findsOneWidget);

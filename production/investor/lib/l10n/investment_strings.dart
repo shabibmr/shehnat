@@ -4,8 +4,11 @@ import 'common_strings.dart';
 
 /// Copy used only by the investment screens.
 mixin InvestmentStrings on CommonStrings {
+  String get holdingTabOverview => 'Overview';
+  String get holdingTabTracking => 'Tracking';
+  String get holdingTabFinancials => 'Financials';
+  String get holdingTabPayouts => 'Payouts';
   String get calculatorTitle => 'Investment calculator';
-  String get calculatePossibleReturn => 'Calculate my possible return';
   String get calculatorAmount => 'Your preferred investment';
   String get calculatorExpected => 'Expected trade';
   String get calculatorLoss => '20% trading loss';
@@ -39,16 +42,20 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorTreasuryRetained => 'Treasury net profit / loss after split';
   String get calculatorUnavailable => 'Projection unavailable. Refresh the approved opportunity and funding details.';
   String get calculatorExceptional => 'Loss exceeds projected capital. Independent review is required; no payout is projected.';
-  String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future contributions, Treasury funding, expenses and receipts may differ. Your margin covers only this new contribution; other capital includes prior contributions, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on individual contributions at settlement. Capital is at risk; returns are not guaranteed.';
+  String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future amounts invested, Treasury funding, expenses and receipts may differ. Your margin covers only this new amount invested; other capital includes amounts already invested, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on each amount invested at settlement. Capital is at risk; returns are not guaranteed.';
   String get calculatorRuleNote => 'This is an estimate based on Financial Policy V1.1, not a settlement quote. It may not match this listing’s exact terms. Your final amount is worked out at settlement.';
   String calculatorTermsVersion(int revision) => 'Terms version $revision';
   String calculatorRange(String min, String max) => 'Minimum $min · Remaining eligible capital $max';
   String calculatorCycle(int days) => 'Projected over $days days · Not annualised';
-  String get calculatorNoBalancePromise => 'Your available wallet balance, eligibility and current terms will be checked at contribution review.';
+  String get calculatorNoBalancePromise => 'Your available wallet balance, eligibility and current terms will be checked before the amount is invested.';
   String get calculatorShareholderNote => 'Only positive Treasury profit is split under the disclosed shareholder terms. Beneficiaries are not identified in this view; no shareholder amount is added to your or the broker’s projected margin.';
   String get calculatorEnterAmount => 'Enter a preferred investment amount.';
   String journalTime(String time) => 'Posted · $time';
   String get viewHoldings => 'View holdings';
+  String get netInvested => 'Net invested';
+  String get investedLabel => 'Invested';
+  String get refundedLabel => 'Refunded';
+  String get resultsTitle => 'Results';
   String get postedStatementConflict =>
       'These records do not match your statement yet. Refresh before relying on them.';
   String get approvedScheduleChange => 'The shipment schedule was updated.';
@@ -72,10 +79,7 @@ mixin InvestmentStrings on CommonStrings {
     return 'Listing status · $name';
   }
   String get portfolio => 'Portfolio';
-  String get accountPortfolioTitle => 'Account-wide portfolio summary';
   String get loadedPortfolioTitle => 'Loaded holdings summary';
-  String accountHoldingCount(String count) => 'Account holdings: $count';
-  String loadedHoldingCount(int count) => 'Holdings shown: $count';
   String get equityHistoryAnyDate => 'Any date';
   String equityHistoryFrom(String date) => 'From: $date';
   String equityHistoryThrough(String date) => 'Through: $date';
@@ -109,7 +113,7 @@ mixin InvestmentStrings on CommonStrings {
   String get equityCapitalRefresh => 'Refresh capital record';
   String equityCapitalKind(String kind) => switch (kind) {
     'opening_balance' => 'Opening balance',
-    'contribution' => 'Contribution',
+    'contribution' => 'Invested',
     'withdrawal' => 'Withdrawal',
     _ => 'Adjustment',
   };
@@ -120,8 +124,6 @@ mixin InvestmentStrings on CommonStrings {
   String shipmentStage(String value) => 'Shipment stage · $value';
   String recordedFundingTime(String value) => 'Recorded funding time · $value';
   String get shipmentProgress => 'Shipment progress';
-  String get postedSettlement => 'Posted settlement';
-  String get viewContribution => 'View investment';
   String get anotherContributionRequestIsBeing =>
       'Another investment request is being resolved. Refresh before retrying.';
   String get anotherTabIsResolvingThis =>
@@ -167,7 +169,7 @@ mixin InvestmentStrings on CommonStrings {
   String get reviewYourContribution => 'Review your investment';
   String get noProjectedPayoutIsPromised =>
       'No projected payout is promised. Settlement fees and profit or loss follow the approved terms.';
-  String get noContributionsYet => 'No contributions yet';
+  String get noContributionsYet => 'Nothing invested yet';
   String get yourContribution => 'Your investment';
   String get totalContributed => 'Total invested';
   String get moreContributionReferencesAreAvailable =>
@@ -195,12 +197,9 @@ mixin InvestmentStrings on CommonStrings {
   String currentApprovedListingStage(String p1) =>
       'Current approved listing stage · $p1';
   String get soldOrWrittenOff => 'Sold or written off';
-  String get postedSettlementReturns => 'Posted settlement returns';
   String get confirmedContribution => 'Confirmed investment';
   String get confirmContribution => 'Confirm investment';
   String get retrySameContribution => 'Retry same investment';
-  String get yourConfirmedContributionsWillAppear =>
-      'Your confirmed contributions will appear here.';
   String get quantitiesDoNotMatchTerms =>
       'These quantities are for a different version of the terms. Refresh before confirming.';
   String get walletUnavailableForParticipation => 'Your wallet is unavailable';
@@ -226,13 +225,10 @@ mixin InvestmentStrings on CommonStrings {
   String get outcomeLossLead => 'If the trade makes a loss';
   String get outcomeLoss =>
       'The loss is shared across the capital. You could get back less than you invested, or nothing.';
-  String get calculatorCompare => 'Your profit or loss in each case';
-  String get calculatorCompareExpected => 'If sales go as expected';
   String get calculatorCompareLoss => 'If sales are 20% below costs';
   String partialHoldings(int loaded, String? total) => total == null
       ? 'This list is only partly loaded: $loaded so far. Load more to see the rest.'
       : 'This list is only partly loaded: $loaded of $total. Load more to see the rest.';
-  String get payoutMakeup => 'Capital plus profit or loss';
   String profitOrLossWord(String cents) {
     final value = BigInt.parse(cents);
     if (value == BigInt.zero) return 'No profit or loss';

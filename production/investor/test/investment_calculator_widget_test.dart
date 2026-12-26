@@ -39,17 +39,25 @@ void main() {
     expect(tester.widget<TextField>(field).controller!.text, '25000.00');
     expect(cubit.state.amount, '25000.00');
     expect(find.text(r'$27,820.00'), findsOneWidget);
+    expect(find.text('20% trading loss'), findsNothing);
+    await tester.ensureVisible(find.text('How it’s worked out'));
+    await tester.tap(find.text('How it’s worked out'));
+    await tester.pumpAndSettle();
     final loss = find.text('20% trading loss');
     await tester.ensureVisible(loss);
     await tester.tap(loss);
     await tester.pumpAndSettle();
     expect(find.text('-20.00%'), findsOneWidget);
+    // The headline stays the expected trade.
+    expect(tester.widget<Text>(find.byKey(const Key('calculator-return'))).data,
+        r'$27,820.00');
     // Loss and profit stay side by side whichever scenario is selected.
-    final both = tester.widgetList<ShehnatMetricGroup>(find.byType(ShehnatMetricGroup))
-        .expand((group) => group.items)
-        .where((item) => item.label.startsWith('If sales')).toList();
-    expect([for (final item in both) (item.value, item.metadata)],
-        [(r'$2,820.00', 'Profit'), (r'-$5,000.00', 'Loss')]);
+    // The expected result shows once, in the profit tile.
+    expect(find.text(r'$2,820.00'), findsOneWidget);
+    for (final value in [r'-$5,000.00', 'Loss']) {
+      expect(find.text(value), findsWidgets);
+    }
+    expect(find.textContaining('If sales'), findsOneWidget);
     expect(find.text(r'$20,000.00'), findsWidgets);
     await tester.ensureVisible(field);
     await tester.enterText(field, '40000.01');

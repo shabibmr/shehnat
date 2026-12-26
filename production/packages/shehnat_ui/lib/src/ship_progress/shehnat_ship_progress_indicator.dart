@@ -21,6 +21,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.showLabel = true,
     this.animate = true,
     this.shipSize = 40,
+    this.art = ShehnatArt.shipment,
   }) : indeterminate = false,
        assert(shipSize > 0 && shipSize < double.infinity);
 
@@ -30,6 +31,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.showLabel = true,
     this.animate = true,
     this.shipSize = 40,
+    this.art = ShehnatArt.shipment,
   }) : indeterminate = true,
        basisPoints = null,
        unavailableLabel = '',
@@ -42,6 +44,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
   final bool showLabel;
   final bool animate;
   final double shipSize;
+  final ShehnatArt art;
 
   @override
   State<ShehnatShipProgressIndicator> createState() =>
@@ -53,17 +56,19 @@ class _ShehnatShipProgressIndicatorState
     with SingleTickerProviderStateMixin {
   late final AnimationController _water = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3600),
+    duration: const Duration(milliseconds: 13600),
   );
 
-  bool get _valid => widget.basisPoints != null &&
+  bool get _valid =>
+      widget.basisPoints != null &&
       widget.basisPoints! >= 0 &&
       widget.basisPoints! <= 10000;
 
   void _syncMotion() {
-    final enabled = widget.animate &&
+    final enabled =
+        widget.animate &&
         !MediaQuery.disableAnimationsOf(context) &&
-        TickerMode.of(context) &&
+        TickerMode.valuesOf(context).enabled &&
         (widget.indeterminate || (_valid && widget.basisPoints! < 10000));
     if (enabled) {
       if (!_water.isAnimating) _water.repeat();
@@ -107,8 +112,11 @@ class _ShehnatShipProgressIndicatorState
         : points % 100 == 0
         ? '${points ~/ 100}%'
         : '${points ~/ 100}.${(points % 100).toString().padLeft(2, '0')}%';
-    final still = !widget.animate || MediaQuery.disableAnimationsOf(context) ||
-        !TickerMode.of(context) || points == 10000;
+    final motionDisabled =
+        !widget.animate ||
+        MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled;
+    final still = motionDisabled || points == 10000;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return Semantics(
       label: widget.label,
@@ -119,18 +127,21 @@ class _ShehnatShipProgressIndicatorState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.showLabel || still)
+          if (widget.showLabel)
             Wrap(
               spacing: ShehnatSpace.space1,
               runSpacing: 4,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                Text(widget.label),
+                Text(
+                  widget.label,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
                 if (percent != null)
                   Text(
                     percent,
                     textDirection: TextDirection.ltr,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                       fontWeight: FontWeight.w600,
                     ),
@@ -144,67 +155,127 @@ class _ShehnatShipProgressIndicatorState
                     ? constraints.maxWidth
                     : 240.0;
                 final shipSize = math.min(widget.shipSize, width);
+                final isShip = widget.art == ShehnatArt.shipment;
+                final containerHeight = isShip ? shipSize + 12 : shipSize + 4;
                 return SizedBox(
                   width: width,
-                  height: shipSize + 8,
-                  child: AnimatedBuilder(
-                    animation: _water,
-                    child: ShehnatIllustration(
-                      ShehnatArt.shipment,
-                      size: shipSize,
+                  height: containerHeight,
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(motionDisabled),
+                    tween: Tween(end: (points ?? 5000) / 10000),
+                    duration: motionDisabled
+                        ? Duration.zero
+                        : const Duration(milliseconds: 420),
+                    curve: Curves.easeOutCubic,
+                    child: isShip
+                        ? ShehnatIllustration(widget.art, size: shipSize)
+                        : SizedBox.square(
+                            dimension: shipSize,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: tokens.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFF0B5844),
+                                  width: 2,
+                                ),
+                              ),
+                              child: Center(
+                                child: ShehnatIllustration(
+                                  widget.art,
+                                  size: math.max(12.0, shipSize - 10),
+                                ),
+                              ),
+                            ),
+                          ),
+                    builder: (context, progress, art) => AnimatedBuilder(
+                      animation: _water,
+                      child: art,
+                      builder: (context, art) {
+                        final phase = still ? 0.0 : _water.value;
+                        final voyage = (phase * 4) % 1;
+                        final cycle = 2 * math.pi * voyage;
+                        final drift = .2 + .6 * (1 - math.cos(cycle)) / 2;
+                        final position = widget.indeterminate
+                            ? (still ? .5 : drift)
+                            : progress;
+                        final inset = shipSize / 2;
+                        final distance = (width - shipSize) * position;
+                        final x = rtl
+                            ? width - inset - distance
+                            : inset + distance;
+                        final wave = ShehnatShipWaterPainter.swell(
+                          distance,
+                          phase,
+                        );
+                        final bob = still || !isShip
+                            ? 0.0
+                            : wave * math.min(2.0, shipSize * .06);
+                        final angle = still || !isShip
+                            ? 0.0
+                            : ShehnatShipWaterPainter.slope(distance, phase) *
+                                  math.pi /
+                                  72;
+                        final returning = widget.indeterminate && voyage >= .5;
+                        final shipBottom = isShip
+                            ? 8 - shipSize * .14 - bob
+                            : (containerHeight - shipSize) / 2;
+                        const hullAlignment = Alignment(0, .72);
+                        final hullPivotY =
+                            containerHeight -
+                            shipBottom -
+                            shipSize * (1 - hullAlignment.y) / 2;
+                        final waveColor =
+                            Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFFA9E5CE)
+                            : const Color(0xFF77C3AF);
+                        ShehnatShipWaterPainter water({
+                          bool foreground = false,
+                        }) => ShehnatShipWaterPainter(
+                          position: position,
+                          inset: inset,
+                          phase: phase,
+                          rtl: rtl,
+                          indeterminate: widget.indeterminate,
+                          returning: returning,
+                          trackColor: tokens.surfaceSubtle,
+                          fillColor: const Color(0xFF0B5844),
+                          waveColor: waveColor,
+                          foreground: foreground,
+                          centerTrack: !isShip,
+                          hullAngle: foreground ? angle : 0,
+                          hullPivotY: foreground ? hullPivotY : 0,
+                        );
+                        return Stack(
+                          children: [
+                            Positioned.fill(
+                              child: CustomPaint(painter: water()),
+                            ),
+                            Positioned(
+                              left: x - inset,
+                              // The artwork's hull ends near 86% of its square.
+                              bottom: shipBottom,
+                              child: isShip
+                                  ? Transform.rotate(
+                                      alignment: hullAlignment,
+                                      angle: rtl ? -angle : angle,
+                                      child: Transform.flip(
+                                        flipX: rtl == returning,
+                                        child: art,
+                                      ),
+                                    )
+                                  : art!,
+                            ),
+                            if (isShip)
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: water(foreground: true),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
-                    builder: (context, art) {
-                      final phase = still ? 0.0 : _water.value;
-                      // For unknown duration, a short non-cumulative segment
-                      // travels back and forth; it is never a percent fill.
-                      final drift = .2 + .6 *
-                          (1 - math.cos(2 * math.pi * phase)) / 2;
-                      final logicalPosition = widget.indeterminate
-                          ? (still ? .5 : drift)
-                          : points! / 10000;
-                      final start = shipSize / 2;
-                      final span = math.max(0.0, width - shipSize);
-                      final x = start + span *
-                          (rtl ? 1 - logicalPosition : logicalPosition);
-                      final wave = still ? 0.0 : math.sin(phase * 2 * math.pi);
-                      final bob = wave * math.min(1.5, shipSize * .035);
-                      final rotation = still ? 0.0 :
-                          math.cos(phase * 2 * math.pi) * math.pi / 90;
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: ShehnatShipWaterPainter(
-                                position: logicalPosition,
-                                inset: start,
-                                phase: phase,
-                                rtl: rtl,
-                                indeterminate: widget.indeterminate,
-                                trackColor: tokens.surfaceSubtle,
-                                fillColor: tokens.primary,
-                                waveColor: tokens.onPrimary,
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            left: x - shipSize / 2,
-                            bottom: 2 + bob,
-                            child: Transform.rotate(
-                              angle: rotation,
-                              child: Transform.flip(
-                                // Existing Dimensions artwork has its bow at
-                                // logical left. Face the direction of travel.
-                                flipX: widget.indeterminate && !still
-                                    ? rtl == (phase < .5)
-                                    : !rtl,
-                                child: art,
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
                   ),
                 );
               },

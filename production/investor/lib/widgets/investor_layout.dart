@@ -16,12 +16,14 @@ class InvestorContent extends StatelessWidget {
     required this.child,
     this.storageKey,
     this.maxWidth,
+    this.topPadding,
     this.layout = InvestorPageLayout.legacy,
   });
 
   final Widget child;
   final Key? storageKey;
   final double? maxWidth;
+  final double? topPadding;
   final InvestorPageLayout layout;
 
   @override
@@ -33,7 +35,12 @@ class InvestorContent extends StatelessWidget {
             : ShehnatSpace.space2;
         return ListView(
           key: storageKey,
-          padding: EdgeInsets.all(gutter),
+          padding: EdgeInsets.fromLTRB(
+            gutter,
+            topPadding ?? gutter,
+            gutter,
+            gutter,
+          ),
           children: [
             Center(
               child: ConstrainedBox(
