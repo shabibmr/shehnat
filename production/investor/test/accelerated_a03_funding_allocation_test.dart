@@ -35,7 +35,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Whole shipment'));
+    await reveal(tester, find.textContaining('Required broker deposit'));
     expectMetric(tester, 'Required broker deposit (20%)', r'$200.00', count: 1);
     expect(find.text('Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.'), findsNothing);
     expect(f.postedKeys, isEmpty);

@@ -64,8 +64,8 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
       await tester.pumpAndSettle();
-      expectMetric(tester, 'Expected listing margin', r'$200.00', count: 1);
-      expect(find.text('Whole shipment'), findsOneWidget);
+      expectMetric(tester, 'Est Margin', r'$200.00', count: 1);
+      expect(find.text('Whole shipment'), findsNothing);
       expect(f.postedKeys, isEmpty);
     },
   );
@@ -136,10 +136,10 @@ void main() {
     await reveal(tester, find.text('Shipment tracking'));
     expect(find.text('Tracked shipment'), findsNothing);
     expect(find.text('Shipment tracking'), findsOneWidget);
-    expect(find.text('Whole shipment'), findsNothing);
+    expect(find.text('Deal Amount'), findsNothing);
     await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
     await tester.pumpAndSettle();
-    expect(find.text('Whole shipment'), findsOneWidget);
+    expect(find.text('Deal Amount'), findsOneWidget);
     expect(f.postedKeys, isEmpty);
   });
 

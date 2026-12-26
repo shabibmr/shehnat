@@ -14,26 +14,28 @@ class OpportunityJourney extends StatelessWidget {
 
   Widget _withProgress(BuildContext context, Widget progress) {
     final copy = InvestorStrings.of(context);
-    final style = Theme.of(context).textTheme.bodyMedium
+    final style = Theme.of(context).textTheme.titleMedium
         ?.copyWith(fontWeight: FontWeight.w700);
     Widget end(String place, TextAlign align) => Semantics(
       label: place,
       excludeSemantics: true,
       child: Text(copy.shortCountry(place), textAlign: align, style: style),
     );
-    // Side by side would break long place names inside a word at large text.
-    if (MediaQuery.textScalerOf(context).scale(16) > 22) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          end(origin, TextAlign.start),
-          progress,
-          end(destination, TextAlign.start),
-        ],
-      );
-    }
     return LayoutBuilder(
       builder: (context, bounds) {
+        // Side by side would break long place names inside a word when the
+        // row is narrow for the reader's text size.
+        if (bounds.maxWidth * 16 / MediaQuery.textScalerOf(context).scale(16) <
+            250) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              end(origin, TextAlign.start),
+              progress,
+              end(destination, TextAlign.start),
+            ],
+          );
+        }
         Widget side(String place, TextAlign align) => ConstrainedBox(
           constraints: BoxConstraints(maxWidth: bounds.maxWidth * .32),
           child: end(place, align),

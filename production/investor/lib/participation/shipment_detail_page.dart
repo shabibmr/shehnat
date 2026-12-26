@@ -28,7 +28,6 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
 import 'package:shehnat_investor/widgets/card_quantities.dart' show shownQuantity;
-import 'package:shehnat_investor/widgets/opportunity_card.dart' show SailingShip;
 import 'package:shehnat_investor/widgets/segmented_tabs.dart';
 
 import 'package:shehnat_investor/features/participation/presentation/bloc/investment_calculator_cubit.dart';
@@ -84,7 +83,6 @@ class _ShipmentDetailBody extends StatelessWidget {
     scope.fundingAllocation(listingId).add(const ReadRequested());
     scope.progress(listingId).add(const ReadRequested());
     scope.holding(listingId).add(const ReadRequested());
-    scope.quantities(listingId).add(const ReadRequested());
   }
 
   @override
@@ -312,27 +310,10 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           },
         ),
         sectionGap,
-        ShehnatSectionHeader(title: copy.goods),
-        InvestorReadView(
-          bloc: c.watch<FinancialScope>().quantities(widget.listingId),
-          builder: QuantityLines.new,
-        ),
         _ShipmentTracking(
           listingId: widget.listingId,
           invested: widget.invested,
         ),
-        sectionGap,
-        const _RiskWarning(),
-        if (d.listingNumber case final reference?) ...[
-          sectionGap,
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: SelectableText(
-              copy.listingReference(reference),
-              style: Theme.of(c).textTheme.bodySmall,
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -394,24 +375,12 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: ShehnatSpace.space1,
               children: [
-                Row(
-                  spacing: ShehnatSpace.space1,
-                  children: [
-                    const InvestorHeroArt(InvestorIllustration.ship, size: 36),
-                    Expanded(
-                      child: ShehnatSectionHeader(title: copy.wholeShipment),
-                    ),
-                  ],
-                ),
                 ShehnatMetricGroup(
                   inline: true,
                   items: [
-                    _money(copy.dealAmount, d.listing.dealAmountCents),
-                    _money(
-                      InvestorStrings().infoExpectedProceeds,
-                      d.listing.expectedSaleCents,
-                    ),
-                    _money(InvestorStrings().infoExpectedMargin, margin),
+                    _money(copy.dealAmountTitle, d.listing.dealAmountCents),
+                    _money(copy.estSales, d.listing.expectedSaleCents),
+                    _money(copy.estMargin, margin),
                   ],
                 ),
               ],
@@ -541,43 +510,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
       ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
 }
 
-/// The short warning stays on the page; the full text is one tap away.
-class _RiskWarning extends StatelessWidget {
-  const _RiskWarning();
-
-  @override
-  Widget build(BuildContext context) {
-    final copy = InvestorStrings.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: ShehnatCallout(
-            lead: copy.understandTheRisk,
-            tone: ShehnatCalloutTone.attention,
-            message: copy.capitalAtRiskShort,
-          ),
-        ),
-        IconButton(
-          tooltip: copy.understandTheRisk,
-          icon: const Icon(Icons.help_outline),
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (dialog) => AlertDialog(
-              scrollable: true,
-              title: Text(copy.understandTheRisk),
-              content: Text(
-                '${copy.expectedFiguresAreProjectionsNot} '
-                '${copy.projectedSaleProceedsAreFor}',
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// The one screenful that says what this is and how far funding has got.
 class _OpportunityOverview extends StatelessWidget {
   const _OpportunityOverview(this.d);
@@ -671,15 +603,7 @@ class _OpportunityOverview extends StatelessWidget {
                   trailing,
                 ],
               ),
-            ShehnatFundingProgress(
-              basisPoints: fundingBasisPoints(
-                d.raisedCents,
-                d.listing.fundingTargetCents,
-              ),
-              marker: const SailingShip(),
-              label: copy.fundingProgressRoundedDown,
-              unavailableLabel: copy.fundingProgressUnavailable,
-            ),
+            _FundingBar(d, stacked: largeText),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               spacing: 8,
@@ -704,6 +628,54 @@ class _OpportunityOverview extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Funding progress, with the Deal Amount where the bar ends.
+class _FundingBar extends StatelessWidget {
+  const _FundingBar(this.d, {required this.stacked});
+  final ListingDetail d;
+
+  /// Large text puts the amount under the bar.
+  final bool stacked;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    final bar = ShehnatFundingProgress(
+      basisPoints: fundingBasisPoints(
+        d.raisedCents,
+        d.listing.fundingTargetCents,
+      ),
+      marker: const InvestorHeroArt(InvestorIllustration.wallet, size: 44),
+      label: copy.fundingProgressRoundedDown,
+      unavailableLabel: copy.fundingProgressUnavailable,
+    );
+    final amount = Text(
+      usdFromCents(d.listing.dealAmountCents),
+      key: const Key('opportunity-deal-amount'),
+      semanticsLabel:
+          '${copy.dealAmountTitle} ${usdFromCents(d.listing.dealAmountCents)}',
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    return stacked
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              bar,
+              Align(alignment: AlignmentDirectional.centerEnd, child: amount),
+            ],
+          )
+        : Row(
+            spacing: ShehnatSpace.space1,
+            children: [
+              Expanded(child: bar),
+              amount,
+            ],
+          );
   }
 }
 

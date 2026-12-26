@@ -11,24 +11,20 @@ mixin ExploreStrings {
       'Refresh to retry shipment discovery.';
   String get unableToLoadMoreOpportunities =>
       'Unable to load more opportunities. Retry or refresh.';
-  String get opportunityDetails => 'Opportunity details';
+  String get opportunityDetails => 'Opportunity Details';
+  String get dealAmountTitle => 'Deal Amount';
+  String get estSales => 'Est Sales';
+  String get estMargin => 'Est Margin';
   String get opportunityTabOverview => 'Overview';
   String get opportunityTabFinancials => 'Financials';
   String get opportunityTabCalculator => 'Calculator';
   String get fundingProgressRoundedDown => 'Funded';
   String get fundingProgressUnavailable => 'Funding progress unavailable';
-  String get understandTheRisk => 'Understand the risk';
-  String get capitalAtRiskShort =>
-      'Capital is at risk. Returns are not guaranteed.';
-  String get wholeShipment => 'Whole shipment';
-  String get goods => 'Goods';
   String get howItsWorkedOut => 'How it’s worked out';
   String fundedOfTotal(String funded, String total) =>
       '$funded of $total funded';
   String brokerDepositShare(String percent) =>
       'Required broker deposit ($percent%)';
-  String get expectedFiguresAreProjectionsNot =>
-      'Expected figures are projections, not guaranteed outcomes. Capital is at risk. Fees and profit or loss allocation follow the listing’s approved financial rules.';
   String get discoveryRefreshFailed =>
       'Refresh failed. Previously loaded opportunities may be out of date.';
   String get invest => 'Invest';
@@ -53,9 +49,6 @@ mixin ExploreStrings {
   String get loadMoreOpportunities => 'Load more opportunities';
   String get shareholderListing2 => 'Shareholder Listing';
   String get depositWaived2 => 'Deposit waived';
-  String listingReference(String a) => 'Listing reference: $a';
-  String get projectedSaleProceedsAreFor =>
-      'Expected sale proceeds are for the whole shipment, not your payout.';
   String get brokerDepositRequirementWaived =>
       'Broker deposit requirement waived';
   String moreQuantities(int n) => '+$n more';

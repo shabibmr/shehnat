@@ -75,45 +75,15 @@ void main() {
     );
   });
 
-  testWidgets('detail lists each shipment quantity and never a total', (
-    tester,
-  ) async {
+  testWidgets('detail leaves out the goods quantities', (tester) async {
     final router = await start(
       tester,
       InvestorFixture()..quantityShipments = mixed,
     );
     router.go('/shipments/$fixtureListingId');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('12.500001 MT'));
-    expect(find.text('400 cartons'), findsOneWidget);
-    expect(find.text('8.25 pallets'), findsOneWidget);
-    expect(find.text('30 drums'), findsOneWidget);
-    expect(
-      find.text('No quantities recorded for this shipment.'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('412'), findsNothing);
-  });
-
-  testWidgets('detail says when no quantities are recorded', (tester) async {
-    final router = await start(tester, InvestorFixture());
-    router.go('/shipments/$fixtureListingId');
-    await tester.pumpAndSettle();
-    await reveal(tester, find.text('No quantities recorded.'));
-  });
-
-  testWidgets('detail reports a failed quantity read, not an empty one', (
-    tester,
-  ) async {
-    final router = await start(
-      tester,
-      InvestorFixture()..quantitiesStatus = 503,
-    );
-    router.go('/shipments/$fixtureListingId');
-    await tester.pumpAndSettle();
-    await reveal(tester, find.text('Unable to load'));
-    expect(find.text('Unable to load'), findsOneWidget);
-    expect(find.text('No quantities recorded.'), findsNothing);
+    expect(find.text('12.500001 MT', skipOffstage: false), findsNothing);
+    expect(find.text('Goods', skipOffstage: false), findsNothing);
   });
 
   ShehnatButton confirmButton(WidgetTester tester) => tester.widget(

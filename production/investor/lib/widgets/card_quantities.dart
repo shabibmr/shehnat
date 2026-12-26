@@ -57,7 +57,7 @@ class CardQuantities extends StatelessWidget {
                   if (summary.moreLines > 0)
                     copy.moreQuantities(summary.moreLines),
                 ].join(' · '),
-          style: Theme.of(context).textTheme.bodySmall,
+          style: Theme.of(context).textTheme.bodyLarge,
         );
       },
     );

@@ -18,13 +18,17 @@ class HomeOpportunityCard extends StatelessWidget {
   final Widget? quantities;
 
   @override
-  Widget build(BuildContext context) => _card(context);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) => _card(context, bounds.maxWidth),
+  );
 
-  Widget _card(BuildContext context) {
+  Widget _card(BuildContext context, double cardWidth) {
     final copy = InvestorStrings.of(context);
     final t = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;
-    final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
+    // Stack when the card is too narrow for the reader's text size.
+    final largeText =
+        cardWidth * 16 / MediaQuery.textScalerOf(context).scale(16) < 250;
     // The route already names the destination.
     final suffix = ' to $destination';
     final name = listing.name.endsWith(suffix)
@@ -38,7 +42,7 @@ class HomeOpportunityCard extends StatelessWidget {
           child: Text(
             name,
             semanticsLabel: [name, ?categoryName].join(', '),
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
         ?quantities,
@@ -60,7 +64,7 @@ class HomeOpportunityCard extends StatelessWidget {
           excludeSemantics: true,
           child: ShehnatFitText(
             '$share%',
-            style: text.headlineSmall?.copyWith(
+            style: text.headlineMedium?.copyWith(
               fontWeight: FontWeight.w700,
               color: t.primary,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -69,7 +73,7 @@ class HomeOpportunityCard extends StatelessWidget {
         ),
         Text(
           copy.cycleDaysValue('${listing.cycleDays}'),
-          style: text.labelMedium?.copyWith(color: t.inkMuted),
+          style: text.bodyLarge?.copyWith(color: t.inkMuted),
         ),
       ],
     );
@@ -162,7 +166,7 @@ class HomeOpportunityCard extends StatelessWidget {
                     else ...[
                       Text(
                         copy.opportunityRouteUnavailable,
-                        style: text.bodySmall,
+                        style: text.bodyLarge,
                       ),
                       progress,
                     ],
@@ -183,7 +187,7 @@ class HomeOpportunityCard extends StatelessWidget {
                             null) {
                           return Text(
                             copy.fundingProgressUnavailable,
-                            style: text.bodySmall,
+                            style: text.bodyLarge,
                           );
                         }
                         // Open is what the percentage already says.
@@ -193,16 +197,16 @@ class HomeOpportunityCard extends StatelessWidget {
                         return Text(
                           status,
                           textAlign: TextAlign.center,
-                          style: text.bodySmall,
+                          style: text.bodyLarge,
                         );
                       },
                     ),
                   ],
                 ),
                 if (listing.shareholder.isShareholderListing)
-                  Text(copy.shareholderListing2),
+                  Text(copy.shareholderListing2, style: text.bodyLarge),
                 if (listing.shareholder.depositWaived)
-                  Text(copy.depositWaived2),
+                  Text(copy.depositWaived2, style: text.bodyLarge),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   spacing: 12,
@@ -226,14 +230,14 @@ class HomeOpportunityCard extends StatelessWidget {
                               _ => copy.dealAmountShort(
                                 usd(listing.dealAmountCents),
                               ),
-                            }, style: text.labelLarge),
+                            }, style: text.titleMedium),
                           ),
                           if (listing.daysToStart(DateTime.now())
                               case final days?)
                             Text(
                               copy.tradeStartEta(days),
                               semanticsLabel: copy.tradeStartsIn(days),
-                              style: text.labelLarge,
+                              style: text.titleMedium,
                             ),
                         ],
                       ),
