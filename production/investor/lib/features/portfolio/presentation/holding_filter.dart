@@ -66,7 +66,11 @@ class _HoldingFilterState extends State<HoldingFilter>
                 ShehnatCallout(message: copy.partialHoldings(
                   portfolio.items.length, summary?.holdingCount)),
               ],
-              if (visible.isEmpty) ShehnatEmptyState(title: copy.noMatchingHoldings, illustration: ShehnatArt.portfolio),
+              if (visible.isEmpty)
+                ShehnatEmptyState(
+                  title: copy.noMatchingHoldings,
+                  illustration: ShehnatArt.shipment,
+                ),
               if (visible.isNotEmpty) ...[
                 const SizedBox(height: ShehnatSpace.space1),
                 LayoutBuilder(builder: (context, box) {

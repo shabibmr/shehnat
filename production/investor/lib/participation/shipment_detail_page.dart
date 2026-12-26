@@ -371,51 +371,122 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
 
   Widget _financials(BuildContext c, ListingDetail d) {
     final copy = InvestorStrings.of(c);
+    final t = ShehnatTokens.of(c);
+    final text = Theme.of(c).textTheme;
+    final margin =
+        (BigInt.parse(d.listing.expectedSaleCents) -
+                BigInt.parse(d.listing.fundingTargetCents))
+            .toString();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: ShehnatSpace.space2,
       children: [
-        ShehnatSectionHeader(title: copy.wholeShipment),
-        ShehnatMetricGroup(
-          inline: true,
-          items: [
-            _money(
-              InvestorStrings().infoExpectedProceeds,
-              d.listing.expectedSaleCents,
+        Material(
+          color: t.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ShehnatRadius.card),
+            side: BorderSide(color: t.line),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: ShehnatSpace.space1,
+              children: [
+                Row(
+                  spacing: ShehnatSpace.space1,
+                  children: [
+                    const InvestorHeroArt(InvestorIllustration.ship, size: 36),
+                    Expanded(
+                      child: ShehnatSectionHeader(title: copy.wholeShipment),
+                    ),
+                  ],
+                ),
+                ShehnatMetricGroup(
+                  inline: true,
+                  items: [
+                    _money(copy.dealAmount, d.listing.dealAmountCents),
+                    _money(
+                      InvestorStrings().infoExpectedProceeds,
+                      d.listing.expectedSaleCents,
+                    ),
+                    _money(InvestorStrings().infoExpectedMargin, margin),
+                  ],
+                ),
+              ],
             ),
-            _money(
-              InvestorStrings().infoExpectedMargin,
-              (BigInt.parse(d.listing.expectedSaleCents) -
-                      BigInt.parse(d.listing.fundingTargetCents))
-                  .toString(),
-            ),
-          ],
+          ),
         ),
         InvestorReadView(
           bloc: c.watch<FinancialScope>().fundingAllocation(widget.listingId),
-          builder: (allocation) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Divider(height: 1),
-              ShehnatMetricGroup(
-                inline: true,
-                items: [
+          builder: (allocation) => Material(
+            color: t.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(ShehnatRadius.card),
+              side: BorderSide(color: t.line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShehnatSpace.space1,
+                children: [
+                  ShehnatMetricGroup(
+                    inline: true,
+                    items: [
+                      if (allocation.depositWaived)
+                        _money(
+                          InvestorStrings().infoTreasuryStandIn,
+                          allocation.treasuryStandInCents!,
+                        )
+                      else
+                        _money(
+                          copy.brokerDepositShare(
+                            shownQuantity(d.listing.managerCapitalPct),
+                          ),
+                          allocation.progress.managerDepositCents,
+                        ),
+                    ],
+                  ),
                   if (allocation.depositWaived)
-                    _money(
-                      InvestorStrings().infoTreasuryStandIn,
-                      allocation.treasuryStandInCents!,
-                    )
-                  else
-                    _money(
-                      copy.brokerDepositShare(
-                        shownQuantity(d.listing.managerCapitalPct),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: t.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(
+                          ShehnatRadius.control,
+                        ),
                       ),
-                      allocation.progress.managerDepositCents,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 18,
+                              color: t.primary,
+                            ),
+                            Expanded(
+                              child: Text(
+                                copy.brokerDepositRequirementWaived,
+                                style: text.bodySmall?.copyWith(
+                                  color: t.ink,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                 ],
               ),
-              if (allocation.depositWaived)
-                Text(copy.brokerDepositRequirementWaived),
-            ],
+            ),
           ),
         ),
         if (d.listing.shareholder.isShareholderListing)
@@ -426,7 +497,35 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
 
   Widget _calculator(BuildContext c, ListingDetail d, InvestorStrings copy) {
     if (!ShipmentDetailPage._open(d)) {
-      return Text(ShipmentDetailPage._fundingReason(d, copy));
+      final t = ShehnatTokens.of(c);
+      final text = Theme.of(c).textTheme;
+      return Material(
+        color: t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ShehnatRadius.card),
+          side: BorderSide(color: t.line),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: ShehnatSpace.space1,
+            children: [
+              const InvestorHeroArt(InvestorIllustration.calculator, size: 56),
+              Text(
+                copy.calculatorTitle,
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                ShipmentDetailPage._fundingReason(d, copy),
+                style: text.bodyMedium?.copyWith(color: t.inkMuted),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
     }
     return InvestorReadView(
       bloc: c.watch<FinancialScope>().fundingAllocation(widget.listingId),

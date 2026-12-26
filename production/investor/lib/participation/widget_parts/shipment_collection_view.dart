@@ -17,49 +17,72 @@ class ShipmentCollectionView extends StatelessWidget {
     if (value == null) {
       return Text(InvestorStrings.of(context).collectionInformationUnavailable);
     }
+    final t = ShehnatTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final copy = InvestorStrings.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: ShehnatSpace.space1,
       children: [
-        const SizedBox(height: 12),
-        Text(InvestorStrings.of(context).collectionStatus(value.label)),
-        Text(
-          InvestorStrings.of(context).collectionClosed(
-            value.closed
-                ? InvestorStrings.of(context).yes
-                : InvestorStrings.of(context).no,
+        const SizedBox(height: 4),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: t.surfaceSubtle,
+            borderRadius: BorderRadius.circular(ShehnatRadius.control),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: ShehnatSpace.space2,
+              runSpacing: 4,
+              children: [
+                Text(
+                  copy.collectionStatus(value.label),
+                  style: text.labelMedium?.copyWith(
+                    color: t.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  copy.collectionClosed(value.closed ? copy.yes : copy.no),
+                  style: text.labelMedium?.copyWith(color: t.inkMuted),
+                ),
+              ],
+            ),
           ),
         ),
         ShehnatMetricGroup(
-          minimumCellWidth: 136,
-          maxColumns: 2,
+          inline: true,
           items: [
             if (_shown(value.expectedSaleCents))
               ShehnatDisplayValue(
-                InvestorStrings.of(context).infoExpectedShipmentSale,
+                copy.infoExpectedShipmentSale,
                 usdFromCents(value.expectedSaleCents!),
                 numeric: true,
               ),
             if (_shown(value.invoiceAmountCents))
               ShehnatDisplayValue(
-                InvestorStrings.of(context).infoConfirmedShipmentInvoice,
+                copy.infoConfirmedShipmentInvoice,
                 usdFromCents(value.invoiceAmountCents!),
                 numeric: true,
               ),
             if (_shown(value.receivedCents))
               ShehnatDisplayValue(
-                InvestorStrings.of(context).infoRecordedShipmentReceipts,
+                copy.infoRecordedShipmentReceipts,
                 usdFromCents(value.receivedCents!),
                 numeric: true,
               ),
             if (_shown(value.approvedShortfallCents))
               ShehnatDisplayValue(
-                InvestorStrings.of(context).infoApprovedShipmentShortfall,
+                copy.infoApprovedShipmentShortfall,
                 usdFromCents(value.approvedShortfallCents!),
                 numeric: true,
               ),
             if (_shown(value.outstandingCents))
               ShehnatDisplayValue(
-                InvestorStrings.of(context).infoOutstandingShipmentCollection,
+                copy.infoOutstandingShipmentCollection,
                 usdFromCents(value.outstandingCents!),
                 numeric: true,
               ),

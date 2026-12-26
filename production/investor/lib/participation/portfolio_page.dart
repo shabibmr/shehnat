@@ -63,11 +63,10 @@ class PortfolioPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 if (items.isEmpty && !json.hasMore)
                   ShehnatEmptyState(
-                    illustration: ShehnatArt.portfolio,
+                    illustration: ShehnatArt.shipment,
                     title: InvestorStrings.of(c).noContributionsYet,
                     action: ShehnatButton(
                       label: InvestorStrings.of(c).exploreOpportunities,
-                      illustration: ShehnatArt.shipment,
                       onPressed: () => c.go('/shipments'),
                     ),
                   )

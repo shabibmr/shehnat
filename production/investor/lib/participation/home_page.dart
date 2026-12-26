@@ -83,7 +83,7 @@ class _HomePageState extends State<HomePage> {
           }
         }
       },
-      child: _underLogo(c, LayoutBuilder(
+      child: LayoutBuilder(
         builder: (context, bounds) {
           final account = <Widget>[
             HomeWalletOverview(
@@ -141,26 +141,7 @@ class _HomePageState extends State<HomePage> {
             ],
           );
         },
-      )),
-    );
-  }
-
-  Widget _underLogo(BuildContext context, Widget page) {
-    Widget logo = Image.asset(
-      'assets/images/logo.png',
-      package: 'shehnat_ui',
-      width: 140,
-      height: 140,
-      semanticLabel: 'Shehnat Halal Investments',
-    );
-    // The lockup is dark green, so a dark page needs a light plate under it.
-    if (Theme.of(context).brightness == Brightness.dark) {
-      logo = ColoredBox(color: Colors.white, child: logo);
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: ShehnatSpace.space1,
-      children: [Center(child: logo), page],
+      ),
     );
   }
 }

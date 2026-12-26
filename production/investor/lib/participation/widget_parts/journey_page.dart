@@ -60,6 +60,7 @@ class JourneyPage extends StatelessWidget {
           ? ShehnatSpace.space4
           : null,
       title: header ?? Semantics(header: true, child: Text(title)),
+      actionsPadding: const EdgeInsetsDirectional.only(end: ShehnatSpace.space1),
       actions: [
         if (refresh != null && !pullToRefresh)
           IconButton(

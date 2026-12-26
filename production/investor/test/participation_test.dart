@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shehnat_ui/shehnat_ui.dart';
 
 import 'information_assertions.dart';
 
@@ -158,6 +159,10 @@ void main() {
       expect(
         find.text('No matching holdings in the loaded records.'),
         findsOneWidget,
+      );
+      expect(
+        tester.widget<ShehnatEmptyState>(find.byType(ShehnatEmptyState)).illustration,
+        ShehnatArt.shipment,
       );
       expect(holdingRows(), findsNothing);
       expect(find.text('Net invested'), findsOneWidget);
