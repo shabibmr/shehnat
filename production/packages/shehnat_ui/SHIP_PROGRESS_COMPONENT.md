@@ -28,10 +28,22 @@ From production/investor, debug preview:
 `flutter run -t tool/ship_progress_gallery.dart`.
 Focused test: `flutter test test/shehnat_ship_progress_indicator_test.dart`.
 
-The local executor does not contain Flutter/Dart. These tests are authored,
-not executed or claimed passed. Hosted mandatory checks are not bypassed.
-Request exact-head strict analyzer, unit/widget tests, shared consumer
-compatibility and applicable native/web gates in accordance with CI Policy V2.
-Review the animation on small/wide screens, dark/mint/light, large text,
-RTL, screen readers and real hardware before first adoption. No route,
-Home, Demo, financial logic, dependency, CI, staging, or service changes.
+### Gallery walkthrough
+
+1. Select **0%**, **41.05%**, or **100%**, or scrub the slider. At 41.05%,
+   the two wave layers, wake and ship animate while the value stays fixed.
+   Select **75%** to see the ship pull the water forward. At **100%**, it
+   settles at the destination. **Missing**, **Below range**, and **Above range** show Unavailable.
+2. Watch the indeterminate ship carry a short segment back and forth without
+   a percentage. Try the compact size, Mint theme, and Arabic RTL controls.
+3. Hide the indicator labels, then disable widget animation, pause the
+   indicator tickers, or simulate reduced motion. Static indicators still
+   show their labels. The reduced-motion switch also accepts the platform
+   setting regardless of the switch position.
+4. Type into the text field and press the test action. Start loading to
+   replace the interactive content with an animated indicator. Finish loading
+   to see the same text and action count. Repeat with reduced motion or
+   widget animation disabled to see the immediate swap.
+
+Review on small and wide screens, with large text, RTL, screen readers, and
+real hardware before first adoption.
