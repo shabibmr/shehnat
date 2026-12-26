@@ -100,13 +100,15 @@ void main(){
     expect(inCard(find.text('60%')), findsOneWidget);
     expect(inCard(find.text('45 days')), findsOneWidget);
     expect(inCard(find.text(r'Funded: $200/$1,000')), findsOneWidget);
-    // The goods, and the ship on the route: never the same picture twice.
     expect(
-      tester
-          .widgetList<InvestorHeroArt>(inCard(find.byType(InvestorHeroArt)))
-          .map((art) => art.illustration),
-      [InvestorIllustration.goods, InvestorIllustration.ship],
+      tester.widget<InvestorHeroArt>(inCard(find.byType(InvestorHeroArt)))
+          .illustration,
+      InvestorIllustration.goods,
     );
+    final ship = tester.widget<ShehnatShipProgressIndicator>(
+      inCard(find.byType(ShehnatShipProgressIndicator)),
+    );
+    expect(ship.basisPoints, 2000);
     for (final removed in [
       'Capital is at risk.',
       'Minimum contribution',
