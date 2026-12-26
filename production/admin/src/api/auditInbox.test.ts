@@ -1,5 +1,5 @@
 import {afterEach,describe,it,expect,vi} from 'vitest';
-import {decodeAuditPage,decodeInbox,decodeAuditExport,auditExport,markNotificationRead} from './auditInbox';
+import {decodeAuditPage,decodeInbox,decodeAuditExport,auditPage,auditExport,notificationPage,markNotificationRead} from './auditInbox';
 import {invalidateApiSession,setTokenProvider} from './client';
 afterEach(()=>{vi.unstubAllGlobals();setTokenProvider(async()=>null);invalidateApiSession();});
 const id='01900000-0000-7000-8000-000000000001',date='2026-12-11T12:00:00.123456Z';
@@ -51,5 +51,40 @@ describe('audit and notification command boundaries',()=>{
   await expect(markNotificationRead(id)).rejects.toThrow('Invalid audit or notification response');
   await expect(markNotificationRead(id)).rejects.toMatchObject({status:404,code:'not_found'});
   expect(fetchMock).toHaveBeenCalledTimes(2);
+ });
+});
+
+describe('audit and inbox response scope',()=>{
+ const entity='abcdef00-0000-7000-8000-000000000002';
+ const filters={action:'audit.export',entityType:'audit_log',entityId:entity.toUpperCase(),from:'2026-12-11T00:00:00Z',to:'2026-12-12T00:00:00Z'};
+ const row={id,actor_id:null,actor_kind:'system',action:filters.action,entity_type:filters.entityType,entity_id:entity,created_at:date};
+ const invalidRows=[
+  {...row,action:'audit.other'},{...row,entity_type:'other'},{...row,entity_id:null},{...row,entity_id:id},
+  {...row,created_at:'2026-12-10T23:59:59.999999Z'},{...row,created_at:filters.to},
+  {...row,actor_kind:'unknown'},{...row,actor_kind:'user'},{...row,actor_id:id},
+ ];
+ it('accepts exact scope including inclusive start and matching uppercase UUID filter',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({items:[{...row,created_at:filters.from}],hasMore:false,nextCursor:null})));
+  expect((await auditPage(filters,null)).items).toHaveLength(1);
+ });
+ it.each(invalidRows)('rejects an invalid or out-of-scope search row %#',async bad=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({items:[bad],hasMore:false,nextCursor:null})));
+  await expect(auditPage(filters,null)).rejects.toThrow('Invalid audit or notification response');
+ });
+ it.each(invalidRows)('rejects an invalid or out-of-scope export row %#',async bad=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({exportId:id,exportedAt:date,count:1,items:[bad]})));
+  await expect(auditExport(filters,'Synthetic review')).rejects.toThrow('Invalid audit or notification response');
+ });
+ it('accepts a matching user audit export and preserves microseconds',async()=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({exportId:id,exportedAt:date,count:1,items:[{...row,actor_kind:'user',actor_id:id}]})));
+  expect((await auditExport(filters,'Synthetic review')).items[0]?.created_at).toBe(date);
+ });
+ it('rejects a read row in an unread-only response and the cursor itself in a next page',async()=>{
+  const read={id,created_at:date,delivered_at:date,read_at:date,kind:'generic'};
+  const fetchMock=vi.fn(async()=>Response.json({items:[read],nextCursor:null,unreadCount:'0'}));
+  vi.stubGlobal('fetch',fetchMock);
+  await expect(notificationPage(true,null)).rejects.toThrow('Invalid audit or notification response');
+  await expect(notificationPage(false,id)).rejects.toThrow('Invalid audit or notification response');
+  expect((await notificationPage(false,null)).items).toHaveLength(1);
  });
 });

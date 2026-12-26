@@ -19,25 +19,29 @@ function broker(v:unknown){
 export type Broker=ReturnType<typeof broker>;
 // A fresh directory row must match the exact reviewed record, not merely its ID.
 export function sameBrokerSnapshot(reviewed:Broker,current:Broker|undefined):boolean{
- return !!current&&current.id===reviewed.id&&current.profileVersion===reviewed.profileVersion&&current.roleVersion===reviewed.roleVersion&&current.status===reviewed.status&&current.limit===reviewed.limit;
+ return !!current&&current.id===reviewed.id&&current.profileVersion===reviewed.profileVersion&&current.roleVersion===reviewed.roleVersion&&current.status===reviewed.status&&current.limit===reviewed.limit&&current.name===reviewed.name;
 }
 function history(v:unknown){
  if(!record(v)||!uuid(v.id)||!uuid(v.actor_id)||typeof v.created_at!=='string'||!Number.isFinite(Date.parse(v.created_at))||!(v.previous_cents===null||cents(v.previous_cents))||!cents(v.new_cents)||!(v.profile_version===null||version(v.profile_version))||!nullableText(v.reason)||!(v.kind==='initial_approval'||v.kind==='amendment')||!(v.exposure_source===null||v.exposure_source==='default'||v.exposure_source==='owner_override'))return invalid();
  if(v.kind==='initial_approval'&&(v.previous_cents!==null||v.profile_version!==null)||v.kind==='amendment'&&(v.profile_version===null||v.reason===null||v.exposure_source!==null))return invalid();
  return {id:v.id,actorId:v.actor_id,createdAt:v.created_at,previous:v.previous_cents,next:v.new_cents,profileVersion:v.profile_version,reason:v.reason,kind:v.kind,source:v.exposure_source};
 }
-function page<T extends {id:string}>(v:unknown,decode:(item:unknown)=>T){
+function page<T extends {id:string}>(v:unknown,decode:(item:unknown)=>T,cursor:string|null,direction:'asc'|'desc'){
  if(!record(v)||!Array.isArray(v.items)||v.items.length>100||typeof v.hasMore!=='boolean'||!(v.nextCursor===null||uuid(v.nextCursor)))return invalid();
  const items=v.items.map(decode);
- if(v.hasMore!==(v.nextCursor!==null)||new Set(items.map(i=>i.id)).size!==items.length||(v.nextCursor!==null&&items.at(-1)?.id!==v.nextCursor))return invalid();
+ // Migration 076: directory uses ascending party UUID, history descending
+ // audit UUID. Enforce the exclusive cursor and strict order, including case.
+ let previous=cursor?.toLowerCase()??null;
+ for(const item of items){const current=item.id.toLowerCase();if(previous!==null&&(direction==='asc'?current<=previous:current>=previous))return invalid();previous=current;}
+ if(v.hasMore!==(v.nextCursor!==null)||(v.nextCursor!==null&&items.at(-1)?.id.toLowerCase()!==v.nextCursor.toLowerCase()))return invalid();
  return {items,hasMore:v.hasMore,nextCursor:v.nextCursor};
 }
-export const decodeBrokers=(v:unknown)=>page(v,broker);
-export const decodeExposureHistory=(v:unknown)=>page(v,history);
+export const decodeBrokers=(v:unknown,cursor:string|null=null)=>page(v,broker,cursor,'asc');
+export const decodeExposureHistory=(v:unknown,cursor:string|null=null)=>page(v,history,cursor,'desc');
 function url(path:string,cursor:string|null){const q=new URLSearchParams({limit:'100'});if(cursor)q.set('cursor',cursor);return path+'?'+q;}
 const root='/api/v1/staff/deal-brokers';
-export async function dealBrokers(cursor:string|null){return decodeBrokers(await request<unknown>('GET',url(root,cursor)));}
-export async function exposureHistory(id:string,cursor:string|null){return decodeExposureHistory(await request<unknown>('GET',url(root+'/'+encodeURIComponent(id)+'/exposure-history',cursor)));}
+export async function dealBrokers(cursor:string|null){return decodeBrokers(await request<unknown>('GET',url(root,cursor)),cursor);}
+export async function exposureHistory(id:string,cursor:string|null){return decodeExposureHistory(await request<unknown>('GET',url(root+'/'+encodeURIComponent(id)+'/exposure-history',cursor)),cursor);}
 export async function changeExposure(broker:Broker,amount:string,reason:string):Promise<ExposureResponse>{
  const body:ExposureBody={profileVersion:broker.profileVersion,roleVersion:broker.roleVersion,exposureLimitCents:amount,reason};
  const v=await request<unknown>('PATCH',root+'/'+encodeURIComponent(broker.id)+'/exposure',body);
