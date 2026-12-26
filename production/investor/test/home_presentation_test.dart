@@ -330,7 +330,7 @@ void main(){
   });
   testWidgets('Home greets the investor and hides an empty action panel',(tester)async{
     await start(tester,InvestorFixture());
-    expect(find.text('SHEHNAT'),findsOneWidget);
+    expect(find.text('SHEHNAT'),findsNothing);
     expect(find.text('Overview'),findsNothing);
     expect(find.text('Welcome back'),findsNothing);
     expect(find.textContaining('Hi, '),findsOneWidget);
