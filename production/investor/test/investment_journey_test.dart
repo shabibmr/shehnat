@@ -30,7 +30,17 @@ void main() {
     router.go(_invest);
     await tester.pumpAndSettle();
     expect(find.text('Step 1 of 3 · Choose your amount'), findsOneWidget);
+    expect(find.textContaining('You may fund the exact remainder'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
+    final portfolioArt = tester
+        .widgetList<ShehnatIllustration>(
+          find.descendant(
+            of: find.byKey(const Key('screen-SHP-11')),
+            matching: find.byType(ShehnatIllustration),
+          ),
+        )
+        .where((widget) => widget.art == ShehnatArt.portfolio);
+    expect(portfolioArt, isEmpty);
     await capture(tester, 'invest-1-amount');
 
     await _enter(tester, '50.00');

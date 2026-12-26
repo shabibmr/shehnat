@@ -18,6 +18,7 @@ import 'package:shehnat_investor/features/profile/presentation/profile_name.dart
 import 'package:shehnat_investor/features/profile/presentation/profile_row.dart';
 import 'package:shehnat_investor/participation/journey_page.dart';
 export 'package:shehnat_investor/features/activity/presentation/activity_page.dart';
+export 'package:shehnat_investor/features/settings/presentation/settings_page.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -247,6 +248,10 @@ class ProfilePage extends StatelessWidget {
                   ProfileRow(
                     label: copy.notifications,
                     onTap: () => context.push('/profile/notifications'),
+                  ),
+                  ProfileRow(
+                    label: copy.screenTitle('PROF-05'),
+                    onTap: () => context.push('/profile/settings'),
                   ),
                 ],
               ),

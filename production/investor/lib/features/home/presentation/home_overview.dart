@@ -175,57 +175,84 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
                           constraints.maxWidth >= 240 &&
                           MediaQuery.textScalerOf(context).scale(16) <= 24;
                       final balance = usdFromCents(w.walletBalanceCents);
-                      return Row(
-                        spacing: ShehnatSpace.space1,
-                        children: [
-                          Expanded(
-                            // The same height either way, so hiding the
-                            // balance does not move the card.
-                            child: SizedBox(
-                              height: 68,
-                              child: hidden
-                                  ? Semantics(
-                                      key: const Key('home-wallet-hidden'),
-                                      container: true,
-                                      label: copy.homeWalletHidden,
-                                    )
-                                  : Semantics(
-                                      container: true,
-                                      label: copy.availableBalance(balance),
-                                      excludeSemantics: true,
-                                      child: ShehnatFitText(
-                                        balance,
-                                        style: text.displaySmall?.copyWith(
-                                          fontSize: 56,
-                                          height: 1.2,
-                                          fontWeight: FontWeight.w700,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                      // Cream sets the green wallet off the green card.
+                      const art = DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xFFF6F0DF),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.all(ShehnatSpace.space1),
+                          child: InvestorDecorativeMotion(
+                            child: InvestorHeroArt(
+                              InvestorIllustration.wallet,
+                              key: Key('home-wallet-art'),
+                              size: 96,
+                            ),
+                          ),
+                        ),
+                      );
+                      return SizedBox(
+                        // The same height either way, so hiding the balance
+                        // does not move the card.
+                        height: showArt ? 112 : 68,
+                        child: Stack(
+                          children: [
+                            if (hidden)
+                              Semantics(
+                                key: const Key('home-wallet-hidden'),
+                                container: true,
+                                label: copy.homeWalletHidden,
+                                child: const SizedBox.expand(),
+                              )
+                            else
+                              Row(
+                                spacing: ShehnatSpace.space1,
+                                children: [
+                                  Expanded(
+                                    child: Center(
+                                      child: SizedBox(
+                                        height: 68,
+                                        width: double.infinity,
+                                        child: Semantics(
+                                          container: true,
+                                          label: copy.availableBalance(balance),
+                                          excludeSemantics: true,
+                                          child: ShehnatFitText(
+                                            balance,
+                                            style: text.displaySmall?.copyWith(
+                                              fontSize: 56,
+                                              height: 1.2,
+                                              fontWeight: FontWeight.w700,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
-                            ),
-                          ),
-                          if (showArt)
-                            // Cream sets the green wallet off the green card.
-                            const DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Color(0xFFF6F0DF),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.all(ShehnatSpace.space1),
-                                child: InvestorDecorativeMotion(
-                                  child: InvestorHeroArt(
-                                    InvestorIllustration.wallet,
-                                    key: Key('home-wallet-art'),
-                                    size: 96,
                                   ),
+                                  if (showArt)
+                                    const SizedBox(width: 112, height: 112),
+                                ],
+                              ),
+                            if (showArt)
+                              Positioned.fill(
+                                child: AnimatedAlign(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: hidden
+                                      ? Alignment.center
+                                      : AlignmentDirectional.centerEnd,
+                                  child: art,
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                   ),

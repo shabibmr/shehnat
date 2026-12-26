@@ -24,6 +24,7 @@ import 'package:shehnat_investor/widgets/trade_art.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/settings/presentation/investor_preferences_cubit.dart';
 
 
 import 'data.dart'
@@ -40,6 +41,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   FinancialScope? _privacyScope;
+  bool? _lastDefaultHide;
   bool _hideAmounts = false;
 
   @override
@@ -52,9 +54,13 @@ class _HomePageState extends State<HomePage> {
     }
     final scope = c.watch<FinancialScope>();
     if (scope.isClosed) return const SizedBox.shrink();
-    if (!identical(_privacyScope, scope)) {
+    final defaultHide =
+        c.watch<InvestorPreferencesCubit?>()?.state.hideBalanceByDefault ??
+        false;
+    if (!identical(_privacyScope, scope) || _lastDefaultHide != defaultHide) {
       _privacyScope = scope;
-      _hideAmounts = false;
+      _lastDefaultHide = defaultHide;
+      _hideAmounts = defaultHide;
     }
     final access = c.watch<AccessBloc>().state;
     final knownUnverified =

@@ -47,11 +47,19 @@ void main(){
     final artAt = tester.getRect(art);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(tester.getRect(art), artAt);
+    final hiddenArt = tester.getRect(art);
+    expect(
+      (tester.getCenter(art).dx - tester.getCenter(panel).dx).abs(),
+      lessThan(2),
+    );
+    expect(hiddenArt.top, artAt.top);
     // Nothing is written in its place; only screen readers are told.
     expect(find.descendant(of: panel, matching: find.textContaining('hidden')), findsNothing);
     expect(find.descendant(of: panel, matching: find.textContaining(r'$')), findsNothing);
     expect(find.bySemanticsLabel('Balance hidden.'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(art), artAt);
     expect(fixture.postedKeys, isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -360,6 +368,43 @@ void main(){
   testWidgets('Home shows account actions while verification is unfinished',(tester)async{
     await start(tester,InvestorFixture(verified:false));
     expect(find.text('Account actions',skipOffstage:false),findsOneWidget);
+  });
+  testWidgets('Account Settings toggles theme and default balance privacy', (tester) async {
+    final router = await start(tester, InvestorFixture());
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    final settingsRow = find.text('Settings');
+    await reveal(tester, settingsRow);
+    await tester.tap(settingsRow);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('screen-PROF-05')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-theme-dark')));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byKey(const Key('screen-PROF-05')))).brightness,
+      Brightness.dark,
+    );
+    await tester.tap(find.byKey(const Key('settings-theme-light')));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byKey(const Key('screen-PROF-05')))).brightness,
+      Brightness.light,
+    );
+    await tester.tap(find.byKey(const Key('settings-hide-balance-default')));
+    await tester.pumpAndSettle();
+    router.go('/home');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-wallet-hidden')), findsOneWidget);
+    final art = find.byKey(const Key('home-wallet-art'));
+    final panel = find.byType(HomeWalletOverview);
+    expect(
+      (tester.getCenter(art).dx - tester.getCenter(panel).dx).abs(),
+      lessThan(2),
+    );
+    router.go('/wallet');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('wallet-hidden')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
   test('recorded codes read as labels',(){
     const copy=InvestorStrings();

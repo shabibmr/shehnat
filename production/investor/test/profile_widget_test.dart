@@ -97,6 +97,7 @@ void main(){
     for(final (label,screen) in [
       (copy.bankAccounts,'WAL-04'),(copy.myDocuments,'PROF-DOCS'),(copy.kycDocuments,'REG-04'),
       ('Identity verification: Approved','REG-12'),('Equity','EQ-01'),('Activity','PROF-04'),
+      ('Settings','PROF-05'),
     ]){
       final router=await start(tester,InvestorFixture()..equityEligible=true);
       router.go('/profile');await tester.pumpAndSettle();

@@ -25,7 +25,7 @@ void main() {
   ];
 
   test('IR-03.06 session and registration decisions cover every live route', () {
-    expect(routes.toSet(), hasLength(22));
+    expect(routes.toSet(), hasLength(23));
     for (final path in routes) {
       for (final landing in ['/welcome', '/login']) {
         for (final session in [

@@ -189,6 +189,10 @@ GoRouter createInvestorRouter({
                   builder: (context, state) => const ActivityPage(),
                 ),
                 GoRoute(
+                  path: 'settings',
+                  builder: (context, state) => const SettingsPage(),
+                ),
+                GoRoute(
                   path: 'notifications',
                   builder: (context, state) => const NotificationsPage(),
                 ),

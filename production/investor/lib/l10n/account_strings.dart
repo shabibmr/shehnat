@@ -354,4 +354,12 @@ mixin AccountStrings {
   String get investmentAgreements => 'Investment agreements';
   String get investmentAgreementsMissing =>
       'Separate agreement files are not available in the app yet. The terms you accepted are listed under recorded acceptance receipts.';
+  String get settingsAppearance => 'Appearance';
+  String get settingsThemeMode => 'Theme';
+  String get settingsThemeLight => 'Light';
+  String get settingsThemeDark => 'Dark';
+  String get settingsPrivacy => 'Privacy';
+  String get settingsHideBalanceByDefault => 'Hide balance by default';
+  String get settingsHideBalanceDescription =>
+      'Mask wallet and Home balances when you open the app.';
 }

@@ -8,6 +8,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/settings/presentation/investor_preferences_cubit.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
@@ -25,12 +26,23 @@ class WalletSummaryHeader extends StatefulWidget {
 }
 
 class _WalletSummaryHeaderState extends State<WalletSummaryHeader> {
+  bool? _lastDefaultHide;
   bool _hidden = false;
 
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
+    final defaultHide =
+        context
+            .watch<InvestorPreferencesCubit?>()
+            ?.state
+            .hideBalanceByDefault ??
+        false;
+    if (_lastDefaultHide != defaultHide) {
+      _lastDefaultHide = defaultHide;
+      _hidden = defaultHide;
+    }
     final access = context.watch<AccessBloc>().state;
     final auth = context.watch<AuthBloc>();
     final session = auth.state;

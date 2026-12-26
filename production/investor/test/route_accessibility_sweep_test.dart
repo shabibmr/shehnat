@@ -19,6 +19,7 @@ const routes = [
   '/profile',
   '/profile/bank-accounts',
   '/profile/activity',
+  '/profile/settings',
   '/profile/notifications',
   '/profile/equity',
 ];

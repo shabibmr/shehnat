@@ -83,6 +83,7 @@ class JourneyPage extends StatelessWidget {
         'PROF-01' ||
         'PROF-03' ||
         'PROF-04' ||
+        'PROF-05' ||
         'PROF-DOCS' ||
         'PROF-NOTIF' ||
         'REG-12' ||
