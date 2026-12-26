@@ -21,6 +21,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.showLabel = true,
     this.animate = true,
     this.shipSize = 40,
+    this.art = ShehnatArt.shipment,
   }) : indeterminate = false,
        assert(shipSize > 0 && shipSize < double.infinity);
 
@@ -30,6 +31,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.showLabel = true,
     this.animate = true,
     this.shipSize = 40,
+    this.art = ShehnatArt.shipment,
   }) : indeterminate = true,
        basisPoints = null,
        unavailableLabel = '',
@@ -42,6 +44,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
   final bool showLabel;
   final bool animate;
   final double shipSize;
+  final ShehnatArt art;
 
   @override
   State<ShehnatShipProgressIndicator> createState() =>
@@ -124,7 +127,7 @@ class _ShehnatShipProgressIndicatorState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (widget.showLabel || still)
+          if (widget.showLabel)
             Wrap(
               spacing: ShehnatSpace.space1,
               runSpacing: 4,
@@ -152,9 +155,11 @@ class _ShehnatShipProgressIndicatorState
                     ? constraints.maxWidth
                     : 240.0;
                 final shipSize = math.min(widget.shipSize, width);
+                final isShip = widget.art == ShehnatArt.shipment;
+                final containerHeight = isShip ? shipSize + 12 : shipSize + 4;
                 return SizedBox(
                   width: width,
-                  height: shipSize + 12,
+                  height: containerHeight,
                   child: TweenAnimationBuilder<double>(
                     key: ValueKey(motionDisabled),
                     tween: Tween(end: (points ?? 5000) / 10000),
@@ -162,10 +167,27 @@ class _ShehnatShipProgressIndicatorState
                         ? Duration.zero
                         : const Duration(milliseconds: 420),
                     curve: Curves.easeOutCubic,
-                    child: ShehnatIllustration(
-                      ShehnatArt.shipment,
-                      size: shipSize,
-                    ),
+                    child: isShip
+                        ? ShehnatIllustration(widget.art, size: shipSize)
+                        : SizedBox.square(
+                            dimension: shipSize,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: tokens.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFF0B5844),
+                                  width: 2,
+                                ),
+                              ),
+                              child: Center(
+                                child: ShehnatIllustration(
+                                  widget.art,
+                                  size: math.max(12.0, shipSize - 10),
+                                ),
+                              ),
+                            ),
+                          ),
                     builder: (context, progress, art) => AnimatedBuilder(
                       animation: _water,
                       child: art,
@@ -186,20 +208,21 @@ class _ShehnatShipProgressIndicatorState
                           distance,
                           phase,
                         );
-                        final bob = still
+                        final bob = still || !isShip
                             ? 0.0
                             : wave * math.min(2.0, shipSize * .06);
-                        final angle = still
+                        final angle = still || !isShip
                             ? 0.0
                             : ShehnatShipWaterPainter.slope(distance, phase) *
                                   math.pi /
                                   72;
                         final returning = widget.indeterminate && voyage >= .5;
-                        final shipBottom = 8 - shipSize * .14 - bob;
+                        final shipBottom = isShip
+                            ? 8 - shipSize * .14 - bob
+                            : (containerHeight - shipSize) / 2;
                         const hullAlignment = Alignment(0, .72);
                         final hullPivotY =
-                            shipSize +
-                            12 -
+                            containerHeight -
                             shipBottom -
                             shipSize * (1 - hullAlignment.y) / 2;
                         final waveColor =
@@ -219,6 +242,7 @@ class _ShehnatShipProgressIndicatorState
                           fillColor: const Color(0xFF0B5844),
                           waveColor: waveColor,
                           foreground: foreground,
+                          centerTrack: !isShip,
                           hullAngle: foreground ? angle : 0,
                           hullPivotY: foreground ? hullPivotY : 0,
                         );
@@ -231,20 +255,23 @@ class _ShehnatShipProgressIndicatorState
                               left: x - inset,
                               // The artwork's hull ends near 86% of its square.
                               bottom: shipBottom,
-                              child: Transform.rotate(
-                                alignment: hullAlignment,
-                                angle: rtl ? -angle : angle,
-                                child: Transform.flip(
-                                  flipX: rtl == returning,
-                                  child: art,
+                              child: isShip
+                                  ? Transform.rotate(
+                                      alignment: hullAlignment,
+                                      angle: rtl ? -angle : angle,
+                                      child: Transform.flip(
+                                        flipX: rtl == returning,
+                                        child: art,
+                                      ),
+                                    )
+                                  : art!,
+                            ),
+                            if (isShip)
+                              Positioned.fill(
+                                child: CustomPaint(
+                                  painter: water(foreground: true),
                                 ),
                               ),
-                            ),
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: water(foreground: true),
-                              ),
-                            ),
                           ],
                         );
                       },

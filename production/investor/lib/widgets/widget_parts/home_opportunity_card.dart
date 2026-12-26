@@ -48,32 +48,54 @@ class HomeOpportunityCard extends StatelessWidget {
         ?quantities,
       ],
     );
-    final art = InvestorHeroArt(
-      tradeIllustration(listing.name, categoryName),
-      key: ValueKey('opportunity-card-art-${listing.id}'),
-      size: largeText ? 64 : 72,
+    final art = DecoratedBox(
+      decoration: BoxDecoration(
+        color: t.primary.withValues(alpha: .1),
+        shape: BoxShape.circle,
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(largeText ? 6 : 8),
+        child: InvestorHeroArt(
+          tradeIllustration(listing.name, categoryName),
+          key: ValueKey('opportunity-card-art-${listing.id}'),
+          size: largeText ? 56 : 72,
+        ),
+      ),
     );
     final share = shownQuantity(listing.investorProfitPct);
     final terms = Column(
       crossAxisAlignment: largeText
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.end,
+      spacing: 4,
       children: [
         Semantics(
           label: '$share% ${copy.overviewProfitShare}',
           excludeSemantics: true,
-          child: ShehnatFitText(
-            '$share%',
-            style: text.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
               color: t.primary,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: ShehnatFitText(
+                '$share%',
+                style: text.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: t.onPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
           ),
         ),
         Text(
           copy.cycleDaysValue('${listing.cycleDays}'),
-          style: text.bodyLarge?.copyWith(color: t.inkMuted),
+          style: text.bodyMedium?.copyWith(
+            color: t.inkMuted,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ],
     );
@@ -101,20 +123,22 @@ class HomeOpportunityCard extends StatelessWidget {
             return ShehnatShipProgressIndicator(
               basisPoints: points,
               showLabel: false,
+              art: ShehnatArt.addFunds,
               label: copy.fundingProgressRoundedDown,
               unavailableLabel: copy.fundingProgressUnavailable,
             );
           },
         );
+    final daysToStart = listing.daysToStart(DateTime.now());
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
         boxShadow: [
           BoxShadow(
-            color: t.ink.withValues(alpha: .1),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+            color: t.ink.withValues(alpha: .06),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -156,6 +180,7 @@ class HomeOpportunityCard extends StatelessWidget {
                   ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 6,
                   children: [
                     if (origin != null && destination != null)
                       OpportunityJourney(
@@ -170,6 +195,44 @@ class HomeOpportunityCard extends StatelessWidget {
                       ),
                       progress,
                     ],
+                    BlocBuilder<
+                      ReadBloc<CurrentFundingAllocation>,
+                      ReadState<CurrentFundingAllocation>
+                    >(
+                      bloc: funding,
+                      builder: (context, state) {
+                        final textValue = switch (state) {
+                          ReadReady(:final value) => () {
+                            final base = copy.fundedOfDeal(
+                              usd(value.progress.raisedCents),
+                              usd(listing.dealAmountCents),
+                            );
+                            final points = fundingBasisPoints(
+                              value.progress.raisedCents,
+                              value.progress.targetCents,
+                            );
+                            if (points == null) return base;
+                            final pct = points % 100 == 0
+                                ? '${points ~/ 100}%'
+                                : '${points ~/ 100}.${(points % 100).toString().padLeft(2, '0')}%';
+                            return '$base ($pct)';
+                          }(),
+                          // The deal amount is never hidden.
+                          _ => copy.dealAmountShort(
+                            usd(listing.dealAmountCents),
+                          ),
+                        };
+                        return Text(
+                          textValue,
+                          textAlign: TextAlign.center,
+                          style: text.bodyMedium?.copyWith(
+                            color: t.inkMuted,
+                            fontWeight: FontWeight.w500,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        );
+                      },
+                    ),
                     InvestorReadView(
                       quietForKyc: true,
                       bloc: funding,
@@ -207,44 +270,39 @@ class HomeOpportunityCard extends StatelessWidget {
                   Text(copy.shareholderListing2, style: text.bodyLarge),
                 if (listing.shareholder.depositWaived)
                   Text(copy.depositWaived2, style: text.bodyLarge),
+                Divider(height: 1, color: t.line),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   spacing: 12,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: ShehnatSpace.space1 / 2,
-                        children: [
-                          BlocBuilder<
-                            ReadBloc<CurrentFundingAllocation>,
-                            ReadState<CurrentFundingAllocation>
-                          >(
-                            bloc: funding,
-                            builder: (context, state) => Text(switch (state) {
-                              ReadReady(:final value) => copy.fundedOfDeal(
-                                usd(value.progress.raisedCents),
-                                usd(listing.dealAmountCents),
-                              ),
-                              // The deal amount is never hidden.
-                              _ => copy.dealAmountShort(
-                                usd(listing.dealAmountCents),
-                              ),
-                            }, style: text.titleMedium),
+                    if (daysToStart != null)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: t.primary.withValues(alpha: .08),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
                           ),
-                          if (listing.daysToStart(DateTime.now())
-                              case final days?)
-                            Text(
-                              copy.tradeStartEta(days),
-                              semanticsLabel: copy.tradeStartsIn(days),
-                              style: text.titleMedium,
+                          child: Text(
+                            copy.tradeStartEta(daysToStart),
+                            semanticsLabel: copy.tradeStartsIn(daysToStart),
+                            style: text.labelMedium?.copyWith(
+                              color: t.primary,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
+                    const Spacer(),
                     Icon(
                       Icons.chevron_right,
-                      size: 28,
+                      size: 24,
                       color: t.primary,
                       semanticLabel: copy.viewOpportunity,
                     ),

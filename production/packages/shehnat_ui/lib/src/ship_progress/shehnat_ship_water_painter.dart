@@ -15,12 +15,13 @@ class ShehnatShipWaterPainter extends CustomPainter {
     required this.fillColor,
     required this.waveColor,
     this.foreground = false,
+    this.centerTrack = false,
     this.hullPivotY = 0,
     this.hullAngle = 0,
   });
 
   final double position, inset, phase;
-  final bool rtl, indeterminate, returning, foreground;
+  final bool rtl, indeterminate, returning, foreground, centerTrack;
   final Color trackColor, fillColor, waveColor;
 
   final double hullPivotY, hullAngle;
@@ -42,7 +43,12 @@ class ShehnatShipWaterPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final width = size.width - inset * 2;
     if (width <= 0) return;
-    final track = Rect.fromLTWH(inset, size.height - 12, width, 8);
+    final track = Rect.fromLTWH(
+      inset,
+      centerTrack ? (size.height - 8) / 2 : size.height - 12,
+      width,
+      8,
+    );
     final shipX = inset + width * position;
     canvas.save();
     if (rtl) {
@@ -168,6 +174,7 @@ class ShehnatShipWaterPainter extends CustomPainter {
       indeterminate != oldDelegate.indeterminate ||
       returning != oldDelegate.returning ||
       foreground != oldDelegate.foreground ||
+      centerTrack != oldDelegate.centerTrack ||
       hullPivotY != oldDelegate.hullPivotY ||
       hullAngle != oldDelegate.hullAngle ||
       trackColor != oldDelegate.trackColor ||

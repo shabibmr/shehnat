@@ -19,6 +19,7 @@ import 'package:flutter_bloc/flutter_bloc.dart'
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/demo/demo_controls.dart';
+import 'package:shehnat_investor/widgets/login_svg_logo.dart';
 import 'package:shehnat_investor/widgets/trade_art.dart';
 
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
@@ -153,23 +154,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _appBarLogo(BuildContext context) {
-    final logo = Image.asset(
-      'assets/images/logo.png',
-      package: 'shehnat_ui',
-      width: 88,
-      height: 88,
-      semanticLabel: 'Shehnat Halal Investments',
-    );
-    if (Theme.of(context).brightness == Brightness.dark) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Padding(padding: const EdgeInsets.all(4), child: logo),
-      );
-    }
-    return logo;
-  }
+  Widget _appBarLogo(BuildContext context) =>
+      const HorizontalSvgLogo(height: 44);
 }

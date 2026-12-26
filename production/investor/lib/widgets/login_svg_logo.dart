@@ -41,6 +41,75 @@ class _LoginSvgPainter extends CustomPainter {
   bool shouldRepaint(covariant _LoginSvgPainter oldDelegate) => false;
 }
 
+/// Horizontal lockup compiled from assets/brand/logo-horizontal.svg
+/// (2436 × 787), reusing [_logoShapes] with no SVG runtime dependency.
+class HorizontalSvgLogo extends StatelessWidget {
+  const HorizontalSvgLogo({super.key, this.height = 44});
+
+  final double height;
+
+  static const double aspectRatio = 2436 / 787;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = Semantics(
+      key: const Key('horizontal-svg-logo'),
+      image: true,
+      label: 'Shehnat Halal Investments',
+      child: SizedBox(
+        width: height * aspectRatio,
+        height: height,
+        child: const CustomPaint(painter: _HorizontalSvgPainter()),
+      ),
+    );
+    if (Theme.of(context).brightness == Brightness.dark) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: logo,
+        ),
+      );
+    }
+    return logo;
+  }
+}
+
+class _HorizontalSvgPainter extends CustomPainter {
+  const _HorizontalSvgPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 2436, size.height / 787);
+
+    // Emblem (indices 0..10)
+    canvas.save();
+    canvas.translate(-242.3, -104.3);
+    for (final (color, path) in _logoShapes.take(11)) {
+      canvas.drawPath(path, Paint()..color = color);
+    }
+    canvas.restore();
+
+    // Wordmark + tagline (indices 11..33)
+    canvas.save();
+    canvas.translate(609.52, -1220.9);
+    canvas.scale(1.6, 1.6);
+    for (final (color, path) in _logoShapes.skip(11)) {
+      canvas.drawPath(path, Paint()..color = color);
+    }
+    canvas.restore();
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _HorizontalSvgPainter oldDelegate) => false;
+}
+
 final List<(Color, Path)> _logoShapes = [
   (
     const Color(0xFFB39047),

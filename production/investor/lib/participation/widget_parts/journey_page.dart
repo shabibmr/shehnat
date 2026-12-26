@@ -19,7 +19,8 @@ class JourneyPage extends StatelessWidget {
   final Widget? header;
 
   /// Optional logo at the leading end that overflows the bottom of the app bar.
-  /// The [header] is then pushed to the trailing side.
+  /// The [header] is then pushed to the trailing side. The content starts right
+  /// under the bar, so its first row must keep clear of the logo.
   final Widget? appBarLogo;
 
   /// Deep-emerald app bar for the two showcase screens.
@@ -60,14 +61,13 @@ class JourneyPage extends StatelessWidget {
             )
           : null,
       // Lines the heading up with the page content on wide screens.
-      titleSpacing: header != null && MediaQuery.sizeOf(c).width >= 840
+      titleSpacing: (header != null || appBarLogo != null) &&
+              MediaQuery.sizeOf(c).width >= 840
           ? ShehnatSpace.space4
           : null,
-      centerTitle: header == null ? null : false,
+      centerTitle: (header == null && appBarLogo == null) ? null : false,
       title: header == null
-          ? appBarLogo == null
-              ? Semantics(header: true, child: Text(title))
-              : null
+          ? appBarLogo ?? Semantics(header: true, child: Text(title))
           : appBarLogo == null
           ? header
           : Padding(
@@ -86,10 +86,11 @@ class JourneyPage extends StatelessWidget {
         ...actions,
       ],
     );
-    final overflowHeight = appBarLogo == null ? 0.0 : 28.0;
+    final inlineLogo = appBarLogo != null && header == null;
+    final overflowHeight = appBarLogo == null || inlineLogo ? 0.0 : 28.0;
     return Scaffold(
       key: Key('screen-$id'),
-      appBar: appBarLogo == null
+      appBar: appBarLogo == null || inlineLogo
           ? appBar
           : PreferredSize(
               preferredSize: appBar.preferredSize,
@@ -107,6 +108,7 @@ class JourneyPage extends StatelessWidget {
             ),
       body: _refreshable(InvestorContent(
         storageKey: ValueKey('$id:$title'),
+        topPadding: appBarLogo != null && header == null ? 0 : null,
         layout: switch (id) {
           'DASH-01' ||
           'SHP-01' ||
@@ -134,7 +136,6 @@ class JourneyPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (appBarLogo != null) SizedBox(height: overflowHeight),
             if (illustration != null) ...[
               Align(
                 alignment: AlignmentDirectional.centerStart,

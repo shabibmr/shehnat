@@ -92,7 +92,7 @@ mixin CommonStrings {
       'Invested reference: $value';
   String walletDebitUsd(String value) => 'Wallet debit · ${signedDollars(value)}';
   String collectionStatus(String value) => 'Collection status · $value';
-  String get exploreOpportunities => 'Explore opportunities';
+  String get exploreOpportunities => 'Explore Opportunities';
   String stage(String value) => 'Stage $value';
   String get pdfAndImages => 'PDF and images';
   String get addFunds => 'Add funds';

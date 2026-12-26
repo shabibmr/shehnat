@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import 'package:shehnat_investor/widgets/login_svg_logo.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/widgets/opportunity_card.dart';
@@ -99,7 +100,7 @@ void main(){
     expect(inCard(find.text('UAE')), findsOneWidget);
     expect(inCard(find.text('60%')), findsOneWidget);
     expect(inCard(find.text('45 days')), findsOneWidget);
-    expect(inCard(find.text(r'Funded: $200/$1,000')), findsOneWidget);
+    expect(inCard(find.text(r'Funded: $200/$1,000 (20%)')), findsOneWidget);
     expect(
       tester.widget<InvestorHeroArt>(inCard(find.byType(InvestorHeroArt)))
           .illustration,
@@ -335,17 +336,17 @@ void main(){
     expect(find.text('Welcome back'),findsNothing);
     expect(find.textContaining('Hi, '),findsOneWidget);
     expect(find.text('Account actions',skipOffstage:false),findsNothing);
-    // Shehnat logo sits at the left end and overflows the bottom edge.
-    final logoFinder = find.byWidgetPredicate((widget) {
-      return widget is Image &&
-          widget.image is AssetImage &&
-          (widget.image as AssetImage).assetName.contains('logo.png');
-    });
+    // Horizontal Shehnat logo sits cleanly inside the AppBar on the left.
+    final logoFinder = find.byType(HorizontalSvgLogo);
     expect(logoFinder, findsOneWidget);
     final appBar = find.byType(AppBar);
-    expect(tester.getTopLeft(logoFinder).dx, lessThan(16));
+    expect(tester.getTopLeft(logoFinder).dx, lessThan(24));
     final greeting = find.textContaining('Hi, ');
     final card = find.byType(HomeWalletOverview);
+    expect(
+      tester.getTopLeft(greeting).dy - tester.getBottomLeft(appBar).dy,
+      lessThan(ShehnatSpace.space1),
+    );
     expect(tester.getBottomLeft(greeting).dy, lessThan(tester.getTopLeft(card).dy));
     expect(
       tester.getTopLeft(card).dy - tester.getBottomLeft(greeting).dy,
@@ -353,7 +354,7 @@ void main(){
     );
     expect(
       tester.getBottomRight(logoFinder).dy,
-      greaterThan(tester.getBottomRight(appBar).dy),
+      lessThanOrEqualTo(tester.getBottomRight(appBar).dy),
     );
   });
   testWidgets('Home notification bell shows no unread count', (tester) async {
