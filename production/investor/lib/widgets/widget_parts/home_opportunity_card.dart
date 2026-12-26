@@ -94,9 +94,9 @@ class HomeOpportunityCard extends StatelessWidget {
             };
             // The read view below explains why there is no percentage.
             if (points == null) return Divider(height: 20, color: t.line);
-            return ShehnatFundingProgress(
+            return ShehnatShipProgressIndicator(
               basisPoints: points,
-              marker: const SailingShip(),
+              showLabel: false,
               label: copy.fundingProgressRoundedDown,
               unavailableLabel: copy.fundingProgressUnavailable,
             );
