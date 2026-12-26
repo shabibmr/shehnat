@@ -52,10 +52,12 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('calculator-return'))).data,
         r'$27,820.00');
     // Loss and profit stay side by side whichever scenario is selected.
-    for (final value in [r'$2,820.00', r'-$5,000.00', 'Profit', 'Loss']) {
+    // The expected result shows once, in the profit tile.
+    expect(find.text(r'$2,820.00'), findsOneWidget);
+    for (final value in [r'-$5,000.00', 'Loss']) {
       expect(find.text(value), findsWidgets);
     }
-    expect(find.textContaining('If sales'), findsNWidgets(2));
+    expect(find.textContaining('If sales'), findsOneWidget);
     expect(find.text(r'$20,000.00'), findsWidgets);
     await tester.ensureVisible(field);
     await tester.enterText(field, '40000.01');

@@ -237,15 +237,11 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                           expected.roi,
                           valueKey: const Key('calculator-roi'),
                         ),
-                        for (final (label, result) in [
-                          (copy.calculatorCompareExpected, expected.yourResult),
-                          (copy.calculatorCompareLoss, loss.yourResult),
-                        ])
-                          _Tile(
-                            label,
-                            _usd(result),
-                            note: copy.profitOrLossWord('$result'),
-                          ),
+                        _Tile(
+                          copy.calculatorCompareLoss,
+                          _usd(loss.yourResult),
+                          note: copy.profitOrLossWord('${loss.yourResult}'),
+                        ),
                       ]),
                     ],
                   ),
