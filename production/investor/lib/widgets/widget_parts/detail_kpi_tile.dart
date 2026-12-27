@@ -9,7 +9,11 @@ class DetailKpiTile extends StatelessWidget {
     super.key,
     this.numeric = true,
     this.side,
+    this.shrinkValue = false,
   });
+
+  /// Keeps a long amount on one line in a narrow tile.
+  final bool shrinkValue;
 
   final String label;
   final String value;
@@ -43,7 +47,7 @@ class DetailKpiTile extends StatelessWidget {
               ),
               Align(
                 alignment: side ?? AlignmentDirectional.centerEnd,
-                child: Text(
+                child: _fit(Text(
                   value,
                   textAlign: side == AlignmentDirectional.centerStart
                       ? TextAlign.start
@@ -55,7 +59,7 @@ class DetailKpiTile extends StatelessWidget {
                     fontFeatures:
                         numeric ? const [FontFeature.tabularFigures()] : null,
                   ),
-                ),
+                )),
               ),
             ],
           ),
@@ -63,4 +67,8 @@ class DetailKpiTile extends StatelessWidget {
       ),
     );
   }
+
+  Widget _fit(Widget value) => shrinkValue
+      ? FittedBox(fit: BoxFit.scaleDown, child: value)
+      : value;
 }

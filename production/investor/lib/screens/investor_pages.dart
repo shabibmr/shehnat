@@ -251,11 +251,6 @@ class ProfilePage extends StatelessWidget {
                     label: copy.kycDocuments,
                     onTap: () => context.push('/kyc'),
                   ),
-                  if (access.canAccessEquity)
-                    ProfileRow(
-                      label: copy.screenTitle('EQ-01'),
-                      onTap: () => context.push('/profile/equity'),
-                    ),
                   ProfileRow(
                     label: copy.screenTitle('PROF-04'),
                     onTap: () => context.push('/profile/activity'),

@@ -10,12 +10,8 @@ mixin InvestmentStrings on CommonStrings {
   String get holdingTabPayouts => 'Payouts';
   String get calculatorTitle => 'Investment calculator';
   String get calculatorAmount => 'Your preferred investment';
-  String get calculatorExpected => 'Expected trade';
-  String get calculatorLoss => '20% trading loss';
-  String get calculatorLossNote => 'Stress example: sales equal 80% of approved expected costs. Not a revised offer.';
   String get calculatorReturn => 'Your estimated total return';
   String get calculatorProfit => 'Your expected profit / loss';
-  String get calculatorRoi => 'Expected net ROI';
   String get calculatorCapital => '01 · Deal capital';
   String get calculatorTrade => '02 · Trade calculation';
   String get calculatorDistribution => '03 · Profit distribution';
@@ -26,7 +22,6 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorYourCapital => 'Your investment';
   String get calculatorTreasuryCapital => 'Platform contribution';
   String get calculatorSale => 'Expected sales amount';
-  String get calculatorScenarioSale => 'Scenario sales amount';
   String get calculatorCosts => 'Expected total costs';
   String get calculatorGross => 'Gross trading profit / loss';
   String get calculatorFee => 'Service charge · up to 1% of sales';
@@ -45,7 +40,7 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future amounts invested, Treasury funding, expenses and receipts may differ. Your margin covers only this new amount invested; other capital includes amounts already invested, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on each amount invested at settlement. Capital is at risk; returns are not guaranteed.';
   String get calculatorRuleNote => 'This is an estimate, not a settlement quote. Your actual return is calculated when the shipment settles.';
   String calculatorRange(String min, String max) => 'Minimum $min · Remaining eligible capital $max';
-  String calculatorCycle(int days) => 'Projected over $days days · Not annualised';
+  String calculatorCycle(int days) => 'Projected over $days days';
   String get calculatorNoBalancePromise => 'Your available wallet balance, eligibility and current terms will be checked before the amount is invested.';
   String get calculatorShareholderNote => 'Only positive Treasury profit is split under the disclosed shareholder terms. Beneficiaries are not identified in this view; no shareholder amount is added to your or the broker’s projected margin.';
   String get calculatorEnterAmount => 'Enter a preferred investment amount.';
@@ -87,6 +82,7 @@ mixin InvestmentStrings on CommonStrings {
   };
   String get noMatchingHoldings =>
       'No matching holdings in the loaded records.';
+  String get noLiveShipments => 'You Don’t have any Live Shipments!';
   String listingGroup(ListingGroup group) => switch (group) {
     ListingGroup.ongoing => 'On-going',
     ListingGroup.completed => 'Completed',

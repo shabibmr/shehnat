@@ -130,7 +130,7 @@ void main(){
     for(final (label,screen) in [
       (copy.personalDetails,'PROF-06'),
       (copy.bankAccounts,'WAL-04'),(copy.myDocuments,'PROF-DOCS'),(copy.kycDocuments,'REG-04'),
-      ('Identity verification: Approved','REG-12'),('Equity','EQ-01'),('Activity','PROF-04'),
+      ('Identity verification: Approved','REG-12'),('Activity','PROF-04'),
       ('Settings','PROF-05'),
       (copy.accountStatement,'PROF-07'),
       (copy.myTrades,'PROF-08'),
@@ -144,7 +144,7 @@ void main(){
       expect(find.byKey(Key('screen-$screen')),findsOneWidget,reason:label);
       await tester.pumpWidget(const SizedBox.shrink());
     }
-    final router=await start(tester,InvestorFixture());
+    final router=await start(tester,InvestorFixture()..equityEligible=true);
     router.go('/profile');await tester.pumpAndSettle();
     expect(find.text('Equity'),findsNothing);
     final notifications=find.text(copy.notifications);

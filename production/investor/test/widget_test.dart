@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'participation_fixtures.dart';
@@ -159,8 +160,13 @@ void main() {
     await _settle(tester);
 
     expect(find.byType(Switch), findsNothing);
-    await reveal(tester, find.text('Equity'));
-    await tester.tap(find.text('Equity'));
+    // Equity has no Account row; the screen is still reachable by address.
+    expect(find.text('Equity'), findsNothing);
+    unawaited(
+      GoRouter.of(
+        tester.element(find.byKey(const Key('screen-PROF-01'))),
+      ).push('/profile/equity'),
+    );
     await _settle(tester);
     expect(find.byKey(const Key('screen-EQ-01')), findsOneWidget);
     expect(find.text('No posted shareholder distributions'), findsOneWidget);

@@ -6,7 +6,6 @@ import 'package:shehnat_investor/features/participation/presentation/bloc/invest
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
-import 'package:shehnat_investor/widgets/shared.dart';
 
 String _usd(BigInt cents) => usdFromCents(cents.toString());
 String _compactPresetUsd(BigInt cents) {
@@ -71,13 +70,9 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
       builder: (context, state) {
         final cubit = context.read<InvestmentCalculatorCubit>();
         InvestmentProjection? p;
-        InvestmentProjection? expected;
-        InvestmentProjection? loss;
         var exceptional = false;
         try {
           p = cubit.evaluate(terms);
-          expected = cubit.evaluate(terms, lossScenario: false);
-          loss = cubit.evaluate(terms, lossScenario: true);
         } on ExceptionalProjectedLoss {
           exceptional = true;
         }
@@ -185,17 +180,44 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                       ),
                       onChanged: cubit.changeAmount,
                     ),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (final (label, cents) in presets)
-                          ChoiceChip(
-                            label: Text(label),
-                            selected: p?.investment == cents,
-                            onSelected: (_) => _select(cents),
-                          ),
-                      ],
+                    // Equal widths, in one row where every label fits.
+                    LayoutBuilder(
+                      builder: (context, bounds) {
+                        const gap = 6.0;
+                        final narrowest = MediaQuery.textScalerOf(
+                          context,
+                        ).scale(52);
+                        final columns =
+                            ((bounds.maxWidth + gap) / (narrowest + gap))
+                                .floor()
+                                .clamp(1, presets.length);
+                        final width =
+                            (bounds.maxWidth - gap * (columns - 1)) / columns;
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: 4,
+                          children: [
+                            for (final (label, cents) in presets)
+                              SizedBox(
+                                width: width,
+                                child: ChoiceChip(
+                                  label: SizedBox(
+                                    width: double.infinity,
+                                    child: Text(
+                                      label,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  labelPadding: EdgeInsets.zero,
+                                  // A tick would push the label off centre.
+                                  showCheckmark: false,
+                                  selected: p?.investment == cents,
+                                  onSelected: (_) => _select(cents),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -206,7 +228,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 message: copy.calculatorExceptional,
                 tone: ShehnatCalloutTone.attention,
               )
-            else if (expected == null || loss == null)
+            else if (p == null)
               Material(
                 color: tokens.surface,
                 shape: RoundedRectangleBorder(
@@ -230,7 +252,6 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  // Unified outcome card without nested borders or downside stress.
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 12,
@@ -252,7 +273,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                             runSpacing: 6,
                             children: [
                               Text(
-                                _usd(expected.payout),
+                                _usd(p.payout),
                                 key: const Key('calculator-return'),
                                 textDirection: TextDirection.ltr,
                                 style: text.headlineMedium?.copyWith(
@@ -278,12 +299,12 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                                     spacing: 4,
                                     children: [
                                       Text(
-                                        expected.roi,
+                                        p.roi,
                                         key: const Key('calculator-roi'),
                                         textDirection: TextDirection.ltr,
                                         style: text.labelMedium?.copyWith(
                                           fontWeight: FontWeight.w700,
-                                          color: expected.yourResult.isNegative
+                                          color: p.yourResult.isNegative
                                               ? tokens.statusNegative
                                               : tokens.statusPositive,
                                           fontFeatures: const [
@@ -295,7 +316,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                                         copy.calculatorRoiSuffix,
                                         style: text.labelMedium?.copyWith(
                                           fontWeight: FontWeight.w600,
-                                          color: expected.yourResult.isNegative
+                                          color: p.yourResult.isNegative
                                               ? tokens.statusNegative
                                               : tokens.statusPositive,
                                         ),
@@ -319,7 +340,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                       Divider(height: 1, color: tokens.line),
                       _ProfitRow(
                         label: copy.calculatorProfit,
-                        amount: expected.yourResult,
+                        amount: p.yourResult,
                       ),
                     ],
                   ),
@@ -346,42 +367,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                     ),
                   ),
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        ChoiceChip(
-                          label: Text(copy.calculatorExpected),
-                          selected: !state.lossScenario,
-                          onSelected: (_) => cubit.changeScenario(false),
-                        ),
-                        ChoiceChip(
-                          label: Text(copy.calculatorLoss),
-                          selected: state.lossScenario,
-                          onSelected: (_) => cubit.changeScenario(true),
-                        ),
-                      ],
-                    ),
-                    if (state.lossScenario)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          copy.calculatorLossNote,
-                          style: text.bodySmall?.copyWith(
-                            color: tokens.inkMuted,
-                          ),
-                        ),
-                      ),
                     if (!exceptional && p != null) ...[
-                      if (state.lossScenario)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: DetailKpiGrid(
-                            tiles: [
-                              DetailKpiTile(copy.calculatorReturn, _usd(p.payout)),
-                              DetailKpiTile(copy.calculatorRoi, p.roi),
-                            ],
-                          ),
-                        ),
                       const SizedBox(height: ShehnatSpace.space2),
                       _Breakdown(
                         title: copy.calculatorCapitalV2,
@@ -404,12 +390,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                       _Breakdown(
                         title: copy.calculatorTradeV2,
                         rows: [
-                          (
-                            state.lossScenario
-                                ? copy.calculatorScenarioSale
-                                : copy.calculatorSale,
-                            _usd(p.sale),
-                          ),
+                          (copy.calculatorSale, _usd(p.sale)),
                           (copy.calculatorDealCosts, _usd(-terms.target)),
                           (copy.calculatorServiceFeeShort, _usd(-p.fee)),
                           (copy.calculatorNetDistributable, _usd(p.net)),

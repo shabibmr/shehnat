@@ -1,9 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
-import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_ui/shehnat_ui.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start;
@@ -11,34 +8,46 @@ import 'participation_test.dart' show start;
 void main() {
   const copy = InvestorStrings();
 
-  testWidgets('Account statement (PROF-07) reuses wallet statement UI', (
+  testWidgets('Account statement (PROF-07) opens on the month to date', (
     tester,
   ) async {
-    final router = await start(tester, InvestorFixture());
+    final router = await start(
+      tester,
+      InvestorFixture()..statementJourney = true,
+    );
     router.go('/profile/account-statement');
     await tester.pumpAndSettle();
 
+    final now = DateTime.now().toUtc();
+    final month = now.month.toString().padLeft(2, '0');
+    final today = now.day.toString().padLeft(2, '0');
     expect(find.byKey(const Key('screen-PROF-07')), findsOneWidget);
-    expect(find.text(copy.walletTransactionHistory), findsOneWidget);
-    expect(find.text(copy.infoStatementFilters), findsOneWidget);
+    expect(find.text('01-$month-${now.year}'), findsOneWidget);
+    expect(find.text('$today-$month-${now.year}'), findsOneWidget);
+    expect(find.text(copy.availableWalletBalance), findsOneWidget);
+    expect(find.text(copy.totalAdded), findsOneWidget);
+    expect(find.text(copy.totalWithdrawn), findsOneWidget);
+    expect(find.byKey(const Key('statement-export')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('statement-period-from')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
   });
 
-  testWidgets('My trades (PROF-08) renders holdings and syncs group query', (
+  testWidgets('My trades (PROF-08) opens on the month to date', (
     tester,
   ) async {
     final router = await start(tester, InvestorFixture());
     router.go('/profile/my-trades');
     await tester.pumpAndSettle();
 
+    final now = DateTime.now().toUtc();
+    final month = now.month.toString().padLeft(2, '0');
     expect(find.byKey(const Key('screen-PROF-08')), findsOneWidget);
-    final completedTab = copy.listingGroup(ListingGroup.completed);
-    expect(find.text(completedTab), findsOneWidget);
-    await tester.tap(find.text(completedTab));
-    await tester.pumpAndSettle();
-    expect(
-      router.routeInformationProvider.value.uri.toString(),
-      '/profile/my-trades?group=completed',
-    );
+    expect(find.text('01-$month-${now.year}'), findsOneWidget);
+    expect(find.text(copy.netInvested), findsOneWidget);
+    expect(find.byKey(const Key('statement-export')), findsOneWidget);
+    expect(find.byType(TabBar), findsNothing);
   });
 
   testWidgets('Gains and losses (PROF-09) shows empty state when no returns', (
@@ -52,53 +61,33 @@ void main() {
     expect(find.text(copy.noPostedSettlements), findsOneWidget);
   });
 
-  testWidgets(
-    'Gains and losses (PROF-09) renders summary card, rows, and filters',
-    (tester) async {
-      final router = await start(
-        tester,
-        InvestorFixture()..statementJourney = true,
-      );
-      router.go('/profile/gains-and-losses');
-      await tester.pumpAndSettle();
+  testWidgets('Gains and losses (PROF-09) shows the period and its totals', (
+    tester,
+  ) async {
+    final router = await start(
+      tester,
+      InvestorFixture()..statementJourney = true,
+    );
+    router.go('/profile/gains-and-losses');
+    await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('screen-PROF-09')), findsOneWidget);
-      expect(find.byType(ShehnatSummaryCard), findsOneWidget);
-      expect(find.text(copy.infoStatementDownloads), findsOneWidget);
-      expect(find.textContaining('-\$1.01'), findsWidgets);
-
-      await tester.ensureVisible(find.text(copy.infoStatementFilters));
-      await tester.tap(find.text(copy.infoStatementFilters));
-      await tester.pumpAndSettle();
-
-      // Filter to gains only: the -101 loss row should disappear.
-      await tester.ensureVisible(
-        find.byKey(const Key('gains-losses-outcome-filter')),
-      );
-      await tester.tap(find.byKey(const Key('gains-losses-outcome-filter')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(copy.reportGainsOnly).last);
-      await tester.pumpAndSettle();
-      expect(find.text(copy.reportNoMatchingRows), findsOneWidget);
-
-      // Clear restores the row.
-      await tester.ensureVisible(find.text(copy.clearFilters));
-      await tester.tap(find.text(copy.clearFilters));
-      await tester.pumpAndSettle();
-      expect(find.text(copy.reportNoMatchingRows), findsNothing);
-
-      // Invalid date shows validation error.
-      await tester.ensureVisible(find.byKey(const Key('gains-losses-from')));
-      await tester.enterText(
-        find.byKey(const Key('gains-losses-from')),
-        'not-a-date',
-      );
-      await tester.ensureVisible(find.text(copy.applyFilters));
-      await tester.tap(find.text(copy.applyFilters));
-      await tester.pumpAndSettle();
-      expect(find.text(copy.invalidPeriod), findsOneWidget);
-    },
-  );
+    final now = DateTime.now().toUtc();
+    final month = now.month.toString().padLeft(2, '0');
+    expect(find.text('01-$month-${now.year}'), findsOneWidget);
+    expect(find.text(copy.totalGains), findsOneWidget);
+    expect(find.text(copy.totalLosses), findsOneWidget);
+    expect(find.byKey(const Key('statement-export')), findsOneWidget);
+    // The fixture's settlement is posted on 10 December 2026.
+    final inPeriod = now.year == 2026 && now.month == 12 && now.day >= 10;
+    expect(
+      find.text('10-12-2026'),
+      inPeriod ? findsOneWidget : findsNothing,
+    );
+    expect(
+      find.text(copy.reportNoMatchingRows),
+      inPeriod ? findsNothing : findsOneWidget,
+    );
+  });
 
   testWidgets(
     'Gains and losses (PROF-09) shows conflict callout on mismatched totals',
@@ -120,30 +109,36 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Profit and loss statement (PROF-10) shows empty and populated summary card',
-    (tester) async {
-      final emptyRouter = await start(tester, InvestorFixture());
-      emptyRouter.go('/profile/profit-and-loss');
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('screen-PROF-10')), findsOneWidget);
-      expect(find.text(copy.noPostedSettlements), findsOneWidget);
+  testWidgets('Profit and loss statement (PROF-10) sets out the period', (
+    tester,
+  ) async {
+    final emptyRouter = await start(tester, InvestorFixture());
+    emptyRouter.go('/profile/profit-and-loss');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('screen-PROF-10')), findsOneWidget);
+    expect(find.text(copy.noPostedSettlements), findsOneWidget);
 
-      await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const SizedBox.shrink());
 
-      final router = await start(
-        tester,
-        InvestorFixture()..statementJourney = true,
-      );
-      router.go('/profile/profit-and-loss');
-      await tester.pumpAndSettle();
+    final router = await start(
+      tester,
+      InvestorFixture()..statementJourney = true,
+    );
+    router.go('/profile/profit-and-loss');
+    await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('screen-PROF-10')), findsOneWidget);
-      expect(find.byType(ShehnatSummaryCard), findsOneWidget);
-      expect(find.text(copy.infoStatementDownloads), findsOneWidget);
+    expect(find.byKey(const Key('statement-export')), findsOneWidget);
+    expect(find.byType(Table), findsNothing);
+    // The fixture's settlement is posted on 10 December 2026.
+    final now = DateTime.now().toUtc();
+    if (now.year == 2026 && now.month == 12 && now.day >= 10) {
+      expect(find.text(copy.lessCapitalInvested), findsOneWidget);
       expect(find.text('\$48.99'), findsOneWidget);
-      expect(find.text('\$50.00'), findsOneWidget);
-      expect(find.text('-\$1.01'), findsOneWidget);
-    },
-  );
+      expect(find.text('-\$50.00'), findsOneWidget);
+      expect(find.text('-\$1.01'), findsNWidgets(2));
+      expect(find.text('-2.02%'), findsOneWidget);
+    } else {
+      expect(find.text(copy.reportNoMatchingRows), findsOneWidget);
+    }
+  });
 }

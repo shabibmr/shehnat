@@ -78,6 +78,13 @@ final class FinancialScope {
     return _wallet ??= _start(_repository.wallet);
   }
 
+  /// A statement with its own period, apart from the Wallet page's. The caller
+  /// closes it.
+  WalletStatementBloc newWalletStatement() {
+    _ensureOpen();
+    return WalletStatementBloc(_repository.transactions);
+  }
+
   WalletStatementBloc get walletStatement {
     _ensureOpen();
     return _statement ??= WalletStatementBloc(_repository.transactions)

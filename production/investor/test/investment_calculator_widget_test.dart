@@ -8,7 +8,7 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'investment_calculator_test.dart' show detailJson, fundingJson;
 
 void main() {
-  testWidgets('calculator typing, shortcuts and loss scenario on mobile', (tester) async {
+  testWidgets('calculator typing, and shortcuts on mobile', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -47,18 +47,8 @@ void main() {
     await tester.ensureVisible(find.text('How it’s worked out'));
     await tester.tap(find.text('How it’s worked out'));
     await tester.pumpAndSettle();
-    final loss = find.text('20% trading loss');
-    await tester.ensureVisible(loss);
-    await tester.tap(loss);
-    await tester.pumpAndSettle();
-    expect(find.text('-20.00%'), findsOneWidget);
-    // The headline stays the expected trade.
-    expect(tester.widget<Text>(find.byKey(const Key('calculator-return'))).data,
-        r'$27,820.00');
-    expect(tester.widget<Text>(find.byKey(const Key('calculator-profit'))).data,
-        r'$2,820.00');
-    expect(find.text(r'-$5,000.00'), findsOneWidget);
-    expect(find.textContaining('If sales'), findsNothing);
+    expect(find.text('20% trading loss'), findsNothing);
+    expect(find.textContaining('annualised'), findsNothing);
     expect(find.text(r'$20,000.00'), findsWidgets);
     await tester.ensureVisible(field);
     await tester.enterText(field, '40000.01');

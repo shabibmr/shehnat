@@ -13,7 +13,11 @@ class JourneyPage extends StatelessWidget {
     this.emerald = false,
     this.header,
     this.appBarLogo,
+    this.pinned,
   });
+
+  /// Stays under the app bar while [child] scrolls.
+  final Widget? pinned;
 
   /// A two-line heading shown in the app bar in place of [title].
   final Widget? header;
@@ -106,7 +110,7 @@ class JourneyPage extends StatelessWidget {
                 ],
               ),
             ),
-      body: _refreshable(InvestorContent(
+      body: _withPinned(_refreshable(InvestorContent(
         storageKey: ValueKey('$id:$title'),
         topPadding: appBarLogo != null && header == null ? 0 : null,
         layout: switch (id) {
@@ -146,9 +150,19 @@ class JourneyPage extends StatelessWidget {
             child,
           ],
         ),
-      )),
+      ))),
     );
   }
+
+  Widget _withPinned(Widget content) => pinned == null
+      ? content
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            pinned!,
+            Expanded(child: content),
+          ],
+        );
 
   Widget _refreshable(Widget content) => pullToRefresh && refresh != null
       ? RefreshIndicator(onRefresh: () async => refresh!(), child: content)

@@ -4,9 +4,8 @@ import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/participation/submission.dart';
 
 final class InvestmentCalculatorState {
-  const InvestmentCalculatorState({this.amount = '', this.lossScenario = false});
+  const InvestmentCalculatorState({this.amount = ''});
   final String amount;
-  final bool lossScenario;
 }
 
 /// Local hypothetical input; never dispatches financial commands.
@@ -14,15 +13,11 @@ final class InvestmentCalculatorCubit extends Cubit<InvestmentCalculatorState> {
   InvestmentCalculatorCubit() : super(const InvestmentCalculatorState());
 
   void changeAmount(String amount) =>
-      emit(InvestmentCalculatorState(amount: amount, lossScenario: state.lossScenario));
-  void changeScenario(bool loss) =>
-      emit(InvestmentCalculatorState(amount: state.amount, lossScenario: loss));
+      emit(InvestmentCalculatorState(amount: amount));
 
-  /// Uses the selected scenario unless [lossScenario] names one.
-  InvestmentProjection? evaluate(ProjectionTerms terms, {bool? lossScenario}) {
+  InvestmentProjection? evaluate(ProjectionTerms terms) {
     try {
-      return projectInvestment(terms, BigInt.parse(centsFromUsd(state.amount)),
-          lossScenario: lossScenario ?? state.lossScenario);
+      return projectInvestment(terms, BigInt.parse(centsFromUsd(state.amount)));
     } on FormatException {
       return null;
     }

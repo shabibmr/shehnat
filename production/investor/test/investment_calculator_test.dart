@@ -121,8 +121,6 @@ void main() {
     cubit.changeAmount('10000.01');
     expect(cubit.draftFor(d, f)?.amountCents, '1000001');
     expect(cubit.evaluate(t)?.investment, BigInt.from(1000001));
-    cubit.changeScenario(true);
-    expect(cubit.evaluate(t)!.yourResult.isNegative, isTrue);
     for (final invalid in ['', '0', '99.99', '40000.01', '1e3', '100.001']) {
       cubit.changeAmount(invalid);
       expect(cubit.evaluate(t), isNull);

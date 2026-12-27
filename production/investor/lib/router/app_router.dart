@@ -215,11 +215,7 @@ GoRouter createInvestorRouter({
                 ),
                 GoRoute(
                   path: 'my-trades',
-                  builder: (context, state) => MyTradesPage(
-                    initialGroup: ListingGroup.fromQuery(
-                      state.uri.queryParameters['group'],
-                    ),
-                  ),
+                  builder: (context, state) => const MyTradesPage(),
                 ),
                 GoRoute(
                   path: 'gains-and-losses',

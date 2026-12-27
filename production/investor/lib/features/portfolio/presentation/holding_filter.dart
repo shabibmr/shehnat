@@ -7,7 +7,11 @@ import '../domain/listing_group.dart';
 
 class HoldingFilter extends StatefulWidget {
   const HoldingFilter({super.key, required this.portfolio, required this.tile,
-    this.initialGroup = ListingGroup.ongoing, this.onSelected});
+    this.initialGroup = ListingGroup.ongoing, this.onSelected,
+    this.noOngoingTitle});
+  /// Replaces the empty message on the On-going tab. When set and nothing is
+  /// on-going, the tabs are hidden and the completed list is shown.
+  final String? noOngoingTitle;
   final ListingGroup initialGroup;
   final ValueChanged<ListingGroup>? onSelected;
   final PortfolioData portfolio;
@@ -51,14 +55,20 @@ class _HoldingFilterState extends State<HoldingFilter>
     final portfolio = widget.portfolio;
     final copy = InvestorStrings.of(context);
     final summary = portfolio.summary;
-    final group = ListingGroup.values[_selectedIndex];
+    // With more pages to load, an on-going holding may still be coming.
+    final noTabs = widget.noOngoingTitle != null &&
+        !portfolio.hasMore &&
+        !portfolio.items.any((h) => ListingGroup.ongoing.includes(h.status));
+    final group = noTabs
+        ? ListingGroup.completed
+        : ListingGroup.values[_selectedIndex];
     final visible = portfolio.items
         .where((h) => group.includes(h.status))
         .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TabBar(
+        if (!noTabs) TabBar(
           controller: _tabs,
           onTap: (index) =>
               widget.onSelected?.call(ListingGroup.values[index]),
@@ -74,7 +84,9 @@ class _HoldingFilterState extends State<HoldingFilter>
               ],
               if (visible.isEmpty)
                 ShehnatEmptyState(
-                  title: copy.noMatchingHoldings,
+                  title: noTabs || group == ListingGroup.ongoing
+                      ? widget.noOngoingTitle ?? copy.noMatchingHoldings
+                      : copy.noMatchingHoldings,
                   illustration: ShehnatArt.shipment,
                 ),
               if (visible.isNotEmpty) ...[

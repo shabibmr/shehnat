@@ -74,6 +74,7 @@ class PortfolioPage extends StatelessWidget {
                         ),
                       ),
                       tile: (h) => PortfolioHoldingRow(h),
+                      noOngoingTitle: InvestorStrings.of(c).noLiveShipments,
                     ),
                   const SizedBox(height: 16),
                   BlocBuilder<

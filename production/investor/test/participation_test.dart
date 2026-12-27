@@ -409,6 +409,8 @@ void main() {
       await click(tester, 'Load more');
       expect(f.portfolioQueries.any((q) => q['offset'] == '1'), isTrue);
       await reveal(tester, find.text('Second shipment'));
+      router.go('/portfolio?statement=posted');
+      await tester.pumpAndSettle();
       await reveal(tester, find.byType(PostedAllocationFigures));
       expect(
         find.descendant(
