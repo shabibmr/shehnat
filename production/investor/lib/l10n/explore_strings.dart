@@ -37,6 +37,14 @@ mixin ExploreStrings {
   String get opportunityTabOverview => 'Overview';
   String get opportunityTabFinancials => 'Financials';
   String get opportunityTabCalculator => 'Calculator';
+  String get opportunityTabDocuments => 'Documents';
+  String get shipmentDocumentsUnavailable =>
+      'Shipment documents are not available in the app yet.';
+  String get shipmentDocumentsScope =>
+      'Verified trade documents and agreements for this opportunity will appear here once published.';
+  String get shipmentStagesTitle => 'Shipment stages';
+  String estimatedStageDate(String date) => 'Est. $date';
+  String get stageDatePending => 'Est. pending';
   String get fundingProgressRoundedDown => 'Funded';
   String get fundingProgressUnavailable => 'Funding progress unavailable';
   String get howItsWorkedOut => 'How it’s worked out';

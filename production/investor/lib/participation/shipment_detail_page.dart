@@ -245,6 +245,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
         switch (_tab) {
           1 => _financials(c, d),
           2 => _calculator(c, d, copy),
+          3 => _documents(c, copy),
           _ => _overview(c, d, copy),
         },
       ],
@@ -257,6 +258,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           (key: const Key('opportunity-tab-overview'), label: copy.opportunityTabOverview),
           (key: const Key('opportunity-tab-financials'), label: copy.opportunityTabFinancials),
           (key: const Key('opportunity-tab-calculator'), label: copy.opportunityTabCalculator),
+          (key: const Key('opportunity-tab-documents'), label: copy.opportunityTabDocuments),
         ],
         selectedIndex: _tab,
         onSelected: (index) => setState(() => _tab = index),
@@ -285,6 +287,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
         sectionGap,
         _ShipmentTracking(
           listingId: widget.listingId,
+          detail: d,
           invested: widget.invested,
         ),
       ],
@@ -604,6 +607,24 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
     );
   }
 
+  Widget _documents(BuildContext c, InvestorStrings copy) {
+    final t = ShehnatTokens.of(c);
+    return Material(
+      key: const Key('opportunity-documents'),
+      color: t.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ShehnatRadius.card),
+        side: BorderSide(color: t.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ShehnatEmptyState(
+        title: copy.shipmentDocumentsUnavailable,
+        body: copy.shipmentDocumentsScope,
+        illustration: ShehnatArt.documents,
+      ),
+    );
+  }
+
   ShehnatDisplayValue _money(String label, String cents) =>
       ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
 }
@@ -777,54 +798,56 @@ class _FundingBar extends StatelessWidget {
   }
 }
 
-/// Where the shipment is now. Someone invested can open the whole record;
-/// anyone else sees only what needs attention: overdue or unreadable.
+/// Overall shipment stages (visible to all viewers), plus the full record
+/// and overdue alert when available.
 class _ShipmentTracking extends StatelessWidget {
-  const _ShipmentTracking({required this.listingId, required this.invested});
+  const _ShipmentTracking({
+    required this.listingId,
+    required this.detail,
+    required this.invested,
+  });
   final String listingId;
+  final ListingDetail detail;
   final bool invested;
 
   @override
   Widget build(BuildContext context) {
-    final progress = context.watch<FinancialScope>().progress(listingId);
+    final progressBloc = context.watch<FinancialScope>().progress(listingId);
     return BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
-      bloc: progress,
+      bloc: progressBloc,
       builder: (context, state) {
-        if (!invested && state is ReadLoading<ListingProgress>) {
-          return const SizedBox.shrink();
-        }
-        return InvestorReadView(
-          bloc: progress,
-          builder: (progress) {
-            final copy = InvestorStrings.of(context);
-            final schedule = progress.schedule;
-            final late = schedule != null &&
-                schedule.fundedAt != null &&
-                schedule.late;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (invested) ...[
-                  sectionGap,
-                  Material(
-                    type: MaterialType.transparency,
-                    child: ExpansionTile(
-                      key: const PageStorageKey('shipment-tracking'),
-                      tilePadding: EdgeInsets.zero,
-                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                      title: Text(copy.shipmentTracking),
-                      subtitle: Text(listingStageName(copy, progress)),
-                      children: _record(context, progress),
-                    ),
+        final copy = InvestorStrings.of(context);
+        final ready = state is ReadReady<ListingProgress> ? state.value : null;
+        final schedule = ready?.schedule;
+        final late = schedule != null &&
+            schedule.fundedAt != null &&
+            schedule.late;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            OpportunityStageTimeline(detail: detail, progress: ready),
+            if (invested) ...[
+              sectionGap,
+              InvestorReadView(
+                bloc: progressBloc,
+                builder: (progress) => Material(
+                  type: MaterialType.transparency,
+                  child: ExpansionTile(
+                    key: const PageStorageKey('shipment-tracking'),
+                    tilePadding: EdgeInsets.zero,
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    title: Text(copy.shipmentTracking),
+                    subtitle: Text(listingStageName(copy, progress)),
+                    children: _record(context, progress),
                   ),
-                ],
-                if (late) ...[
-                  sectionGap,
-                  ShehnatCallout(message: copy.theServerReportsTheOperational),
-                ],
-              ],
-            );
-          },
+                ),
+              ),
+            ],
+            if (late) ...[
+              sectionGap,
+              ShehnatCallout(message: copy.theServerReportsTheOperational),
+            ],
+          ],
         );
       },
     );

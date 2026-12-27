@@ -194,6 +194,7 @@ class ListingSummary {
     required this.cycleDays,
     required this.stage,
     this.tradeStart,
+    this.estimatedStageDates = const {},
     this.shareholder = const ShareholderDisclosure(),
   });
 
@@ -215,8 +216,32 @@ class ListingSummary {
         final date? => DateTime.parse('${date}T00:00:00Z'),
         null => null,
       },
+      estimatedStageDates: _parseEstimatedStageDates(
+        json['estimated_stage_dates'],
+      ),
       shareholder: ShareholderDisclosure.fromJson(json),
     );
+  }
+
+  static Map<int, DateTime> _parseEstimatedStageDates(Object? raw) {
+    if (raw == null) return const {};
+    if (raw is! Map) {
+      throw const FormatException('Invalid estimated_stage_dates');
+    }
+    final result = <int, DateTime>{};
+    for (final entry in raw.entries) {
+      final stage = int.tryParse(entry.key.toString());
+      final value = entry.value;
+      if (stage == null || stage < 0 || stage > 6 || value is! String) {
+        throw const FormatException('Invalid estimated_stage_dates entry');
+      }
+      final match = RegExp(r'^(\d{4}-\d{2}-\d{2})$').firstMatch(value);
+      if (match == null) {
+        throw const FormatException('Invalid estimated_stage_dates date');
+      }
+      result[stage] = DateTime.parse('${match.group(1)!}T00:00:00Z');
+    }
+    return Map.unmodifiable(result);
   }
 
   static List<ListingSummary> listFromJson(Map<String, dynamic> json) {
@@ -242,6 +267,9 @@ class ListingSummary {
 
   /// The calendar day the Deal Broker expects trading to start, if given.
   final DateTime? tradeStart;
+
+  /// Optional Deal Broker–specified estimated calendar date per stage (0–6).
+  final Map<int, DateTime> estimatedStageDates;
   final ShareholderDisclosure shareholder;
 
   /// Whole days left until [tradeStart]; null without one or once it passed.
