@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -142,7 +143,7 @@ class OpportunityStageTimeline extends StatelessWidget {
       color: t.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
-        side: BorderSide(color: t.line),
+        side: GoldBorders.of(context),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(

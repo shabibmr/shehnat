@@ -325,15 +325,13 @@ void main() {
       await tester.tap(find.byKey(const Key('holding-tab-tracking')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment schedule'));
-      expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
-      expect(find.text('Effective planned cycle · 45 days'), findsOneWidget);
-      expect(find.text('The shipment schedule was updated.'), findsOneWidget);
+      expect(find.text('Expected cycle · 45 days'), findsOneWidget);
+      expect(find.text('Cycle extended from 30 to 45 days'), findsOneWidget);
       expect(
-        find.text(
-          'Revised expected shipment completion · ${formatDateText('2026-11-15T00:00:00Z')}',
-        ),
+        find.text('Was due · ${formatDateText('2026-11-15T00:00:00Z')}'),
         findsOneWidget,
       );
+      expect(find.textContaining('Delayed by'), findsOneWidget);
       expect(find.text('The shipment is overdue.'), findsOneWidget);
       expect(
         find.text(
@@ -359,16 +357,10 @@ void main() {
       await tester.tap(find.byKey(const Key('holding-tab-tracking')));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('Shipment schedule'));
-      expect(find.text('Original planned cycle · 30 days'), findsOneWidget);
-      expect(find.text('The shipment schedule was updated.'), findsOneWidget);
-      expect(
-        find.text('Funding-based schedule unavailable for this revision.'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Revised expected shipment completion'),
-        findsNothing,
-      );
+      expect(find.text('Expected cycle · 45 days'), findsOneWidget);
+      expect(find.text('Cycle extended from 30 to 45 days'), findsOneWidget);
+      expect(find.text('Dates are not available.'), findsOneWidget);
+      expect(find.textContaining('completion ·'), findsNothing);
       expect(find.textContaining('shipment schedule is overdue'), findsNothing);
     },
   );
@@ -394,7 +386,7 @@ void main() {
     await tester.tap(find.byKey(const Key('holding-tab-tracking')));
     await tester.pumpAndSettle();
     await reveal(tester, find.text('Shipment schedule'));
-    expect(find.text('The shipment schedule was updated.'), findsNothing);
+    expect(find.textContaining('Cycle extended'), findsNothing);
     expect(find.textContaining('shipment schedule is overdue'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
@@ -64,12 +65,14 @@ class PortfolioTotals extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Without server totals the figures cover the loaded records only.
       if (summary == null) Text(copy.loadedPortfolioTitle),
-      DetailKpiGrid(tiles: [
-        DetailKpiTile(copy.netInvested, usdFromCents(net),
-            side: AlignmentDirectional.centerStart),
-        DetailKpiTile(copy.resultsTitle, result,
-            side: AlignmentDirectional.centerEnd),
-      ]),
+      GoldBorders(
+        child: DetailKpiGrid(tiles: [
+          DetailKpiTile(copy.netInvested, usdFromCents(net),
+              side: AlignmentDirectional.centerStart),
+          DetailKpiTile(copy.resultsTitle, result,
+              side: AlignmentDirectional.centerEnd),
+        ]),
+      ),
       if (refunds != '0')
         Text('${copy.investedLabel} ${usdFromCents(gross)} · '
             '${copy.refundedLabel} ${usdFromCents(refunds)}'),

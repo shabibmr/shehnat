@@ -140,9 +140,10 @@ final class ExceptionalProjectedLoss implements Exception {
 }
 
 /// Reference V1.1: half-up capped fee, management share, signed capital pool.
-/// Cost is the approved funding target; the stress case changes only sales.
+/// Cost is the approved funding target unless the actual [cost] is given;
+/// the stress case changes only sales.
 InvestmentProjection projectInvestment(
-  ProjectionTerms terms, BigInt amount, {bool lossScenario = false}
+  ProjectionTerms terms, BigInt amount, {bool lossScenario = false, BigInt? cost}
 ) {
   if (amount < terms.minimum || amount > terms.maximum || amount <= BigInt.zero) {
     throw const FormatException('Invalid preferred investment');
@@ -151,7 +152,7 @@ InvestmentProjection projectInvestment(
   if (other < BigInt.zero) throw const FormatException('Capital exceeds target');
   final sale = lossScenario ? terms.target * BigInt.from(80) ~/ BigInt.from(100)
       : terms.expectedSale;
-  final gross = sale - terms.target;
+  final gross = sale - (cost ?? terms.target);
   if (gross + terms.target < BigInt.zero) throw const ExceptionalProjectedLoss();
   final halfUp = (sale + BigInt.from(50)) ~/ BigInt.from(100);
   final fee = gross > BigInt.zero ? (halfUp < gross ? halfUp : gross) : BigInt.zero;

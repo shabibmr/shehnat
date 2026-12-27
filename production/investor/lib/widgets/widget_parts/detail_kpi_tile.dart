@@ -37,7 +37,7 @@ class DetailKpiTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: t.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: t.line),
+          border: Border.fromBorderSide(GoldBorders.of(context)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),

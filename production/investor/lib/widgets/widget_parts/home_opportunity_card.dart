@@ -149,7 +149,7 @@ class HomeOpportunityCard extends StatelessWidget {
         color: t.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ShehnatRadius.card),
-          side: BorderSide(color: t.line),
+          side: GoldBorders.side,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:shehnat_investor/widgets/card_quantities.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';

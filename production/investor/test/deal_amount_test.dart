@@ -7,7 +7,6 @@ import 'package:shehnat_investor/money.dart';
 
 import 'participation_fixtures.dart';
 import 'participation_test.dart' show start, review, reveal;
-import 'information_assertions.dart';
 
 const label = 'Deal Amount (total planned trade cost)';
 
@@ -72,8 +71,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('holding-tab-financials')));
     await tester.pumpAndSettle();
-    await reveal(tester, find.text(label));
-    expectMetric(tester, label, r'$1,000.00', count: 1);
+    await reveal(tester, find.text('Deal Amount'));
+    expect(
+      find.descendant(
+        of: find.widgetWithText(DetailKpiTile, 'Deal Amount'),
+        matching: find.text(r'$1,000.00'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('portfolio card displays the cost of the version held', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -106,7 +107,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
               color: tokens.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(ShehnatRadius.card),
-                side: BorderSide(color: tokens.line),
+                side: GoldBorders.of(context),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(
@@ -233,7 +234,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 color: tokens.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(ShehnatRadius.card),
-                  side: BorderSide(color: tokens.line),
+                  side: GoldBorders.of(context),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -248,7 +249,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                 color: tokens.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(ShehnatRadius.card),
-                  side: BorderSide(color: tokens.line),
+                  side: GoldBorders.of(context),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -350,7 +351,7 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
               color: tokens.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(ShehnatRadius.card),
-                side: BorderSide(color: tokens.line),
+                side: GoldBorders.of(context),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(

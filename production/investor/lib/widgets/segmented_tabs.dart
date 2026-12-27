@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 
@@ -22,7 +23,7 @@ class ShehnatSegmentedTabs extends StatelessWidget {
       decoration: BoxDecoration(
         color: t.surfaceSubtle,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: t.line),
+        border: Border.fromBorderSide(GoldBorders.of(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(3),

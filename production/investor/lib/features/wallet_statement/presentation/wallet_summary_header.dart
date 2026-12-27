@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,12 +110,13 @@ class _WalletSummaryHeaderState extends State<WalletSummaryHeader> {
     final complianceHoldNonZero = w.complianceHoldCents != '0';
 
     Widget holdCell(String label, String cents, bool attention) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 2,
       children: [
         Text(label, style: text.labelMedium?.copyWith(color: t.inkMuted)),
         Text(
           _hidden ? '••••' : usdFromCents(cents),
+          textAlign: TextAlign.end,
           style: text.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
             color: attention && !_hidden ? t.statusAttention : t.ink,
@@ -128,7 +130,7 @@ class _WalletSummaryHeaderState extends State<WalletSummaryHeader> {
       color: t.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
-        side: BorderSide(color: t.line),
+        side: GoldBorders.side,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(

@@ -68,7 +68,6 @@ mixin InvestmentStrings on CommonStrings {
   String get resultsTitle => 'Results';
   String get postedStatementConflict =>
       'These records do not match your statement yet. Refresh before relying on them.';
-  String get approvedScheduleChange => 'The shipment schedule was updated.';
   String get recordedMilestones => 'Recorded milestones';
   String get noMilestones => 'No milestones recorded for this shipment.';
   String get myShipments => 'My Shipments';
@@ -137,10 +136,7 @@ mixin InvestmentStrings on CommonStrings {
   };
   String equityCapitalEffective(String date) => 'Effective: $date';
   String get editAmount => 'Edit amount';
-  String get fundingBasedForecastUnavailable =>
-      'Funding-based forecast unavailable.';
   String shipmentStage(String value) => 'Shipment stage · $value';
-  String recordedFundingTime(String value) => 'Recorded funding time · $value';
   String get shipmentProgress => 'Shipment progress';
   String get anotherContributionRequestIsBeing =>
       'Another investment request is being resolved. Refresh before retrying.';
@@ -192,14 +188,6 @@ mixin InvestmentStrings on CommonStrings {
       'More investments are available.';
   String get viewListing => 'View listing';
   String get shipmentSchedule => 'Shipment schedule';
-  String originalPlannedCycleDays(String p1) =>
-      'Original planned cycle · $p1 days';
-  String effectivePlannedCycleDays(String p1) =>
-      'Effective planned cycle · $p1 days';
-  String get fundingBasedScheduleUnavailableFor =>
-      'Funding-based schedule unavailable for this revision.';
-  String revisedExpectedShipmentCompletion(String p1) =>
-      'Revised expected shipment completion · $p1';
   String get theServerReportsThatThe => 'The shipment is overdue.';
   String get noShipmentProgressRecorded => 'No shipment progress recorded';
   String shipmentStageLine(String p1, String p2) => 'Shipment $p1 · $p2';
@@ -236,6 +224,49 @@ mixin InvestmentStrings on CommonStrings {
   String get holdingHealth => 'Health';
   String get holdingOnSchedule => 'On schedule';
   String get holdingOverdue => 'Overdue';
+  String get holdingExpensesIncurred => 'Expenses incurred';
+  String get holdingActualSales => 'Actual sales received';
+  String get holdingActualNetProfit => 'Actual net profit';
+  String get holdingEstimate => 'Estimate';
+  String get holdingActual => 'Actual';
+  String get holdingYourPayout => 'Your payout';
+  String get holdingAwaitingSales =>
+      'Actual profit is worked out once all sales are collected.';
+  String get holdingBreakupUnavailable =>
+      'The calculation is not available for this investment.';
+  String get holdingBreakupDiffers =>
+      'This working differs from your posted settlement. The posted amount is final.';
+  String get scheduleCancelled => 'Cancelled';
+  String get scheduleCompleted => 'Completed';
+  String scheduleNow(int stage, {required bool funded}) => switch (stage) {
+    0 => funded ? 'Funded · waiting to buy the goods' : 'Waiting for funding',
+    1 => 'Goods purchased · waiting to be loaded',
+    2 => 'Loaded · waiting to sail',
+    3 => 'At sea',
+    4 => 'Customs cleared · waiting to be sold',
+    5 => 'Goods sold · waiting for settlement',
+    _ => 'In progress',
+  };
+  String _days(int days) => days == 1 ? '1 day' : '$days days';
+  String scheduleDelayedBy(int days) => 'Delayed by ${_days(days)}';
+  String scheduleFunded(String date) => 'Funded on · $date';
+  String scheduleCompletedOn(String date) => 'Completion date · $date';
+  String scheduleCycle(int days) => 'Cycle · ${_days(days)}';
+  String scheduleExpectedCycle(int days) => 'Expected cycle · ${_days(days)}';
+  String scheduleLateBy(int days) => 'Completed ${_days(days)} late';
+  String get scheduleOnTime => 'Completed on time';
+  String scheduleCycleChanged(int from, int to) => to > from
+      ? 'Cycle extended from $from to ${_days(to)}'
+      : 'Cycle shortened from $from to ${_days(to)}';
+  String scheduleOriginallyDue(String date) => 'Originally due · $date';
+  String scheduleExpectedCompletion(String date) =>
+      'Expected completion · $date';
+  String scheduleRevisedCompletion(String date) => 'Revised completion · $date';
+  String scheduleWasDue(String date) => 'Was due · $date';
+  String scheduleDaysLeft(int days) => '${_days(days)} to go';
+  String get scheduleDateAfterFunding =>
+      'The completion date is set once funding is complete.';
+  String get scheduleDatesUnavailable => 'Dates are not available.';
   String get investStepReview => 'Step 2 of 2 · Review and confirm';
   String get investResolveSaved => 'Resolve your saved request';
   String get investProcessing => 'Sending your investment';

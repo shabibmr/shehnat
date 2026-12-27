@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -179,7 +180,7 @@ class ProfilePage extends StatelessWidget {
             color: ShehnatTokens.of(context).surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(ShehnatRadius.card),
-              side: BorderSide(color: ShehnatTokens.of(context).line),
+              side: GoldBorders.side,
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
@@ -218,7 +219,7 @@ class ProfilePage extends StatelessWidget {
             color: ShehnatTokens.of(context).surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(ShehnatRadius.card),
-              side: BorderSide(color: ShehnatTokens.of(context).line),
+              side: GoldBorders.side,
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
@@ -271,7 +272,7 @@ class ProfilePage extends StatelessWidget {
             color: ShehnatTokens.of(context).surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(ShehnatRadius.card),
-              side: BorderSide(color: ShehnatTokens.of(context).line),
+              side: GoldBorders.side,
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(

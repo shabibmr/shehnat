@@ -11,9 +11,6 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoTreasuryStandIn => 'Platform contribution';
   String get infoBrokerDeposit => 'Required broker deposit';
   String get infoExpectedCost => 'Expected cost';
-  String get infoExpectedSale => 'Expected sale';
-  String get infoPaidExpenses => 'Recorded paid expenses';
-  String get infoReceivedSales => 'Recorded received sales';
   String get infoRecordedPayout => 'Recorded payout';
   String get infoPostedProfitLoss => 'Posted profit / loss';
   String infoOperationalCompletion(String date) => 'Operational completion · $date';
@@ -28,7 +25,6 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoApprovedShipmentShortfall => 'Approved shipment shortfall';
   String get infoOutstandingShipmentCollection => 'Outstanding shipment collection';
   String get infoShipmentCollection => 'Shipment collection';
-  String get infoOperationalAmounts => 'Shipment-wide recorded amounts';
   String get infoVisibleHoldings => 'Holdings matching this filter';
   String infoVisibleCount(int visible, int loaded) => '$visible of $loaded loaded holdings';
   String get infoStatementFilters => 'Filters';

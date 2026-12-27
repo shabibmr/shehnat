@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/gold_border.dart';
 import 'package:shehnat_investor/widgets/keyboard_focus_region.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -104,7 +105,7 @@ class _OpportunityDetailBody extends StatelessWidget {
         // On a short screen, such as a phone held sideways, pinned actions
         // leave no room for the details, so they scroll with the page.
         final short = MediaQuery.sizeOf(c).height < 500;
-        return Scaffold(
+        return GoldBorders(child: Scaffold(
           key: const Key('screen-SHP-03'),
           appBar: AppBar(
             title: Semantics(
@@ -149,7 +150,7 @@ class _OpportunityDetailBody extends StatelessWidget {
                     ),
                   ),
                 )),
-        );
+        ));
       },
     );
   }
@@ -405,7 +406,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
         color: t.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ShehnatRadius.card),
-          side: BorderSide(color: t.line),
+          side: GoldBorders.of(c),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -653,7 +654,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
         color: t.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(ShehnatRadius.card),
-          side: BorderSide(color: t.line),
+          side: GoldBorders.of(c),
         ),
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -755,7 +756,7 @@ class _OpportunityOverview extends StatelessWidget {
       color: t.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
-        side: BorderSide(color: t.line),
+        side: GoldBorders.of(context),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(

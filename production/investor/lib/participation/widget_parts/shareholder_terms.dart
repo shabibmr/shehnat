@@ -13,7 +13,11 @@ class ShareholderTerms extends StatelessWidget {
       decoration: BoxDecoration(
         color: t.surfaceSubtle,
         borderRadius: BorderRadius.circular(ShehnatRadius.card),
-        border: Border.all(color: t.lineStrong),
+        border: Border.fromBorderSide(
+          context.dependOnInheritedWidgetOfExactType<GoldBorders>() != null
+              ? GoldBorders.side
+              : BorderSide(color: t.lineStrong),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),

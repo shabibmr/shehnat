@@ -38,6 +38,9 @@ import 'data.dart'
         ListingDetail,
         ListingProgress,
         ListingQuantities;
+import 'holding_breakup.dart';
+import 'holding_financials.dart';
+import 'holding_schedule.dart';
 import 'journey_page.dart';
 
 class InvestmentDetailPage extends StatelessWidget {
@@ -63,6 +66,7 @@ class InvestmentDetailPage extends StatelessWidget {
               ? holding.value.holding.versionId
               : null);
       scope.listing(listingId).add(const ReadRequested());
+      scope.fundingAllocation(listingId).add(const ReadRequested());
       if (versionId != null || holding is ReadReady<HoldingData>) {
         scope
             .progress(listingId, versionId: revision)
@@ -125,7 +129,7 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
                 ),
                 sectionGap,
                 switch (_tab) {
-                  1 => _trackingTab(c, listingId, versionId),
+                  1 => _trackingTab(c, h.status, listingId, versionId),
                   2 => _financialsTab(c, h, listingId, versionId),
                   3 => _payoutsTab(c, h),
                   _ => _overviewTab(c, json, listingId),
@@ -241,7 +245,12 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
     );
   }
 
-  Widget _trackingTab(BuildContext c, String listingId, String? versionId) {
+  Widget _trackingTab(
+    BuildContext c,
+    String status,
+    String listingId,
+    String? versionId,
+  ) {
     final copy = InvestorStrings.of(c);
     final t = ShehnatTokens.of(c);
     final text = Theme.of(c).textTheme;
@@ -254,11 +263,6 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
           versionId: revision,
         ),
         builder: (progress) {
-          final schedule = progress.schedule;
-          final original =
-              progress.originalCycleDays ?? schedule?.originalCycleDays;
-          final effective =
-              progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: ShehnatSpace.space2,
@@ -317,76 +321,7 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
                       ),
                       Divider(height: 16, color: t.line),
                       ShehnatSectionHeader(title: copy.shipmentSchedule),
-                      if (original != null)
-                        _scheduleRow(
-                          c,
-                          Icons.schedule_outlined,
-                          copy.originalPlannedCycleDays('$original'),
-                        ),
-                      if (effective != null)
-                        _scheduleRow(
-                          c,
-                          Icons.event_repeat_outlined,
-                          copy.effectivePlannedCycleDays('$effective'),
-                        ),
-                      if (original != null &&
-                          effective != null &&
-                          original != effective)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: t.surfaceSubtle,
-                            borderRadius: BorderRadius.circular(
-                              ShehnatRadius.control,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              copy.approvedScheduleChange,
-                              style: text.bodySmall?.copyWith(
-                                color: t.ink,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (schedule == null)
-                        Text(
-                          copy.fundingBasedScheduleUnavailableFor,
-                          style: text.bodySmall?.copyWith(color: t.inkMuted),
-                        )
-                      else if (schedule.fundedAt == null)
-                        Text(
-                          copy.fundingBasedForecastUnavailable,
-                          style: text.bodySmall?.copyWith(color: t.inkMuted),
-                        )
-                      else ...[
-                        _scheduleRow(
-                          c,
-                          Icons.calendar_today_outlined,
-                          copy.recordedFundingTime(
-                            formatInstantText(c, '${schedule.fundedAt}'),
-                          ),
-                        ),
-                        _scheduleRow(
-                          c,
-                          Icons.flag_outlined,
-                          copy.revisedExpectedShipmentCompletion(
-                            formatDateText('${schedule.revisedExpectedAt}'),
-                          ),
-                        ),
-                        if (schedule.late)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: ShehnatCallout(
-                              tone: ShehnatCalloutTone.attention,
-                              message: copy.theServerReportsThatThe,
-                            ),
-                          ),
-                      ],
+                      HoldingSchedule(status: status, progress: progress),
                     ],
                   ),
                 ),
@@ -495,30 +430,6 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
     );
   }
 
-  Widget _scheduleRow(BuildContext c, IconData icon, String label) {
-    final t = ShehnatTokens.of(c);
-    final text = Theme.of(c).textTheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 16, color: t.inkMuted),
-        ),
-        Expanded(
-          child: Text(
-            label,
-            style: text.bodySmall?.copyWith(
-              color: t.ink,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _financialsTab(
     BuildContext c,
     Holding h,
@@ -598,70 +509,10 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
                   ? const SizedBox.shrink()
                   : InvestorReadView(
                       bloc: bloc,
-                      builder: (progress) => Material(
-                        color: t.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            ShehnatRadius.panel,
-                          ),
-                          side: BorderSide(color: t.line),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: ShehnatSpace.space1,
-                            children: [
-                              Row(
-                                spacing: 10,
-                                children: [
-                                  const ShehnatIllustration(
-                                    ShehnatArt.container,
-                                    size: 36,
-                                  ),
-                                  Expanded(
-                                    child: Semantics(
-                                      header: true,
-                                      child: Text(
-                                        copy.infoOperationalAmounts,
-                                        style: text.titleMedium?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Divider(height: 8, color: t.line),
-                              ShehnatMetricGroup(
-                                inline: true,
-                                items: [
-                                  ShehnatDisplayValue(
-                                    copy.dealAmount,
-                                    usdFromCents(progress.dealAmountCents),
-                                    numeric: true,
-                                  ),
-                                  ShehnatDisplayValue(
-                                    copy.infoExpectedSale,
-                                    usdFromCents(progress.expectedSaleCents),
-                                    numeric: true,
-                                  ),
-                                  ShehnatDisplayValue(
-                                    copy.infoPaidExpenses,
-                                    usdFromCents(progress.paidExpenseCents),
-                                    numeric: true,
-                                  ),
-                                  ShehnatDisplayValue(
-                                    copy.infoReceivedSales,
-                                    usdFromCents(progress.receivedSaleCents),
-                                    numeric: true,
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+                      builder: (progress) => HoldingFinancials(
+                        listingId: listingId,
+                        holding: h,
+                        progress: progress,
                       ),
                     ),
             );
@@ -769,6 +620,7 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
             },
           ),
         ),
+        HoldingBreakup(listingId: h.id, holding: h),
         DecoratedBox(
           decoration: BoxDecoration(
             color: t.surfaceSubtle,
