@@ -21,6 +21,6 @@ class OpportunityCard extends StatelessWidget {
     origin: origin,
     destination: destination,
     quantities: quantities,
-    onTap: () => context.push('/shipments/${listing.id}'),
+    onTap: () => context.push('/opportunities/${listing.id}'),
   );
 }

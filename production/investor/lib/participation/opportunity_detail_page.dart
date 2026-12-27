@@ -10,9 +10,6 @@ import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 
-
-import 'package:shehnat_investor/l10n/instant_format.dart';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
     show
@@ -38,18 +35,16 @@ import 'package:shehnat_investor/features/participation/presentation/investment_
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 
-import 'package:shehnat_investor/api/api_client.dart';
 import 'shipment_timeline.dart';
 import 'data.dart'
     show
         ListingDetail,
         CurrentFundingAllocation,
-        HoldingData,
         ListingProgress;
 import 'journey_page.dart';
 
-class ShipmentDetailPage extends StatelessWidget {
-  const ShipmentDetailPage({super.key, required this.listingId});
+class OpportunityDetailPage extends StatelessWidget {
+  const OpportunityDetailPage({super.key, required this.listingId});
   final String listingId;
 
   static bool _open(ListingDetail d) =>
@@ -71,13 +66,13 @@ class ShipmentDetailPage extends StatelessWidget {
     return BlocProvider(
       key: ValueKey((scope, listingId)),
       create: (_) => InvestmentCalculatorCubit(),
-      child: _ShipmentDetailBody(listingId: listingId),
+      child: _OpportunityDetailBody(listingId: listingId),
     );
   }
 }
 
-class _ShipmentDetailBody extends StatelessWidget {
-  const _ShipmentDetailBody({required this.listingId});
+class _OpportunityDetailBody extends StatelessWidget {
+  const _OpportunityDetailBody({required this.listingId});
   final String listingId;
 
   void _refresh(BuildContext c) {
@@ -85,27 +80,15 @@ class _ShipmentDetailBody extends StatelessWidget {
     scope.listing(listingId).add(const ReadRequested());
     scope.fundingAllocation(listingId).add(const ReadRequested());
     scope.progress(listingId).add(const ReadRequested());
-    scope.holding(listingId).add(const ReadRequested());
   }
 
   @override
   Widget build(BuildContext c) {
     final copy = InvestorStrings.of(c);
     final listing = c.watch<FinancialScope>().listing(listingId);
-    // Only an investor in this Listing has a holding. Any other answer leaves
-    // the page as it is, with the current plan at the bottom.
-    final holding = c.watch<FinancialScope>().holding(listingId);
     return BlocBuilder<ReadBloc<ListingDetail>, ReadState<ListingDetail>>(
       bloc: listing,
-      builder: (c, state) => BlocBuilder<
-          ReadBloc<HoldingData>, ReadState<HoldingData>>(
-      bloc: holding,
-      builder: (c, held) {
-        // Holding two revisions is refused as one record, but is still invested.
-        final invested = held is ReadReady<HoldingData> ||
-            (held is ReadFailed<HoldingData> &&
-                held.error is ApiException &&
-                (held.error as ApiException).code == 'portfolio_version_conflict');
+      builder: (c, state) {
         final ready = state is ReadReady<ListingDetail> ? state.value : null;
         final auth = c.watch<AuthBloc>();
         final session = auth.state;
@@ -136,7 +119,6 @@ class _ShipmentDetailBody extends StatelessWidget {
                 builder: (d) => _OpportunityTabs(
                   listingId: listingId,
                   detail: d,
-                  invested: invested,
                   canInvest: canInvest,
                   shortAction: short ? _actions(c, d, canInvest) : null,
                 ),
@@ -165,7 +147,6 @@ class _ShipmentDetailBody extends StatelessWidget {
                 )),
         );
       },
-      ),
     );
   }
 
@@ -175,13 +156,13 @@ class _ShipmentDetailBody extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-      if (!ShipmentDetailPage._open(ready))
-        Text(ShipmentDetailPage._fundingReason(ready, copy),
+      if (!OpportunityDetailPage._open(ready))
+        Text(OpportunityDetailPage._fundingReason(ready, copy),
             textAlign: TextAlign.center),
       ShehnatButton(
-    label: canInvest || !ShipmentDetailPage._open(ready)
+    label: canInvest || !OpportunityDetailPage._open(ready)
         ? copy.invest : copy.investmentReviewOnly,
-    onPressed: ShipmentDetailPage._open(ready)
+    onPressed: OpportunityDetailPage._open(ready)
         ? () {
             final funding = c
                 .read<FinancialScope>()
@@ -212,14 +193,12 @@ class _OpportunityTabs extends StatefulWidget {
   const _OpportunityTabs({
     required this.listingId,
     required this.detail,
-    required this.invested,
     required this.canInvest,
     this.shortAction,
   });
 
   final String listingId;
   final ListingDetail detail;
-  final bool invested;
   final bool canInvest;
   final Widget? shortAction;
 
@@ -275,7 +254,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (ShipmentDetailPage._open(d) && !widget.canInvest) ...[
+        if (OpportunityDetailPage._open(d) && !widget.canInvest) ...[
           InvestorNotice(message: copy.investmentReviewOnlyHint),
           sectionGap,
         ],
@@ -285,10 +264,9 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           ],
         ),
         sectionGap,
-        _ShipmentTracking(
+        _OpportunityStages(
           listingId: widget.listingId,
           detail: d,
-          invested: widget.invested,
         ),
       ],
     );
@@ -566,7 +544,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
   }
 
   Widget _calculator(BuildContext c, ListingDetail d, InvestorStrings copy) {
-    if (!ShipmentDetailPage._open(d)) {
+    if (!OpportunityDetailPage._open(d)) {
       final t = ShehnatTokens.of(c);
       final text = Theme.of(c).textTheme;
       return Material(
@@ -588,7 +566,7 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
                 textAlign: TextAlign.center,
               ),
               Text(
-                ShipmentDetailPage._fundingReason(d, copy),
+                OpportunityDetailPage._fundingReason(d, copy),
                 style: text.bodyMedium?.copyWith(color: t.inkMuted),
                 textAlign: TextAlign.center,
               ),
@@ -798,17 +776,15 @@ class _FundingBar extends StatelessWidget {
   }
 }
 
-/// Overall shipment stages (visible to all viewers), plus the full record
-/// and overdue alert when available.
-class _ShipmentTracking extends StatelessWidget {
-  const _ShipmentTracking({
+/// Overall shipment stages timeline for an opportunity.
+/// Live per-shipment execution tracking lives on InvestmentDetailPage (`/portfolio/:id`).
+class _OpportunityStages extends StatelessWidget {
+  const _OpportunityStages({
     required this.listingId,
     required this.detail,
-    required this.invested,
   });
   final String listingId;
   final ListingDetail detail;
-  final bool invested;
 
   @override
   Widget build(BuildContext context) {
@@ -816,113 +792,9 @@ class _ShipmentTracking extends StatelessWidget {
     return BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
       bloc: progressBloc,
       builder: (context, state) {
-        final copy = InvestorStrings.of(context);
         final ready = state is ReadReady<ListingProgress> ? state.value : null;
-        final schedule = ready?.schedule;
-        final late = schedule != null &&
-            schedule.fundedAt != null &&
-            schedule.late;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            OpportunityStageTimeline(detail: detail, progress: ready),
-            if (invested) ...[
-              sectionGap,
-              InvestorReadView(
-                bloc: progressBloc,
-                builder: (progress) => Material(
-                  type: MaterialType.transparency,
-                  child: ExpansionTile(
-                    key: const PageStorageKey('shipment-tracking'),
-                    tilePadding: EdgeInsets.zero,
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    title: Text(copy.shipmentTracking),
-                    subtitle: Text(listingStageName(copy, progress)),
-                    children: _record(context, progress),
-                  ),
-                ),
-              ),
-            ],
-            if (late) ...[
-              sectionGap,
-              ShehnatCallout(message: copy.theServerReportsTheOperational),
-            ],
-          ],
-        );
+        return OpportunityStageTimeline(detail: detail, progress: ready);
       },
     );
-  }
-
-  List<Widget> _record(BuildContext context, ListingProgress progress) {
-    final copy = InvestorStrings.of(context);
-    final schedule = progress.schedule;
-    final original =
-        progress.originalCycleDays ?? schedule?.originalCycleDays;
-    final effective =
-        progress.effectiveCycleDays ?? schedule?.effectiveCycleDays;
-    return [
-      ShehnatMetricGroup(
-        inline: true,
-        items: [
-          for (final (label, cents) in [
-            (InvestorStrings().infoExpectedCost, progress.expectedCostCents),
-            (InvestorStrings().infoPaidExpenses, progress.paidExpenseCents),
-            (InvestorStrings().infoReceivedSales, progress.receivedSaleCents),
-          ])
-            if (cents != '0')
-              ShehnatDisplayValue(label, usdFromCents(cents), numeric: true),
-        ],
-      ),
-      if (original != null)
-        Text(copy.originalPlannedCycleDays2(original.toString())),
-      if (effective != null)
-        Text(copy.effectivePlannedCycleDays2(effective.toString())),
-      if (schedule == null || schedule.fundedAt == null)
-        Text(copy.fundingBasedShipmentForecastUnavailable)
-      else ...[
-        Text(
-          copy.recordedFundingTime2(
-            formatInstantText(context, '${schedule.fundedAt}'),
-          ),
-        ),
-        Text(
-          copy.expectedOperationalCompletion(
-            formatDateText('${schedule.revisedExpectedAt}'),
-          ),
-        ),
-      ],
-      if (progress.shipments.isEmpty) Text(copy.noShipmentMilestonesReturned),
-      for (final shipment in progress.shipments)
-        Padding(
-          padding: const EdgeInsets.only(top: ShehnatSpace.space2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ShehnatSectionHeader(
-                title: shipment.name.trim().isEmpty
-                    ? copy.shipmentTitle(shipment.number)
-                    : shipment.name,
-              ),
-              Text(
-                copy.shipmentStage2(
-                  '${shipment.number}',
-                  shipmentStageName(copy, shipment, shipment.stage),
-                ),
-              ),
-              Text(copy.plannedStartDay2('${shipment.plannedStartDays}')),
-              ShipmentMilestoneTimeline(
-                shipment: shipment,
-                labelForStage: (stage) =>
-                    shipmentStageName(copy, shipment, stage),
-                emptyLabel: copy.noRecordedMilestonesForThis,
-              ),
-              ShipmentCollectionView(
-                collection: shipment.collection,
-                hideZero: true,
-              ),
-            ],
-          ),
-        ),
-    ];
   }
 }

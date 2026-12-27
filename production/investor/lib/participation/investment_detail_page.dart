@@ -251,7 +251,7 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
         sectionGap,
         ShehnatButton(
           label: copy.viewListing,
-          onPressed: () => c.push('/shipments/$listingId'),
+          onPressed: () => c.push('/opportunities/$listingId'),
           variant: ShehnatButtonVariant.secondary,
         ),
       ],

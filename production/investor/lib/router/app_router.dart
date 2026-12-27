@@ -95,12 +95,11 @@ GoRouter createInvestorRouter({
               routes: [
                 GoRoute(
                   path: ':id',
-                  builder: (context, state) {
+                  redirect: (context, state) {
                     final id = state.pathParameters['id']!;
-                    return DetailReadLease(
-                      listingId: id,
-                      child: ShipmentDetailPage(listingId: id),
-                    );
+                    return state.uri.path == '/shipments/$id'
+                        ? '/opportunities/$id'
+                        : null;
                   },
                   routes: [
                     GoRoute(
@@ -120,6 +119,16 @@ GoRouter createInvestorRouter({
                   ],
                 ),
               ],
+            ),
+            GoRoute(
+              path: '/opportunities/:id',
+              builder: (context, state) {
+                final id = state.pathParameters['id']!;
+                return DetailReadLease(
+                  listingId: id,
+                  child: OpportunityDetailPage(listingId: id),
+                );
+              },
             ),
           ],
         ),
