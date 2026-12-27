@@ -32,7 +32,7 @@ mixin WalletStrings {
   String get applyFilters => 'Apply filters';
   String get noBankAccountsAddedYet => 'No bank accounts added yet.';
   String get correctTheDetailsBelowAnd =>
-      'Correct the details below and upload fresh proof to resubmit for verification.';
+      'Use Add Bank with corrected details and fresh proof to resubmit for verification.';
   String get aRejectedAccountRequiresA =>
       'A rejected account requires a new submission with fresh proof. Verification is required again.';
   String get recentVerificationHistory => 'Recent verification history';
@@ -66,6 +66,7 @@ mixin WalletStrings {
   String usd(String value) => signedDollars(value);
   String proof(String value) => 'Proof: $value';
   String get addABankAccount => 'Add a bank account';
+  String get addBank => 'Add Bank';
   String bankTransferRecorded(String value) => 'Bank transfer recorded: $value';
   String independentlyConfirmed(String value) =>
       'Independently confirmed: $value';

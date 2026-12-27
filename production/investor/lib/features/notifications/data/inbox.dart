@@ -50,15 +50,17 @@ final class InboxItem {
   InboxItem.fromJson(Map<String,dynamic> json)
     : id=reqString(json,'id'), createdAt=reqString(json,'created_at'),
       deliveredAt=reqString(json,'delivered_at'), readAt=optString(json,'read_at'),
-      notice=reqString(json,'notice') {
+      notice=reqString(json,'notice'), subject=optString(json,'subject') {
     if(!validId(id)||!noticeLabels.containsKey(notice))throw const FormatException('Invalid notification');
     validateTimestamp(createdAt);
     validateTimestamp(deliveredAt);
     if(readAt!=null)validateTimestamp(readAt!);
   }
-  const InboxItem._(this.id,this.createdAt,this.deliveredAt,this.readAt,this.notice);
+  const InboxItem._(this.id,this.createdAt,this.deliveredAt,this.readAt,this.notice,this.subject);
   final String id,createdAt,deliveredAt,notice;
   final String? readAt;
+  /// The shipment the notice is about. Only the demo sends it so far.
+  final String? subject;
   static bool validId(String value)=>RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(value);
   String get label=>noticeLabels[notice]!;
   /// The one page a notice opens. Fixed here: the server sends no link, and
@@ -78,7 +80,7 @@ final class InboxItem {
   }
   InboxItem read(String time){
     validateTimestamp(time);
-    return InboxItem._(id,createdAt,deliveredAt,time,notice);
+    return InboxItem._(id,createdAt,deliveredAt,time,notice,subject);
   }
 }
 

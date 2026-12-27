@@ -867,6 +867,7 @@ class DemoBackend extends http.BaseClient {
                 ? null
                 : DemoEngine.iso(n['readAt'] as int),
             'notice': n['code'],
+            'subject': n['subject'],
           },
       ],
       {

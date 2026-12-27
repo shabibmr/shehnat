@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
@@ -66,6 +68,17 @@ class BankAccountsPage extends StatelessWidget {
                       if (state.busy) const InvestorLoading(showLabel: false),
                       if (state.message != null)
                         InvestorNotice(message: state.message!),
+                      if (state.countries.isNotEmpty)
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: ShehnatButton(
+                            label: InvestorStrings.of(context).addBank,
+                            onPressed:
+                                state.busy || state.submissionUnconfirmed
+                                ? null
+                                : () => _openAddBank(context, cubit),
+                          ),
+                        ),
                       if (state.loadFailed)
                         InvestorNotice(
                           message: InvestorStrings.of(context)
@@ -194,13 +207,6 @@ class BankAccountsPage extends StatelessWidget {
                           message: InvestorStrings.of(context)
                               .refreshTheBankListBefore,
                         ),
-                      if (state.countries.isNotEmpty)
-                        InvestorCompactPanel(
-                          child: _AddAccountForm(
-                            countries: state.countries,
-                            busy: state.busy || state.submissionUnconfirmed,
-                          ),
-                        ),
                       ScreenButton(
                         label: InvestorStrings.of(context).refreshBankAccounts,
                         variant: ShehnatButtonVariant.secondary,
@@ -212,6 +218,18 @@ class BankAccountsPage extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Future<void> _openAddBank(BuildContext context, BankAccountsCubit cubit) {
+    final pickFile = context.read<PickFile?>();
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BlocProvider.value(
+        value: cubit,
+        child: _AddBankDialog(pickFile: pickFile),
       ),
     );
   }
@@ -234,10 +252,85 @@ class BankAccountsPage extends StatelessWidget {
   }
 }
 
+class _AddBankDialog extends StatefulWidget {
+  const _AddBankDialog({this.pickFile});
+  final PickFile? pickFile;
+
+  @override
+  State<_AddBankDialog> createState() => _AddBankDialogState();
+}
+
+class _AddBankDialogState extends State<_AddBankDialog> {
+  StreamSubscription<BankAccountsState>? _closed;
+
+  @override
+  void initState() {
+    super.initState();
+    // Signing out or losing access closes the cubit, and the form with it.
+    _closed = context.read<BankAccountsCubit>().stream.listen(
+      null,
+      onDone: _close,
+    );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_closed?.cancel());
+    super.dispose();
+  }
+
+  /// Safe to call twice: only a dialog that is still on top is closed.
+  void _close() {
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocConsumer<BankAccountsCubit, BankAccountsState>(
+        // The page explains both of these, so the form gets out of the way.
+        listener: (context, state) {
+          if (state.loadFailed || state.submissionUnconfirmed) _close();
+        },
+        builder: (context, state) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(ShehnatSpace.space4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _AddAccountForm(
+                    countries: state.countries,
+                    busy: state.busy,
+                    pickFile: widget.pickFile,
+                    onAdded: _close,
+                  ),
+                  TextButton(
+                    onPressed: _close,
+                    child: Text(InvestorStrings.of(context).cancel),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
 class _AddAccountForm extends StatefulWidget {
-  const _AddAccountForm({required this.countries, required this.busy});
+  const _AddAccountForm({
+    required this.countries,
+    required this.busy,
+    required this.pickFile,
+    required this.onAdded,
+  });
   final List<({String id, String name})> countries;
   final bool busy;
+  final PickFile? pickFile;
+  final VoidCallback onAdded;
 
   @override
   State<_AddAccountForm> createState() => _AddAccountFormState();
@@ -270,7 +363,7 @@ class _AddAccountFormState extends State<_AddAccountForm> {
       _error = null;
     });
     try {
-      final file = await (context.read<PickFile?>() ?? openFile)(
+      final file = await (widget.pickFile ?? openFile)(
         acceptedTypeGroups: [
           XTypeGroup(
             label: InvestorStrings.of(context).pdfAndImages,
@@ -356,21 +449,11 @@ class _AddAccountFormState extends State<_AddAccountForm> {
           proofBytes: bytes,
         ),
       );
-      if (accepted && mounted) {
-        for (final controller in [
-          _bank,
-          _holder,
-          _branch,
-          _iban,
-          _number,
-          _swift,
-        ]) {
-          controller.clear();
-        }
-        setState(() {
-          _country = null;
-          _proof = null;
-        });
+      if (!mounted) return;
+      if (accepted) {
+        widget.onAdded();
+      } else if (!cubit.isClosed) {
+        setState(() => _error = cubit.state.message);
       }
     } catch (_) {
       if (mounted) {

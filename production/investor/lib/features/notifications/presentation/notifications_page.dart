@@ -42,7 +42,8 @@ class NotificationsPage extends StatelessWidget {
       key: ObjectKey(api),
       create: (_) =>
           InboxCubit(api, current: () => auth.isCurrentSession(session.account))
-            ..refresh(),
+            // Read notices leave the list, so only unread ones are asked for.
+            ..refresh(unread: true),
       child: _InboxView(current: () => auth.isCurrentSession(session.account)),
     );
   }
@@ -65,7 +66,10 @@ class _InboxView extends StatelessWidget {
           return null;
         }
         return () {
-          if (current()) context.go(target);
+          if (!current()) return;
+          // Opening a notice reads it.
+          if (item.readAt == null) cubit.markRead(item.id);
+          context.go(target);
         };
       }
 
@@ -98,17 +102,6 @@ class _InboxView extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(copy.unreadOnly),
-                    value: state.unreadOnly,
-                    onChanged: state.busy
-                        ? null
-                        : (value) => cubit.refresh(unread: value),
-                  ),
-                ),
               ],
             ),
           ),
@@ -132,9 +125,7 @@ class _InboxView extends StatelessWidget {
             ),
           if (!state.loading && state.error == null && state.items.isEmpty)
             ShehnatEmptyState(
-              title: state.unreadOnly
-                  ? InvestorStrings.of(context).noUnreadNotifications
-                  : InvestorStrings.of(context).noNotifications,
+              title: InvestorStrings.of(context).noUnreadNotifications,
               illustration: ShehnatArt.notification,
             ),
           // Day headings only; the server's order is kept.

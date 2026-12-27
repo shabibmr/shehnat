@@ -394,6 +394,8 @@ mixin AccountStrings {
   String get returnOnCapital => 'Return on capital';
   String get byMonth => 'By month';
   String get totalLosses => 'Total Losses';
+  String get totalProfit => 'Total Profit';
+  String get totalReceived => 'Total Received';
   String get statementResult => 'Gain / Loss';
   String get totalWithdrawn => 'Total Withdrawn';
   String get myTrades => 'My Trades';

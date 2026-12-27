@@ -83,21 +83,12 @@ class _MyTradesPageState extends State<MyTradesPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: ShehnatSpace.space2,
                 children: [
-                  if (rows.isEmpty)
-                    ShehnatEmptyState(
-                      illustration: ShehnatArt.shipment,
-                      title: copy.noTradesRecorded,
-                    )
-                  else
-                    _Settled(scope: scope, rows: rows),
-                  // Without server totals the figure covers loaded records only.
-                  if (summary == null) Text(copy.loadedPortfolioTitle),
-                  StatementTotalTile(
-                    tile: DetailKpiTile(
-                      copy.netInvested,
-                      usdFromCents(net.toString()),
-                      side: AlignmentDirectional.centerEnd,
-                    ),
+                  _Settled(
+                    scope: scope,
+                    rows: rows,
+                    netCents: net.toString(),
+                    // Without server totals it covers loaded records only.
+                    loadedOnly: summary == null,
                   ),
                 ],
               );
@@ -109,11 +100,19 @@ class _MyTradesPageState extends State<MyTradesPage> {
   }
 }
 
-/// The table with each shipment's posted result, where it is known.
+/// The table with each shipment's posted result, where it is known, and the
+/// totals under it.
 class _Settled extends StatelessWidget {
-  const _Settled({required this.scope, required this.rows});
+  const _Settled({
+    required this.scope,
+    required this.rows,
+    required this.netCents,
+    required this.loadedOnly,
+  });
   final FinancialScope scope;
   final List<Holding> rows;
+  final String netCents;
+  final bool loadedOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -135,6 +134,38 @@ class _Settled extends StatelessWidget {
                   summary is ReadReady<PostedReturnsSummary> &&
                   postedStatementAgreement(summary.value, returns) ==
                       PostedStatementAgreement.conflict;
+              // A part-loaded list would understate what was received.
+              final complete =
+                  !conflict && returns != null && !returns.hasMore;
+              final items = complete ? returns.items : const <PostedReturn>[];
+              // Only the shipments in the table count towards the totals.
+              final shown = {
+                for (final holding in rows) (holding.id, holding.versionId),
+              };
+              String total(String Function(PostedReturn) cents) => !complete
+                  ? '—'
+                  : usdFromCents(
+                      items
+                          .where(
+                            (r) => shown.contains((r.listingId, r.versionId)),
+                          )
+                          .fold(
+                            BigInt.zero,
+                            (sum, r) => sum + BigInt.parse(cents(r)),
+                          )
+                          .toString(),
+                    );
+              DetailKpiTile tile(String label, String value) => DetailKpiTile(
+                label,
+                value,
+                side: AlignmentDirectional.centerEnd,
+                shrinkValue: true,
+              );
+              final tiles = [
+                tile(copy.totalProfit, total((r) => r.profitLossCents)),
+                tile(copy.totalReceived, total((r) => r.payoutCents)),
+                tile(copy.netInvested, usdFromCents(netCents)),
+              ];
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: ShehnatSpace.space2,
@@ -144,19 +175,31 @@ class _Settled extends StatelessWidget {
                       message: copy.postedStatementConflict,
                       tone: ShehnatCalloutTone.attention,
                     ),
-                  // A part-loaded list would understate what was received.
-                  _TradesTable(
-                    rows,
-                    conflict || returns == null || returns.hasMore
-                        ? const []
-                        : returns.items,
-                  ),
+                  if (rows.isEmpty)
+                    ShehnatEmptyState(
+                      illustration: ShehnatArt.shipment,
+                      title: copy.noTradesRecorded,
+                    )
+                  else
+                    _TradesTable(rows, items),
                   if (returns != null && returns.hasMore)
                     ShehnatButton(
                       label: copy.loadMore,
                       variant: ShehnatButtonVariant.secondary,
                       onPressed: () => scope.postedReturns.add(
                         const ReadMoreRequested(),
+                      ),
+                    ),
+                  if (loadedOnly) Text(copy.loadedPortfolioTitle),
+                  // Very large text gets a tile to a line.
+                  if (MediaQuery.textScalerOf(context).scale(16) > 22)
+                    ...tiles
+                  else
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: ShehnatSpace.space1,
+                        children: [for (final t in tiles) Expanded(child: t)],
                       ),
                     ),
                 ],

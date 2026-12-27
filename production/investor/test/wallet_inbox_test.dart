@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/notifications/data/inbox.dart';
 import 'package:shehnat_investor/features/notifications/presentation/inbox_cubit.dart';
@@ -417,7 +418,12 @@ void main() {
           ];
           final unread = items.where((i) => i['read_at'] == null).length;
           return _json({
-            'items': items,
+            'items': [
+              for (final i in items)
+                if (request.url.queryParameters['unread'] != 'true' ||
+                    i['read_at'] == null)
+                  i,
+            ],
             'nextCursor': null,
             'unreadCount': '$unread',
           });
@@ -443,6 +449,8 @@ void main() {
     expect(posted, [_second, _first]);
     expect(find.text('Mark all as read'), findsNothing);
     expect(find.text('Unread: 0'), findsOneWidget);
+    // Read notices leave the list.
+    expect(find.byType(RecordedNoticeCard), findsNothing);
   });
 
   testWidgets('an activity row opens its own record page', (tester) async {

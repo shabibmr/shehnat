@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 
-import 'information_assertions.dart';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -24,6 +23,23 @@ Map<String, dynamic> row({String? readAt, String notice = 'account_notice'}) =>
       'notice': notice,
     };
 void main() {
+  testWidgets('a notice about a shipment is titled with its name', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RecordedNoticeCard(
+            item: InboxItem.fromJson({
+              ...row(notice: 'listing.approved'),
+              'subject': 'Basmati rice to Kenya',
+            }),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Basmati rice to Kenya'), findsOneWidget);
+    expect(find.text('Listing approved'), findsOneWidget);
+  });
+
   testWidgets('notice card renders only recorded delivery and read state', (
     tester,
   ) async {
@@ -39,24 +55,13 @@ void main() {
       ),
     );
     await show(null);
-    expectMetric(tester, 'Read status', 'Unread', count: 1);
-    expectMetric(
-      tester,
-      'Delivered at',
-      shown(tester, '2026-12-10T00:01:00Z'),
-      count: 1,
-    );
-    expect(find.text('Read at'), findsNothing);
+    expect(find.text('Account notice'), findsOneWidget);
+    expect(find.text(shown(tester, '2026-12-10T00:01:00Z')), findsOneWidget);
+    expect(find.byIcon(Icons.circle), findsOneWidget);
     await tester.tap(find.text('Mark as read'));
     expect(taps, 1);
     await show('2026-12-10T01:00:00Z');
-    expectMetric(tester, 'Read status', 'Read', count: 1);
-    expectMetric(
-      tester,
-      'Read at',
-      shown(tester, '2026-12-10T01:00:00Z'),
-      count: 1,
-    );
+    expect(find.byIcon(Icons.circle), findsNothing);
     expect(find.text('Mark as read'), findsNothing);
     expect(tester.takeException(), isNull);
   });

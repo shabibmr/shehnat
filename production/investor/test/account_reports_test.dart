@@ -46,6 +46,8 @@ void main() {
     expect(find.byKey(const Key('screen-PROF-08')), findsOneWidget);
     expect(find.text('01-$month-${now.year}'), findsOneWidget);
     expect(find.text(copy.netInvested), findsOneWidget);
+    expect(find.text(copy.totalProfit), findsOneWidget);
+    expect(find.text(copy.totalReceived), findsOneWidget);
     expect(find.byKey(const Key('statement-export')), findsOneWidget);
     expect(find.byType(TabBar), findsNothing);
   });
