@@ -64,7 +64,7 @@ void main() {
 
       expect(find.byKey(const Key('screen-PROF-09')), findsOneWidget);
       expect(find.byType(ShehnatSummaryCard), findsOneWidget);
-      expect(find.text(copy.reportExportUnavailable), findsOneWidget);
+      expect(find.text(copy.infoStatementDownloads), findsOneWidget);
       expect(find.textContaining('-\$1.01'), findsWidgets);
 
       await tester.ensureVisible(find.text(copy.infoStatementFilters));
@@ -140,7 +140,7 @@ void main() {
 
       expect(find.byKey(const Key('screen-PROF-10')), findsOneWidget);
       expect(find.byType(ShehnatSummaryCard), findsOneWidget);
-      expect(find.text(copy.reportExportUnavailable), findsOneWidget);
+      expect(find.text(copy.infoStatementDownloads), findsOneWidget);
       expect(find.text('\$48.99'), findsOneWidget);
       expect(find.text('\$50.00'), findsOneWidget);
       expect(find.text('-\$1.01'), findsOneWidget);

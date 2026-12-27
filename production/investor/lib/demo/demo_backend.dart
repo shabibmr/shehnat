@@ -42,6 +42,12 @@ class DemoBackend extends http.BaseClient {
       if (request.url.path.endsWith('/me/wallet/statement')) {
         return _statement(e, query);
       }
+      if (request.url.path.endsWith('/me/portfolio/statement')) {
+        return _tradesStatement(e, query);
+      }
+      if (request.url.path.endsWith('/me/returns/statement')) {
+        return _returnsStatement(e, query);
+      }
       final body = bytes.isEmpty
           ? <String, dynamic>{}
           : jsonDecode(utf8.decode(bytes)) as Json;
@@ -595,6 +601,76 @@ class DemoBackend extends http.BaseClient {
           t['kind'] as String,
           usd(t['amount_cents']),
           t['id'] as String,
+        ],
+    ];
+    final pdf = q['format'] == 'pdf';
+    final bytes = pdf ? statementPdf(rows) : statementCsv(rows);
+    return _reply(200, bytes, {
+      'content-type': pdf ? 'application/pdf' : 'text/csv',
+      'x-statement-sha256': sha256.convert(bytes).toString(),
+    });
+  }
+
+  http.StreamedResponse _tradesStatement(DemoEngine e, Map<String, String> q) {
+    final from = q['from'] ?? '';
+    final through = q['through'] ?? '';
+    String usd(Object? cents) {
+      final value = int.parse(cents as String);
+      return '${value < 0 ? '-' : ''}${value.abs() ~/ 100}.${(value.abs() % 100).toString().padLeft(2, '0')}';
+    }
+
+    final report = _portfolio(e, {'limit': '100'});
+    final items = (report['items'] as List).cast<Json>().where((row) {
+      final day = (row['last_contribution_at'] as String).substring(0, 10);
+      return (from.isEmpty || day.compareTo(from) >= 0) &&
+          (through.isEmpty || day.compareTo(through) <= 0);
+    });
+    final rows = [
+      ['Listing', 'Status', 'Stage', 'Last contribution', 'Invested USD', 'Refunded USD'],
+      for (final r in items)
+        [
+          r['name'] as String,
+          r['status'] as String,
+          '${r['stage']}',
+          r['last_contribution_at'] as String,
+          usd(r['contributed_cents']),
+          usd(r['refunded_cents']),
+        ],
+    ];
+    final pdf = q['format'] == 'pdf';
+    final bytes = pdf ? statementPdf(rows) : statementCsv(rows);
+    return _reply(200, bytes, {
+      'content-type': pdf ? 'application/pdf' : 'text/csv',
+      'x-statement-sha256': sha256.convert(bytes).toString(),
+    });
+  }
+
+  http.StreamedResponse _returnsStatement(
+    DemoEngine e,
+    Map<String, String> q,
+  ) {
+    final from = q['from'] ?? '';
+    final through = q['through'] ?? '';
+    String usd(Object? cents) {
+      final value = int.parse(cents as String);
+      return '${value < 0 ? '-' : ''}${value.abs() ~/ 100}.${(value.abs() % 100).toString().padLeft(2, '0')}';
+    }
+
+    final report = _returns(e, {'limit': '100'});
+    final items = (report['items'] as List).cast<Json>().where((row) {
+      final day = (row['posted_at'] as String).substring(0, 10);
+      return (from.isEmpty || day.compareTo(from) >= 0) &&
+          (through.isEmpty || day.compareTo(through) <= 0);
+    });
+    final rows = [
+      ['Posted at', 'Listing', 'Capital USD', 'Profit/Loss USD', 'Payout USD'],
+      for (final r in items)
+        [
+          r['posted_at'] as String,
+          r['listing_id'] as String,
+          usd(r['capital_cents']),
+          usd(r['profit_loss_cents']),
+          usd(r['payout_cents']),
         ],
     ];
     final pdf = q['format'] == 'pdf';

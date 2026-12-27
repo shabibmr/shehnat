@@ -95,6 +95,18 @@ const investorEndpoints = <ApiEndpoint>[
   ApiEndpoint('GET', '/api/v1/me/portfolio', EndpointStatus.live, 'Portfolio'),
   ApiEndpoint(
     'GET',
+    '/api/v1/me/portfolio/statement',
+    EndpointStatus.live,
+    'Portfolio statement',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/returns/statement',
+    EndpointStatus.live,
+    'Returns statement',
+  ),
+  ApiEndpoint(
+    'GET',
     '/api/v1/me/portfolio/:listingId',
     EndpointStatus.live,
     'Investment detail',

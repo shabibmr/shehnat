@@ -4,6 +4,15 @@ import type {Pool} from 'pg';
 import {actor, customer, ApiError, type Verify} from './auth.js';
 import {tx} from './db.js';
 import {invalidQuantityProjection,readInvestorShipmentQuantities,readInvestorQuantitySummaries,type QuantityPair} from './investor-shipment-quantities.js';
+import {
+  renderReturnsReportCsv,
+  renderReturnsReportPdf,
+  renderTradesReportCsv,
+  renderTradesReportPdf,
+  validReportDay,
+  type ReturnsReportRow,
+  type TradesReportRow,
+} from './investor-reports-export.js';
 
 const security = [{bearerAuth: []}];
 const params = {type: 'object', additionalProperties: false, required: ['id'], properties: {
@@ -343,5 +352,71 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
       verifySnapshot(req.query.snapshot,result.snapshot);
       return result;
     }catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023')throw new ApiError(400,'invalid_request');throw e}
+  });
+  const day={type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'};
+  const reportQuery={type:'object',additionalProperties:false,required:['from','through','format'],properties:{from:day,through:day,format:{type:'string',enum:['csv','pdf']}}};
+  const MAX_REPORT_ROWS=1000;
+  app.get<{Querystring:{from:string;through:string;format:'csv'|'pdf'}}>('/api/v1/me/portfolio/statement',{schema:{security,querystring:reportQuery}},async(req,reply)=>{
+    const party=customer(await actor(req,pool,verify));
+    reply.header('Cache-Control','no-store');
+    const {from,through,format}=req.query;
+    if(!validReportDay(from)||!validReportDay(through)||from>through)throw new ApiError(400,'invalid_request');
+    const rows=await tx(pool,async c=>{
+      const r=await c.query<TradesReportRow>(`WITH own AS MATERIALIZED (${holdings+group})
+        SELECT h.id,h.status,h.name,h.listing_version_id,h.stage,h.contributed_cents,h.refunded_cents,h.contribution_count,h.last_contribution_at
+        FROM own h
+        WHERE h.last_contribution_at >= ($2::date::timestamp AT TIME ZONE 'UTC')
+          AND h.last_contribution_at < (($3::date + 1)::timestamp AT TIME ZONE 'UTC')
+        ORDER BY h.last_contribution_at DESC,h.id DESC,h.listing_version_id DESC
+        LIMIT $4`,[party,from,through,MAX_REPORT_ROWS+1]);
+      if(r.rows.length>MAX_REPORT_ROWS)throw new ApiError(422,'statement_too_large');
+      return r.rows;
+    },{readOnlySnapshot:true});
+    let rendered:{sha256:string;bytes:string|Buffer};
+    try{rendered=format==='csv'?renderTradesReportCsv(from,through,rows):renderTradesReportPdf(from,through,rows)}
+    catch{throw new ApiError(503,'statement_unavailable')}
+    reply.header('Content-Type',format==='csv'?'text/csv; charset=utf-8':'application/pdf');
+    reply.header('Content-Disposition',`attachment; filename="trades-statement-${from}-${through}.${format}"`);
+    reply.header('X-Statement-SHA256',rendered.sha256);
+    return reply.send(rendered.bytes);
+  });
+  app.get<{Querystring:{from:string;through:string;format:'csv'|'pdf'}}>('/api/v1/me/returns/statement',{schema:{security,querystring:reportQuery}},async(req,reply)=>{
+    const a=await actor(req,pool,verify);customer(a);
+    reply.header('Cache-Control','no-store');
+    const {from,through,format}=req.query;
+    if(!validReportDay(from)||!validReportDay(through)||from>through)throw new ApiError(400,'invalid_request');
+    let rows:ReturnsReportRow[];
+    try{
+      rows=await tx(pool,async c=>{
+        const collected:ReturnsReportRow[]=[];
+        const pageSize=100;
+        for(let offset=0;offset<MAX_REPORT_ROWS;offset+=pageSize){
+          const raw=(await c.query('SELECT public.investor_posted_returns_page($1,$2,$3) result',[a.id,offset,pageSize])).rows[0]?.result;
+          const page=validatePostedReturnsPage(raw,pageSize);
+          for(const item of page.items as ReturnsReportRow[]){
+            const dayStr=String(item.posted_at).slice(0,10);
+            if(dayStr>=from&&dayStr<=through){
+              collected.push(item);
+              if(collected.length>MAX_REPORT_ROWS)throw new ApiError(422,'statement_too_large');
+            }
+          }
+          if(!page.hasMore)return collected;
+        }
+        throw new ApiError(422,'statement_too_large');
+      },{readOnlySnapshot:true});
+    }catch(e){
+      if(e instanceof ApiError)throw e;
+      const code=(e as {code?:string}).code;
+      if(code==='42501')throw new ApiError(403,'forbidden');
+      if(code==='22023')throw new ApiError(400,'invalid_request');
+      throw e;
+    }
+    let rendered:{sha256:string;bytes:string|Buffer};
+    try{rendered=format==='csv'?renderReturnsReportCsv(from,through,rows):renderReturnsReportPdf(from,through,rows)}
+    catch{throw new ApiError(503,'statement_unavailable')}
+    reply.header('Content-Type',format==='csv'?'text/csv; charset=utf-8':'application/pdf');
+    reply.header('Content-Disposition',`attachment; filename="returns-statement-${from}-${through}.${format}"`);
+    reply.header('X-Statement-SHA256',rendered.sha256);
+    return reply.send(rendered.bytes);
   });
 }

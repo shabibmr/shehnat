@@ -571,12 +571,46 @@ class InvestorApi {
     required String from,
     required String through,
     required String format,
+  }) => _downloadStatement(
+    endpoint: '/api/v1/me/wallet/statement',
+    from: from,
+    through: through,
+    format: format,
+  );
+
+  Future<List<int>> tradesStatement({
+    required String from,
+    required String through,
+    required String format,
+  }) => _downloadStatement(
+    endpoint: '/api/v1/me/portfolio/statement',
+    from: from,
+    through: through,
+    format: format,
+  );
+
+  Future<List<int>> returnsStatement({
+    required String from,
+    required String through,
+    required String format,
+  }) => _downloadStatement(
+    endpoint: '/api/v1/me/returns/statement',
+    from: from,
+    through: through,
+    format: format,
+  );
+
+  Future<List<int>> _downloadStatement({
+    required String endpoint,
+    required String from,
+    required String through,
+    required String format,
   }) async {
     if (format != 'csv' && format != 'pdf') {
       throw ArgumentError.value(format, 'format');
     }
     final path = Uri(
-      path: '/api/v1/me/wallet/statement',
+      path: endpoint,
       queryParameters: {'from': from, 'through': through, 'format': format},
     ).toString();
     final response = await _client.getBytes(path);

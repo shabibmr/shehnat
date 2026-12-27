@@ -1,7 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart' show ReadContext, WatchContext;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/profile/presentation/reports/statement_export_bar.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
@@ -63,7 +65,16 @@ class ProfitAndLossStatementPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                ShehnatCallout(message: copy.reportExportUnavailable),
+                StatementExportBar(
+                  filePrefix: 'returns-statement',
+                  onExport: (from, through, format) => context
+                      .read<InvestorApi>()
+                      .returnsStatement(
+                        from: from,
+                        through: through,
+                        format: format,
+                      ),
+                ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton(
