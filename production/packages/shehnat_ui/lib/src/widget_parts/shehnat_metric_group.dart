@@ -10,6 +10,7 @@ class ShehnatMetricGroup extends StatelessWidget {
     this.minimumCellWidth = 148,
     this.centered = false,
     this.inline = false,
+    this.valueEndAligned = false,
   }) : assert(maxColumns > 0),
        assert(minimumCellWidth > 0);
   final List<ShehnatDisplayValue> items;
@@ -20,6 +21,9 @@ class ShehnatMetricGroup extends StatelessWidget {
   /// One ruled row per item, label first and value at the end. Falls back to
   /// label above value at large text sizes.
   final bool inline;
+
+  /// In grid mode, aligns the label at the start and the value at the end.
+  final bool valueEndAligned;
 
   Widget _row(BuildContext context, ShehnatDisplayValue item, TextStyle? style) {
     final t = ShehnatTokens.of(context);
@@ -130,16 +134,38 @@ class ShehnatMetricGroup extends StatelessWidget {
                 child: Semantics(
                   container: true,
                   child: Column(
-                    crossAxisAlignment: centered
+                    crossAxisAlignment: valueEndAligned
+                        ? CrossAxisAlignment.stretch
+                        : centered
                         ? CrossAxisAlignment.center
                         : CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ShehnatFitText(item.label, style: labelStyle),
-                      const SizedBox(height: 4),
-                      _DisplayValue(item),
-                      if (item.metadata != null)
-                        ShehnatFitText(item.metadata!, style: labelStyle),
+                      if (valueEndAligned) ...[
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: ShehnatFitText(item.label, style: labelStyle),
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: _DisplayValue(item),
+                        ),
+                        if (item.metadata != null)
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: ShehnatFitText(
+                              item.metadata!,
+                              style: labelStyle,
+                            ),
+                          ),
+                      ] else ...[
+                        ShehnatFitText(item.label, style: labelStyle),
+                        const SizedBox(height: 4),
+                        _DisplayValue(item),
+                        if (item.metadata != null)
+                          ShehnatFitText(item.metadata!, style: labelStyle),
+                      ],
                     ],
                   ),
                 ),

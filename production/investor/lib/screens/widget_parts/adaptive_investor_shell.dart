@@ -18,7 +18,7 @@ class AdaptiveInvestorShell extends StatelessWidget {
   static const _art = [
     ShehnatArt.home,
     ShehnatArt.shipment,
-    ShehnatArt.shipment,
+    ShehnatArt.portfolio,
     ShehnatArt.wallet,
     ShehnatArt.profile,
   ];

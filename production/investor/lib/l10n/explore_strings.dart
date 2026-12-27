@@ -13,8 +13,27 @@ mixin ExploreStrings {
       'Unable to load more opportunities. Retry or refresh.';
   String get opportunityDetails => 'Opportunity Details';
   String get dealAmountTitle => 'Deal Amount';
+  String get dealStructure => 'Deal structure';
   String get estSales => 'Est Sales';
   String get estMargin => 'Est Margin';
+  String get financialsTradeEstimate => 'Trade Estimate';
+  String get financialsEstimatedSales => 'Estimated Sales';
+  String get financialsEstimatedNetProfit => 'Estimated Net Profit';
+  String get financialsProfitBreakdown => 'Profit Breakdown';
+  String get financialsGrossProfit => 'Gross Profit';
+  String get financialsEstimatedServiceFee => 'Estimated Service Fee';
+  String get financialsNetProfit => 'Net Profit';
+  String get financialsProfitSharing => 'Profit Share Offered';
+  String get financialsInvestorShare => 'Investor Share';
+  String get financialsBrokerShare => 'Broker Share';
+  String get financialsFundingAndSettlement => 'Funding & Settlement';
+  String get financialsBrokersContribution => "Broker's Contribution";
+  String get financialsInvestorsContribution => 'Investors contribution';
+  String get financialsInvestmentReceived => 'Investment Received';
+  String financialsDuration(int days) => '(Duration : $days days)';
+  String get financialsSettlement => 'Settlement';
+  String get financialsSettlementTerms =>
+      'After confirmed receipts and reconciliation';
   String get opportunityTabOverview => 'Overview';
   String get opportunityTabFinancials => 'Financials';
   String get opportunityTabCalculator => 'Calculator';

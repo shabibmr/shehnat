@@ -28,11 +28,14 @@ void main() {
       )),
     ));
     final field = find.byKey(const Key('calculator-amount'));
+    expect(find.byType(Slider), findsNothing);
     await tester.enterText(field, '10000');
     await tester.pumpAndSettle();
     expect(find.text(r'$11,128.00'), findsOneWidget);
     expect(find.text('11.28%'), findsOneWidget);
-    final preset = find.text(r'$25,000.00');
+    expect(find.textContaining('downside'), findsNothing);
+    expect(find.textContaining('If sales'), findsNothing);
+    final preset = find.text(r'$25k');
     await tester.ensureVisible(preset);
     await tester.tap(preset);
     await tester.pumpAndSettle();
@@ -40,6 +43,7 @@ void main() {
     expect(cubit.state.amount, '25000.00');
     expect(find.text(r'$27,820.00'), findsOneWidget);
     expect(find.text('20% trading loss'), findsNothing);
+    expect(find.text(r'-$5,000.00'), findsNothing);
     await tester.ensureVisible(find.text('How it’s worked out'));
     await tester.tap(find.text('How it’s worked out'));
     await tester.pumpAndSettle();
@@ -51,13 +55,10 @@ void main() {
     // The headline stays the expected trade.
     expect(tester.widget<Text>(find.byKey(const Key('calculator-return'))).data,
         r'$27,820.00');
-    // Loss and profit stay side by side whichever scenario is selected.
-    // The expected result shows once, in the profit tile.
-    expect(find.text(r'$2,820.00'), findsOneWidget);
-    for (final value in [r'-$5,000.00', 'Loss']) {
-      expect(find.text(value), findsWidgets);
-    }
-    expect(find.textContaining('If sales'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('calculator-profit'))).data,
+        r'$2,820.00');
+    expect(find.text(r'-$5,000.00'), findsOneWidget);
+    expect(find.textContaining('If sales'), findsNothing);
     expect(find.text(r'$20,000.00'), findsWidgets);
     await tester.ensureVisible(field);
     await tester.enterText(field, '40000.01');
