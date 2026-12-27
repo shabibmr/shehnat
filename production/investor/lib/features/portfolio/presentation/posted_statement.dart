@@ -15,6 +15,7 @@ class PostedSettlementView extends StatelessWidget {
     required this.returns,
     this.showHistory = false,
     this.showEmpty = false,
+    this.showTotals = true,
     this.onOpen,
     this.onOpenHolding,
   });
@@ -22,6 +23,9 @@ class PostedSettlementView extends StatelessWidget {
   final PostedReturnsSummary summary;
   final PostedReturns returns;
   final bool showHistory;
+
+  /// False where the screen already shows the result.
+  final bool showTotals;
 
   /// Says there is nothing, for a screen the investor opened to see results.
   /// Elsewhere an empty statement takes no space.
@@ -43,12 +47,14 @@ class PostedSettlementView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShehnatHeading(copy.resultsTitle),
-        PayoutFigures(
-          payoutCents: summary.payoutCents,
-          capitalCents: summary.capitalCents,
-          profitLossCents: summary.profitLossCents,
-        ),
+        if (showTotals) ...[
+          ShehnatHeading(copy.resultsTitle),
+          PayoutFigures(
+            payoutCents: summary.payoutCents,
+            capitalCents: summary.capitalCents,
+            profitLossCents: summary.profitLossCents,
+          ),
+        ],
         if (agreement == PostedStatementAgreement.conflict)
           ShehnatCallout(
             message: copy.postedStatementConflict,

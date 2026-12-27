@@ -1,17 +1,20 @@
 part of '../shared.dart';
 
-/// Bordered KPI tile with label top-start and value bottom-end.
+/// Bordered KPI tile with label top-start and value bottom-end, or both on one
+/// [side].
 class DetailKpiTile extends StatelessWidget {
   const DetailKpiTile(
     this.label,
     this.value, {
     super.key,
     this.numeric = true,
+    this.side,
   });
 
   final String label;
   final String value;
   final bool numeric;
+  final AlignmentDirectional? side;
 
   @override
   Widget build(BuildContext context) {
@@ -32,17 +35,19 @@ class DetailKpiTile extends StatelessWidget {
             spacing: 6,
             children: [
               Align(
-                alignment: AlignmentDirectional.centerStart,
+                alignment: side ?? AlignmentDirectional.centerStart,
                 child: Text(
                   label,
                   style: text.labelMedium?.copyWith(color: t.inkMuted),
                 ),
               ),
               Align(
-                alignment: AlignmentDirectional.centerEnd,
+                alignment: side ?? AlignmentDirectional.centerEnd,
                 child: Text(
                   value,
-                  textAlign: TextAlign.end,
+                  textAlign: side == AlignmentDirectional.centerStart
+                      ? TextAlign.start
+                      : TextAlign.end,
                   textDirection: numeric ? TextDirection.ltr : null,
                   style: text.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,

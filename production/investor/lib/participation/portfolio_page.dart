@@ -6,13 +6,16 @@ import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart' show WatchContext;
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, WatchContext;
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 
+import 'data.dart';
 import 'journey_page.dart';
 
 class PortfolioPage extends StatelessWidget {
@@ -50,8 +53,6 @@ class PortfolioPage extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  PortfolioOverview(portfolio: json),
-                  const SizedBox(height: 16),
                   if (items.isEmpty && !json.hasMore)
                     ShehnatEmptyState(
                       illustration: ShehnatArt.shipment,
@@ -74,13 +75,30 @@ class PortfolioPage extends StatelessWidget {
                       ),
                       tile: (h) => PortfolioHoldingRow(h),
                     ),
+                  const SizedBox(height: 16),
+                  BlocBuilder<
+                    ReadBloc<PostedReturnsSummary>,
+                    ReadState<PostedReturnsSummary>
+                  >(
+                    bloc: scope.postedReturnsSummary,
+                    // A failed read is reported by the statement below.
+                    builder: (_, state) => PortfolioTotals(
+                      portfolio: json,
+                      profitLossCents: switch (state) {
+                        ReadReady(:final value)
+                            when value.allocationCount != '0' =>
+                          value.profitLossCents,
+                        _ => null,
+                      },
+                    ),
+                  ),
                 ],
               );
             },
           ),
           if (!showPostedStatement) ...[
             sectionGap,
-            _PostedStatementSection(quietForKyc: true),
+            _PostedStatementSection(quietForKyc: true, warningsOnly: true),
           ],
         ],
       ),
@@ -92,20 +110,25 @@ class _PostedStatementSection extends StatelessWidget {
   const _PostedStatementSection({
     this.showEmpty = false,
     this.quietForKyc = false,
+    this.warningsOnly = false,
   });
   final bool showEmpty, quietForKyc;
+
+  /// Leaves out the totals and the per-shipment rows.
+  final bool warningsOnly;
   @override
   Widget build(BuildContext c) => InvestorReadView(
     quietForKyc: quietForKyc,
     bloc: c.watch<FinancialScope>().postedReturnsSummary,
     builder: (summary) => InvestorReadView(
       bloc: c.watch<FinancialScope>().postedReturns,
-      hasMore: (value) => value.hasMore,
+      hasMore: warningsOnly ? null : (PostedReturns value) => value.hasMore,
       builder: (returns) => PostedSettlementView(
         summary: summary,
         returns: returns,
-        showHistory: true,
+        showHistory: !warningsOnly,
         showEmpty: showEmpty,
+        showTotals: !warningsOnly,
         onOpenHolding: (id, versionId) =>
             c.push(holdingLocation(id, versionId: versionId)),
       ),
