@@ -64,7 +64,11 @@ void main() {
         findsWidgets,
         reason: '$page',
       );
-      expect(find.textContaining(RegExp('with email')), findsWidgets);
+      expect(
+        find.textContaining(RegExp('with email')),
+        page is LoginPage ? findsNothing : findsWidgets,
+        reason: '$page',
+      );
       expect(
         find.textContaining(
           RegExp(r'\b(phone|sms|otp|pin|passcode|biometric|face id|fingerprint)\b',
@@ -77,7 +81,7 @@ void main() {
   });
 
   testWidgets('invalid entries never reach the provider', (tester) async {
-    await open(tester, const LoginPage());
+    await open(tester, const WelcomePage());
     await tap(tester, copy.signInWithEmail);
     await tap(tester, copy.signIn);
     expect(find.text(copy.enterYourEmail), findsOneWidget);
@@ -89,7 +93,7 @@ void main() {
   testWidgets('a wrong password keeps the address, clears the password and can be retried', (
     tester,
   ) async {
-    await open(tester, const LoginPage());
+    await open(tester, const WelcomePage());
     await tap(tester, copy.signInWithEmail);
     await enter(tester, 'sign-in-email', 'ada@example.test');
     // The keyboard must not rebuild the form and lose what was typed.
@@ -116,7 +120,7 @@ void main() {
   testWidgets('every control is locked while a sign-in is running', (
     tester,
   ) async {
-    await open(tester, const LoginPage());
+    await open(tester, const WelcomePage());
     await tap(tester, copy.signInWithEmail);
     await enter(tester, 'sign-in-email', 'ada@example.test');
     await enter(tester, 'sign-in-password', 'secret');
@@ -168,7 +172,7 @@ void main() {
   testWidgets('reset shows one message that does not reveal an account', (
     tester,
   ) async {
-    await open(tester, const LoginPage());
+    await open(tester, const WelcomePage());
     await tap(tester, copy.signInWithEmail);
     await enter(tester, 'sign-in-email', 'ada@example.test');
     await tap(tester, copy.forgotPassword);
@@ -188,7 +192,7 @@ void main() {
   testWidgets('another account can be used from the confirmation screen', (
     tester,
   ) async {
-    await open(tester, const LoginPage());
+    await open(tester, const WelcomePage());
     await tap(tester, copy.signInWithEmail);
     await enter(tester, 'sign-in-email', 'ada@example.test');
     await enter(tester, 'sign-in-password', 'secret');
@@ -214,7 +218,7 @@ void main() {
         final semantics = tester.ensureSemantics();
         await open(
           tester,
-          const LoginPage(),
+          const WelcomePage(),
           size: Size(width, 800),
           scale: 2,
           mint: mint,

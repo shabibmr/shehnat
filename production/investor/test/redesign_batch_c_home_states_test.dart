@@ -233,15 +233,16 @@ void main() {
             }
             if (scenario == _HomeCase.empty) {
               expect(find.text(_copy.yourShipments), findsNothing);
-              expect(find.text(_copy.viewAllHoldings), findsNothing);
+              expect(find.text(_copy.homeShowAllShipments), findsNothing);
               expect(find.text(_copy.infoContributions), findsNothing);
             }
             if (scenario == _HomeCase.active ||
                 scenario == _HomeCase.partial) {
               final id = demo ? holding['id'] : fixtureListingId;
-              expect(find.byKey(ValueKey('dashboard-operational-$id')),
+              expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> &&
+                  (w.key! as ValueKey<String>).value.startsWith('holding-$id-')),
                   findsOneWidget);
-              expect(find.text(_copy.viewAllHoldings), findsOneWidget);
+              expect(find.text(_copy.homeShowAllShipments), findsOneWidget);
             }
             if (scenario == _HomeCase.partial) {
               expect(find.text(_copy.partialSummaryMoreHoldingsAre),

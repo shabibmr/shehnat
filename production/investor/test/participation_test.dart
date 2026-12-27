@@ -175,7 +175,7 @@ void main() {
       expect(fixture.postedKeys, isEmpty);
       router.go('/home');
       await tester.pumpAndSettle();
-      await click(tester, 'View all holdings');
+      await click(tester, 'Show all');
       router.go('/portfolio?group=completed');
       await tester.pumpAndSettle();
       expect(

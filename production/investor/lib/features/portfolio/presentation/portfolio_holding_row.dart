@@ -10,10 +10,16 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 
 /// One shipment holding: the investor's money and progress along its stages.
 class PortfolioHoldingRow extends StatelessWidget {
-  const PortfolioHoldingRow(this.holding, {super.key, this.quantities});
+  const PortfolioHoldingRow(
+    this.holding, {
+    super.key,
+    this.quantities,
+    this.hideAmounts = false,
+  });
 
   final Holding holding;
   final Widget? quantities;
+  final bool hideAmounts;
 
   @override
   Widget build(BuildContext context) {
@@ -83,11 +89,13 @@ class PortfolioHoldingRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                // Wraps the status under the name when large text needs it.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: ShehnatSpace.space2,
                   children: [
-                    Expanded(child: Text(h.name, style: text.titleMedium)),
-                    const SizedBox(width: ShehnatSpace.space2),
+                    Text(h.name, style: text.titleMedium),
                     _ShimmerStatus(
                       label: h.stage == 5
                           ? copy.soldOrWrittenOff
@@ -120,7 +128,7 @@ class PortfolioHoldingRow extends StatelessWidget {
                         spacing: ShehnatSpace.space2,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          amount,
+                          if (!hideAmounts) amount,
                           if (h.status != 'live')
                             Text(copy.listingStatus(h.status)),
                           ?quantities,
@@ -154,7 +162,7 @@ class PortfolioHoldingRow extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (h.refundedCents != '0')
+                if (!hideAmounts && h.refundedCents != '0')
                   Text('${copy.refundedLabel} ${usdFromCents(h.refundedCents)}'),
               ],
             ),

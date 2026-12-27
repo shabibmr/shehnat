@@ -28,7 +28,7 @@ void main() {
       (tester) async {
     await start(tester, InvestorFixture());
     expect(find.text('Posted profit / loss'), findsNothing);
-    final holding = find.byKey(const Key('dashboard-operational-$fixtureListingId'));
+    final holding = find.byKey(const Key('holding-$fixtureListingId-version-1'));
     expect(find.descendant(of: holding, matching: find.text('Agricultural goods')), findsOneWidget);
   });
 

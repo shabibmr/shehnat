@@ -35,13 +35,9 @@ mixin ExploreStrings {
   String get financialsSettlementTerms =>
       'After confirmed receipts and reconciliation';
   String get opportunityTabOverview => 'Overview';
+  String get opportunityTabStages => 'Stages';
   String get opportunityTabFinancials => 'Financials';
   String get opportunityTabCalculator => 'Calculator';
-  String get opportunityTabDocuments => 'Documents';
-  String get shipmentDocumentsUnavailable =>
-      'Shipment documents are not available in the app yet.';
-  String get shipmentDocumentsScope =>
-      'Verified trade documents and agreements for this opportunity will appear here once published.';
   String get shipmentStagesTitle => 'Shipment stages';
   String estimatedStageDate(String date) => 'Est. $date';
   String get stageDatePending => 'Est. pending';
@@ -95,9 +91,18 @@ mixin ExploreStrings {
   String get noRecordedMilestonesForThis =>
       'No recorded milestones for this shipment.';
   String get overviewRemaining => 'Remaining';
-  String get overviewMinimum => 'Minimum';
+  String get overviewProduct => 'Product';
+  String get overviewQuantity => 'Quantity';
+  String get overviewSource => 'Source';
+  String get overviewDestination => 'Destination';
+  String get overviewStartDate => 'Start date';
+  String get overviewCompletionDate => 'Completion date';
+  String get overviewDateNotSet => 'Not set';
+  String get overviewDealAmount => 'Deal amount';
+  String get overviewSalesAmount => 'Sales amount';
+  String get overviewRemainingFunding => 'Remaining funding';
+  String get overviewProfitShareOffer => 'Profit share offer';
   String get overviewProfitShare => 'Investor profit share';
-  String get overviewCycle => 'Cycle';
   String fundedOfDeal(String funded, String deal) => 'Funded: $funded/$deal';
   String tradeStartEta(int days) => switch (days) {
     0 => 'ETA today',

@@ -206,7 +206,7 @@ void main() {
       InvestorFixture()..quantityShipments = mixed,
     );
     final row = find.byKey(
-      const ValueKey('dashboard-operational-$fixtureListingId'),
+      const ValueKey('holding-$fixtureListingId-version-1'),
     );
     await reveal(tester, row);
     const lines = [

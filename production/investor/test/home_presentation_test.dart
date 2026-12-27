@@ -413,7 +413,7 @@ void main(){
     expect(find.byKey(const Key('wallet-hidden')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('Home shipments show 2 live items initially and expand on Show all', (
+  testWidgets('Home lists 3 live shipments at most and links to My Shipments', (
     tester,
   ) async {
     final ids = [
@@ -466,35 +466,27 @@ void main(){
         }
         return null;
       };
-    await start(tester, fixture);
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[0]}')), findsOneWidget);
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[1]}')), findsOneWidget);
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[2]}')), findsNothing);
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[3]}')), findsNothing);
-    expect(find.byKey(const ValueKey('dashboard-operational-$closedId')), findsNothing);
-    final toggle = find.byKey(const Key('home-shipments-toggle'));
-    expect(toggle, findsOneWidget);
-    expect(find.descendant(of: toggle, matching: find.text('Show all')), findsOneWidget);
-
-    await reveal(tester, toggle);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-
-    for (final id in ids) {
-      expect(find.byKey(ValueKey('dashboard-operational-$id')), findsOneWidget);
+    final router = await start(tester, fixture);
+    Finder row(String id) => find.byKey(ValueKey('holding-$id-version-1'));
+    for (final id in ids.take(3)) {
+      expect(row(id), findsOneWidget);
     }
-    expect(find.byKey(const ValueKey('dashboard-operational-$closedId')), findsNothing);
-    expect(find.descendant(of: toggle, matching: find.text('Show less')), findsOneWidget);
+    expect(row(ids[3]), findsNothing);
+    expect(row(closedId), findsNothing);
+    final rows = find.descendant(of: row(ids[0]), matching: find.textContaining(r'$'));
+    expect(rows, findsOneWidget);
 
-    await reveal(tester, toggle);
-    await tester.tap(toggle);
+    // Hiding the balance hides the amounts on the rows too.
+    await reveal(tester, find.byKey(const Key('home-wallet-privacy')));
+    await tester.tap(find.byKey(const Key('home-wallet-privacy')));
     await tester.pumpAndSettle();
+    expect(rows, findsNothing);
 
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[0]}')), findsOneWidget);
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[1]}')), findsOneWidget);
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[2]}')), findsNothing);
-    expect(find.byKey(ValueKey('dashboard-operational-${ids[3]}')), findsNothing);
-    expect(find.descendant(of: toggle, matching: find.text('Show all')), findsOneWidget);
+    final all = find.byKey(const Key('home-shipments-show-all'));
+    await reveal(tester, all);
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/portfolio');
     expect(tester.takeException(), isNull);
   });
   test('recorded codes read as labels',(){

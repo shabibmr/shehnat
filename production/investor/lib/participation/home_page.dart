@@ -16,7 +16,6 @@ import 'package:flutter_bloc/flutter_bloc.dart'
         BlocBuilder,
         ReadContext,
         WatchContext;
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/widgets/login_svg_logo.dart';
@@ -28,9 +27,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/financial_s
 import 'package:shehnat_investor/features/settings/presentation/investor_preferences_cubit.dart';
 
 
-import 'data.dart'
-    show
-        PortfolioData;
 import 'journey_page.dart';
 
 
@@ -76,20 +72,7 @@ class _HomePageState extends State<HomePage> {
       appBarLogo: _appBarLogo(c),
       actions: const [HomeNotificationBell()],
       pullToRefresh: true,
-      refresh: () {
-        scope.refreshDashboardReads();
-        final portfolio = scope.portfolio.state;
-        if (portfolio is ReadReady<PortfolioData>) {
-          for (final holding
-              in portfolio.value.items
-                  .where((h) => h.status == 'live')
-                  .take(homePreviewHoldings)) {
-            scope
-                .progress(holding.id, versionId: holding.versionId)
-                .add(const ReadRequested());
-          }
-        }
-      },
+      refresh: scope.refreshDashboardReads,
       child: LayoutBuilder(
         builder: (context, bounds) {
           final account = <Widget>[

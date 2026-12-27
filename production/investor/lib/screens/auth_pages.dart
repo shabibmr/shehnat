@@ -69,11 +69,10 @@ class _SessionNotice extends StatelessWidget {
 /// keyboards, and accessibility text sizes.
 class _AuthViewport extends StatelessWidget {
   const _AuthViewport({required this.screenId, required this.introduction,
-    required this.actions, this.minimalLogin = false,
-    this.fitEntry = true});
+    required this.actions, this.minimalLogin = false});
   final String screenId;
   final Widget introduction, actions;
-  final bool minimalLogin, fitEntry;
+  final bool minimalLogin;
 
   @override
   Widget build(BuildContext context) => minimalLogin
@@ -81,7 +80,6 @@ class _AuthViewport extends StatelessWidget {
           screenId: screenId,
           introduction: introduction,
           actions: actions,
-          fitEntry: fitEntry,
         )
       : Scaffold(
     key: Key('screen-$screenId'),
@@ -120,15 +118,10 @@ class _LoginReferenceViewport extends StatelessWidget {
     required this.screenId,
     required this.introduction,
     required this.actions,
-    required this.fitEntry,
   });
 
   final String screenId;
   final Widget introduction, actions;
-
-  /// False while a form is open: the switch back to natural height when the
-  /// keyboard appears would otherwise rebuild the form and lose its input.
-  final bool fitEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -138,8 +131,7 @@ class _LoginReferenceViewport extends StatelessWidget {
     // Only the settled provider-entry screen needs the single-viewport fit.
     // Loading/error notices, debug credentials and the keyboard keep their
     // existing natural-height scrolling rather than imposing a height limit.
-    final fitEntry = this.fitEntry &&
-        context.watch<AuthBloc>().state is AuthSignedOut &&
+    final fitEntry = context.watch<AuthBloc>().state is AuthSignedOut &&
         context.read<SessionRepository>() is GoogleSessionRepository &&
         MediaQuery.viewInsetsOf(context).bottom == 0;
     return Scaffold(
@@ -409,7 +401,6 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _credential = TextEditingController();
-  bool _emailOpen = false;
 
   @override
   void dispose() {
@@ -431,7 +422,6 @@ class _LoginPageState extends State<LoginPage> {
     return _AuthViewport(
       screenId: 'AUTH-03',
       minimalLogin: true,
-      fitEntry: !_emailOpen,
       introduction: Column(
         children: [
           Semantics(
@@ -471,11 +461,6 @@ class _LoginPageState extends State<LoginPage> {
           _SessionNotice(state, 'login-auth-error', allowSessionRetry: false),
           if (state is AuthEmailConfirmationRequired)
             EmailConfirmationPanel(state: state)
-          else if (_emailOpen)
-            EmailSignInForm(
-              locked: locked,
-              onClose: () => setState(() => _emailOpen = false),
-            )
           else ...[
           if (methods.google)
             OutlinedButton(
@@ -524,19 +509,8 @@ class _LoginPageState extends State<LoginPage> {
                 ],
               ),
             ),
-          if (methods.email) ...[
-            const SizedBox(height: 12),
-            ScreenButton(
-              key: const Key('login-email'),
-              label: copy.signInWithEmail,
-              variant: ShehnatButtonVariant.secondary,
-              onPressed: locked
-                  ? null
-                  : () => setState(() => _emailOpen = true),
-            ),
-          ],
           if (methods.registration) ...[
-            SizedBox(height: methods.email ? 8 : 20),
+            const SizedBox(height: 20),
             FilledButton(
               key: const Key('login-create-account'),
               onPressed: locked ? null : () => context.push('/register'),

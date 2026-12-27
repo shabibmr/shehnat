@@ -24,7 +24,7 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
-import 'package:shehnat_investor/widgets/card_quantities.dart' show shownQuantity;
+import 'package:shehnat_investor/widgets/card_quantities.dart' show CardQuantities, shownQuantity;
 import 'package:shehnat_investor/widgets/segmented_tabs.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
 
@@ -35,6 +35,7 @@ import 'package:shehnat_investor/features/participation/presentation/investment_
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 
+import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'opportunity_stage_timeline.dart';
 import 'data.dart'
     show
@@ -80,6 +81,9 @@ class _OpportunityDetailBody extends StatelessWidget {
     scope.listing(listingId).add(const ReadRequested());
     scope.fundingAllocation(listingId).add(const ReadRequested());
     scope.progress(listingId).add(const ReadRequested());
+    scope
+        .quantitySummaries([(listingId: listingId, versionId: null)])
+        .add(const ReadRequested());
   }
 
   @override
@@ -222,9 +226,9 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
         _segmentedControl(c, copy),
         sectionGap,
         switch (_tab) {
-          1 => _financials(c, d),
-          2 => _calculator(c, d, copy),
-          3 => _documents(c, copy),
+          1 => _OpportunityStages(listingId: widget.listingId, detail: d),
+          2 => _financials(c, d),
+          3 => _calculator(c, d, copy),
           _ => _overview(c, d, copy),
         },
       ],
@@ -235,22 +239,49 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
       ShehnatSegmentedTabs(
         tabs: [
           (key: const Key('opportunity-tab-overview'), label: copy.opportunityTabOverview),
+          (key: const Key('opportunity-tab-stages'), label: copy.opportunityTabStages),
           (key: const Key('opportunity-tab-financials'), label: copy.opportunityTabFinancials),
           (key: const Key('opportunity-tab-calculator'), label: copy.opportunityTabCalculator),
-          (key: const Key('opportunity-tab-documents'), label: copy.opportunityTabDocuments),
         ],
         selectedIndex: _tab,
         onSelected: (index) => setState(() => _tab = index),
       );
 
   Widget _overview(BuildContext c, ListingDetail d, InvestorStrings copy) {
-    final pct = shownQuantity(d.listing.investorProfitPct);
-    final tiles = [
-      (copy.overviewMinimum, usdFromCents(d.listing.minimumInvestmentCents)),
-      (copy.overviewCycle, copy.demoCycleDays(d.listing.cycleDays)),
-      (copy.overviewProfitShare, '$pct%'),
-      (copy.fundsRaised, usdFromCents(d.raisedCents)),
-    ];
+    final scope = c.watch<FinancialScope>();
+    final progressBloc = scope.progress(widget.listingId);
+    final allocationBloc = scope.fundingAllocation(widget.listingId);
+    final share = percentMillionths(d.listing.investorProfitPct);
+    String part(BigInt millionths) =>
+        formatMillionthsPercent(millionths).replaceAll('%', '');
+    final dates =
+        BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
+          bloc: progressBloc,
+          builder: (context, state) {
+            // The same dates the Stages tab shows: first and last stage.
+            final stages = resolveOpportunityStages(
+              d,
+              state is ReadReady<ListingProgress> ? state.value : null,
+            );
+            String date(OpportunityStageItem item) => switch (item.dateKind) {
+              StageDateKind.recorded => formatInstantText(
+                context,
+                item.instantText!,
+              ),
+              StageDateKind.estimated => copy.estimatedStageDate(
+                formatDateText(item.calendarDate!.toIso8601String()),
+              ),
+              StageDateKind.pending => copy.overviewDateNotSet,
+            };
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _OverviewRow(copy.overviewStartDate, date(stages.first)),
+                _OverviewRow(copy.overviewCompletionDate, date(stages.last)),
+              ],
+            );
+          },
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -258,15 +289,62 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           InvestorNotice(message: copy.investmentReviewOnlyHint),
           sectionGap,
         ],
-        DetailKpiGrid(
-          tiles: [
-            for (final (label, value) in tiles) DetailKpiTile(label, value),
-          ],
+        _OverviewRow(copy.overviewProduct, d.listing.name),
+        _OverviewRow.child(
+          copy.overviewQuantity,
+          CardQuantities(
+            [(listingId: widget.listingId, versionId: null)],
+            0,
+            style: Theme.of(c).textTheme.bodyMedium,
+          ),
         ),
-        sectionGap,
-        _OpportunityStages(
-          listingId: widget.listingId,
-          detail: d,
+        _OverviewRow(copy.overviewSource, d.origin),
+        _OverviewRow(copy.overviewDestination, d.destination),
+        dates,
+        _OverviewRow(
+          copy.overviewDealAmount,
+          usdFromCents(d.listing.dealAmountCents),
+        ),
+        _OverviewRow(
+          copy.overviewSalesAmount,
+          usdFromCents(d.listing.expectedSaleCents),
+        ),
+        BlocBuilder<
+          ReadBloc<CurrentFundingAllocation>,
+          ReadState<CurrentFundingAllocation>
+        >(
+          bloc: allocationBloc,
+          builder: (context, state) {
+            if (state is! ReadReady<CurrentFundingAllocation>) {
+              return _OverviewRow.child(
+                copy.financialsBrokersContribution,
+                InvestorReadView(
+                  bloc: allocationBloc,
+                  builder: (_) => const SizedBox.shrink(),
+                ),
+              );
+            }
+            final funding = state.value;
+            // A waived deposit is covered by the platform, not the broker.
+            return funding.depositWaived
+                ? _OverviewRow(
+                    copy.infoTreasuryStandIn,
+                    usdFromCents(funding.treasuryStandInCents!),
+                  )
+                : _OverviewRow(
+                    copy.financialsBrokersContribution,
+                    usdFromCents(funding.progress.managerDepositCents),
+                  );
+          },
+        ),
+        _OverviewRow(copy.fundsRaised, usdFromCents(d.raisedCents)),
+        _OverviewRow(
+          copy.overviewRemainingFunding,
+          usdFromCents(d.remainingCents),
+        ),
+        _OverviewRow(
+          copy.overviewProfitShareOffer,
+          '${part(share)}:${part(BigInt.from(1000000) - share)}',
         ),
       ],
     );
@@ -585,26 +663,63 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
     );
   }
 
-  Widget _documents(BuildContext c, InvestorStrings copy) {
-    final t = ShehnatTokens.of(c);
-    return Material(
-      key: const Key('opportunity-documents'),
-      color: t.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ShehnatRadius.card),
-        side: BorderSide(color: t.line),
+  ShehnatDisplayValue _money(String label, String cents) =>
+      ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
+}
+
+/// One Overview fact: label, then value. Large text stacks them.
+class _OverviewRow extends StatelessWidget {
+  _OverviewRow(this.label, String value)
+    : value = Text(value, textAlign: TextAlign.end);
+  const _OverviewRow.child(this.label, this.value);
+  final String label;
+  final Widget value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ShehnatTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final name = Text(
+      label,
+      style: text.bodyMedium?.copyWith(color: t.inkMuted),
+    );
+    final styled = DefaultTextStyle.merge(
+      style: text.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      clipBehavior: Clip.antiAlias,
-      child: ShehnatEmptyState(
-        title: copy.shipmentDocumentsUnavailable,
-        body: copy.shipmentDocumentsScope,
-        illustration: ShehnatArt.documents,
+      child: value,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: MergeSemantics(
+          child: MediaQuery.textScalerOf(context).scale(16) > 22
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [name, styled],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: ShehnatSpace.space2,
+                  children: [
+                    name,
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.topEnd,
+                        child: styled,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
-
-  ShehnatDisplayValue _money(String label, String cents) =>
-      ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
 }
 
 /// The one screenful that says what this is and how far funding has got.

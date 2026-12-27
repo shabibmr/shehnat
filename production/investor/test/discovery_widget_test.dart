@@ -28,6 +28,9 @@ void main() {
     expect(tester.widget<InvestorHeroArt>(art).illustration,
       InvestorIllustration.goods);
     expect(find.byKey(const Key('opportunity-overview')), findsOneWidget);
+    expect(find.byKey(const Key('opportunity-stages')), findsNothing);
+    await tester.tap(find.byKey(const Key('opportunity-tab-stages')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('opportunity-stages')), findsOneWidget);
     expect(find.text('Shipment stages'), findsOneWidget);
     expect(find.text('Funding open'), findsWidgets);
@@ -41,14 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     await reveal(tester, find.text('How it’s worked out'));
     expect(find.byKey(const Key('investment-calculator')), findsOneWidget);
-    await reveal(tester, find.byKey(const Key('opportunity-tab-documents')));
-    await tester.tap(find.byKey(const Key('opportunity-tab-documents')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('opportunity-documents')), findsOneWidget);
-    expect(
-      find.text('Shipment documents are not available in the app yet.'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('opportunity-tab-documents')), findsNothing);
     expect(f.writes, 0);
     expect(tester.takeException(), isNull);
   });

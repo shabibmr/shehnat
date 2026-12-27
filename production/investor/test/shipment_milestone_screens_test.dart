@@ -143,6 +143,11 @@ Future<void> _open(WidgetTester tester) async {
     await tester.pumpAndSettle();
     return;
   }
+  final stagesTab = find.byKey(const Key('opportunity-tab-stages'));
+  if (stagesTab.evaluate().isNotEmpty) {
+    await tester.tap(stagesTab);
+    await tester.pumpAndSettle();
+  }
   final row = find.text('Shipment tracking').hitTestable();
   if (row.evaluate().isEmpty ||
       find.byType(ShipmentMilestoneTimeline).evaluate().isNotEmpty) {
@@ -294,6 +299,7 @@ void main() {
         await _open(tester);
         unawaited(router.push('/shipments/$fixtureListingId'));
         await tester.pumpAndSettle();
+        await _open(tester);
         router.pop();
         await tester.pumpAndSettle();
         // The pushed opportunity page reads the current revision: the same
