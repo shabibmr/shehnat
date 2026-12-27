@@ -167,7 +167,7 @@ class _StatementExportMenuState extends State<StatementExportMenu> {
     return PopupMenuButton<String>(
       key: const Key('statement-export'),
       tooltip: copy.infoStatementDownloads,
-      icon: const Icon(Icons.file_download_outlined),
+      icon: const Icon(Icons.ios_share),
       enabled: widget.enabled && !_saving,
       onSelected: _download,
       itemBuilder: (_) => [
