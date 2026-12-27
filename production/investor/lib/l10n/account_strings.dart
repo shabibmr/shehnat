@@ -379,13 +379,14 @@ mixin AccountStrings {
   String get settingsHideBalanceDescription =>
       'Mask wallet and Home balances when you open the app.';
   String get accountReportsSection => 'Reports and statements';
-  String get accountStatement => 'Account statement';
+  String get accountStatement => 'Account Statement';
   String get periodFrom => 'From';
   String get periodTo => 'To';
   String get statementDate => 'Date';
   String get statementDescription => 'Description';
   String get statementShipment => 'Shipment';
-  String get statementStatus => 'Status';
+  String get statementProfitLoss => 'Profit / Loss';
+  String get statementReceived => 'Received';
   String get totalAdded => 'Total Added';
   String get totalGains => 'Total Gains';
   String profitAndLossPeriod(String from, String to) => '$from to $to';
@@ -395,14 +396,14 @@ mixin AccountStrings {
   String get totalLosses => 'Total Losses';
   String get statementResult => 'Gain / Loss';
   String get totalWithdrawn => 'Total Withdrawn';
-  String get myTrades => 'My trades';
-  String get gainsAndLossesReport => 'Gains and losses report';
-  String get profitAndLossStatement => 'Profit and loss account statement';
+  String get myTrades => 'My Trades';
+  String get gainsAndLossesReport => 'Gains & Losses Report';
+  String get profitAndLossStatement => 'Profit & Loss Account Statement';
   String get allocationCountLabel => 'Posted settlements';
   String get netProfitOrLossLabel => 'Net profit or loss';
   String get noTradesRecorded => 'No trades recorded yet.';
-  String get openPostedBreakdown => 'View gains and losses report';
-  String get openProfitAndLossStatement => 'View profit and loss statement';
+  String get openPostedBreakdown => 'View Gains & Losses Report';
+  String get openProfitAndLossStatement => 'View Profit & Loss Statement';
   String get reportNoMatchingRows => 'No settlements in this period.';
   String get reportExportUnavailable =>
       'Date-filtered and CSV/PDF exports are available for Account statement only.';

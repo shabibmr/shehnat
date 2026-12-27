@@ -1,7 +1,11 @@
-import 'package:flutter_bloc/flutter_bloc.dart' show ReadContext, WatchContext;
+import 'package:flutter_bloc/flutter_bloc.dart'
+    show BlocBuilder, ReadContext, WatchContext;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_investor/features/profile/presentation/reports/statement_header.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
@@ -85,7 +89,7 @@ class _MyTradesPageState extends State<MyTradesPage> {
                       title: copy.noTradesRecorded,
                     )
                   else
-                    _TradesTable(rows),
+                    _Settled(scope: scope, rows: rows),
                   // Without server totals the figure covers loaded records only.
                   if (summary == null) Text(copy.loadedPortfolioTitle),
                   StatementTotalTile(
@@ -105,9 +109,81 @@ class _MyTradesPageState extends State<MyTradesPage> {
   }
 }
 
-class _TradesTable extends StatelessWidget {
-  const _TradesTable(this.rows);
+/// The table with each shipment's posted result, where it is known.
+class _Settled extends StatelessWidget {
+  const _Settled({required this.scope, required this.rows});
+  final FinancialScope scope;
   final List<Holding> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = InvestorStrings.of(context);
+    return BlocBuilder<
+      ReadBloc<PostedReturnsSummary>,
+      ReadState<PostedReturnsSummary>
+    >(
+      bloc: scope.postedReturnsSummary,
+      builder: (context, summary) =>
+          BlocBuilder<ReadBloc<PostedReturns>, ReadState<PostedReturns>>(
+            bloc: scope.postedReturns,
+            builder: (context, state) {
+              final returns = state is ReadReady<PostedReturns>
+                  ? state.value
+                  : null;
+              final conflict =
+                  returns != null &&
+                  summary is ReadReady<PostedReturnsSummary> &&
+                  postedStatementAgreement(summary.value, returns) ==
+                      PostedStatementAgreement.conflict;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShehnatSpace.space2,
+                children: [
+                  if (conflict)
+                    ShehnatCallout(
+                      message: copy.postedStatementConflict,
+                      tone: ShehnatCalloutTone.attention,
+                    ),
+                  // A part-loaded list would understate what was received.
+                  _TradesTable(
+                    rows,
+                    conflict || returns == null || returns.hasMore
+                        ? const []
+                        : returns.items,
+                  ),
+                  if (returns != null && returns.hasMore)
+                    ShehnatButton(
+                      label: copy.loadMore,
+                      variant: ShehnatButtonVariant.secondary,
+                      onPressed: () => scope.postedReturns.add(
+                        const ReadMoreRequested(),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+    );
+  }
+}
+
+class _TradesTable extends StatelessWidget {
+  const _TradesTable(this.rows, this.returns);
+  final List<Holding> rows;
+  final List<PostedReturn> returns;
+
+  /// A dash until the shipment has a posted settlement.
+  String _sum(Holding holding, String Function(PostedReturn) cents) {
+    final own = returns.where(
+      (row) => row.listingId == holding.id && row.versionId == holding.versionId,
+    );
+    if (own.isEmpty) return '—';
+    return usdFromCents(
+      own
+          .fold(BigInt.zero, (sum, row) => sum + BigInt.parse(cents(row)))
+          .toString(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -160,10 +236,11 @@ class _TradesTable extends StatelessWidget {
       type: MaterialType.transparency,
       child: Table(
         columnWidths: const {
-          0: FlexColumnWidth(6),
-          1: FlexColumnWidth(7),
+          0: FlexColumnWidth(5),
+          1: FlexColumnWidth(6),
           2: FlexColumnWidth(5),
           3: FlexColumnWidth(5),
+          4: FlexColumnWidth(5),
         },
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         border: TableBorder(
@@ -175,8 +252,9 @@ class _TradesTable extends StatelessWidget {
             children: [
               cell(copy.statementDate, style: heading),
               cell(copy.statementShipment, style: heading),
-              cell(copy.statementStatus, style: heading),
               cell(copy.investedLabel, style: heading, end: true),
+              cell(copy.statementProfitLoss, style: heading, end: true),
+              cell(copy.statementReceived, style: heading, end: true),
             ],
           ),
           for (final holding in rows)
@@ -186,9 +264,20 @@ class _TradesTable extends StatelessWidget {
                 whole(
                   formatDateText(holding.lastContributionAt.split('T').first),
                 ),
-                link(holding),
-                cell(copy.listingStatus(holding.status)),
+                // The status sits under the name, leaving room for amounts.
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    link(holding),
+                    cell(
+                      copy.listingStatus(holding.status),
+                      style: heading,
+                    ),
+                  ],
+                ),
                 whole(usdFromCents(holding.netContributedCents), end: true),
+                whole(_sum(holding, (r) => r.profitLossCents), end: true),
+                whole(_sum(holding, (r) => r.payoutCents), end: true),
               ],
             ),
         ],
