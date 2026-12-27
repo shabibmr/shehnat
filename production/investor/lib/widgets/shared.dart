@@ -12,6 +12,8 @@ part 'widget_parts/figure_row.dart';
 part 'widget_parts/listing_row.dart';
 part 'widget_parts/transaction_row.dart';
 part 'widget_parts/async_body.dart';
+part 'widget_parts/detail_kpi_tile.dart';
+part 'widget_parts/detail_kpi_grid.dart';
 
 enum StatusTone { neutral, success, warning, danger }
 

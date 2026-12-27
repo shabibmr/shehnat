@@ -28,11 +28,6 @@ class ShehnatSegmentedTabs extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
-            final scroll =
-                tabs.length > 3 ||
-                largeText ||
-                bounds.maxWidth < tabs.length * 92;
             Widget item(int i) {
               final tab = tabs[i];
               final selected = selectedIndex == i;
@@ -81,21 +76,61 @@ class ShehnatSegmentedTabs extends StatelessWidget {
               );
             }
 
-            if (scroll) {
+            // Each tab's natural width, measured in the heavier selected
+            // weight so that selecting a tab never moves the others.
+            final natural = [
+              for (final tab in tabs)
+                () {
+                  final painter = TextPainter(
+                    text: TextSpan(
+                      text: tab.label,
+                      style: DefaultTextStyle.of(context).style.merge(
+                        text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    textDirection: Directionality.of(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                    maxLines: 1,
+                  )..layout();
+                  final width = painter.width.ceilToDouble() + 2 * 10;
+                  painter.dispose();
+                  return width < 48 ? 48.0 : width;
+                }(),
+            ];
+            final spare =
+                bounds.maxWidth -
+                2 * (tabs.length - 1) -
+                natural.fold(0.0, (sum, width) => sum + width);
+
+            // Too many or too long for the bar: keep every label whole.
+            if (spare < 0) {
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   spacing: 2,
                   children: [
-                    for (var i = 0; i < tabs.length; i++) item(i),
+                    for (var i = 0; i < tabs.length; i++)
+                      SizedBox(width: natural[i], child: item(i)),
                   ],
                 ),
               );
             }
+            // They fit, so they fill the bar: equal widths where the longest
+            // label allows, otherwise the spare room is shared out.
+            final share =
+                (bounds.maxWidth - 2 * (tabs.length - 1)) / tabs.length;
+            final equal = natural.every((width) => width <= share);
             return Row(
               spacing: 2,
               children: [
-                for (var i = 0; i < tabs.length; i++) Expanded(child: item(i)),
+                for (var i = 0; i < tabs.length; i++)
+                  if (equal)
+                    Expanded(child: item(i))
+                  else
+                    SizedBox(
+                      width: natural[i] + spare / tabs.length,
+                      child: item(i),
+                    ),
               ],
             );
           },

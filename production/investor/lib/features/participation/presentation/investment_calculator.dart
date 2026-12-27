@@ -6,6 +6,7 @@ import 'package:shehnat_investor/features/participation/presentation/bloc/invest
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_investor/widgets/shared.dart';
 
 String _usd(BigInt cents) => usdFromCents(cents.toString());
 String _compactPresetUsd(BigInt cents) {
@@ -374,10 +375,12 @@ class _InvestmentCalculatorView extends State<InvestmentCalculator> {
                       if (state.lossScenario)
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
-                          child: _KpiGrid([
-                            _KpiTile(copy.calculatorReturn, _usd(p.payout)),
-                            _KpiTile(copy.calculatorRoi, p.roi),
-                          ]),
+                          child: DetailKpiGrid(
+                            tiles: [
+                              DetailKpiTile(copy.calculatorReturn, _usd(p.payout)),
+                              DetailKpiTile(copy.calculatorRoi, p.roi),
+                            ],
+                          ),
                         ),
                       const SizedBox(height: ShehnatSpace.space2),
                       _Breakdown(
@@ -626,94 +629,6 @@ class _LedgerRow extends StatelessWidget {
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-/// Overview-style bordered KPI tiles in two columns; one column when narrow
-/// or under enlarged text scales.
-class _KpiGrid extends StatelessWidget {
-  const _KpiGrid(this.tiles);
-  final List<_KpiTile> tiles;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final columns =
-            bounds.maxWidth < 280 ||
-                MediaQuery.textScalerOf(context).scale(16) > 22
-            ? 1
-            : 2;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            for (var i = 0; i < tiles.length; i += columns)
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 10,
-                  children: [
-                    for (final tile in tiles.skip(i).take(columns))
-                      Expanded(child: tile),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _KpiTile extends StatelessWidget {
-  const _KpiTile(this.label, this.value);
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ShehnatTokens.of(context);
-    final text = Theme.of(context).textTheme;
-    return MergeSemantics(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: t.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: t.line),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            spacing: 6,
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  label,
-                  style: text.labelMedium?.copyWith(color: t.inkMuted),
-                ),
-              ),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  textDirection: TextDirection.ltr,
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: t.ink,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

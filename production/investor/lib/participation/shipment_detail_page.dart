@@ -29,6 +29,7 @@ import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
 import 'package:shehnat_investor/widgets/card_quantities.dart' show shownQuantity;
 import 'package:shehnat_investor/widgets/segmented_tabs.dart';
+import 'package:shehnat_investor/widgets/shared.dart';
 
 import 'package:shehnat_investor/features/participation/domain/investment_projection.dart'
     show formatMillionthsPercent, percentMillionths;
@@ -276,40 +277,10 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           InvestorNotice(message: copy.investmentReviewOnlyHint),
           sectionGap,
         ],
-        LayoutBuilder(
-          builder: (context, bounds) {
-            final singleColumn = bounds.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(16) > 22;
-            if (singleColumn) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                children: [
-                  for (final (label, value) in tiles) _kpiTile(c, label, value),
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(child: _kpiTile(c, tiles[0].$1, tiles[0].$2)),
-                    Expanded(child: _kpiTile(c, tiles[1].$1, tiles[1].$2)),
-                  ],
-                ),
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(child: _kpiTile(c, tiles[2].$1, tiles[2].$2)),
-                    Expanded(child: _kpiTile(c, tiles[3].$1, tiles[3].$2)),
-                  ],
-                ),
-              ],
-            );
-          },
+        DetailKpiGrid(
+          tiles: [
+            for (final (label, value) in tiles) DetailKpiTile(label, value),
+          ],
         ),
         sectionGap,
         _ShipmentTracking(
@@ -317,57 +288,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           invested: widget.invested,
         ),
       ],
-    );
-  }
-
-  Widget _kpiTile(BuildContext c, String label, String value) {
-    final t = ShehnatTokens.of(c);
-    final text = Theme.of(c).textTheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Text(
-              label,
-              style: text.labelMedium?.copyWith(color: t.inkMuted),
-            ),
-            Text(
-              value,
-              style: text.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _metricTile(BuildContext c, ShehnatDisplayValue item) {
-    final t = ShehnatTokens.of(c);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: ShehnatMetricGroup(
-          maxColumns: 1,
-          valueEndAligned: true,
-          items: [item],
-        ),
-      ),
     );
   }
 
@@ -495,31 +415,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
       );
     }
 
-    Widget twoUpTiles(Widget first, Widget second) {
-      return LayoutBuilder(
-        builder: (context, bounds) {
-          final singleColumn =
-              bounds.maxWidth < 300 ||
-              MediaQuery.textScalerOf(context).scale(16) > 22;
-          if (singleColumn) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [first, second],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              Expanded(child: first),
-              Expanded(child: second),
-            ],
-          );
-        },
-      );
-    }
-
     final netColor = net.isNegative ? t.statusNegative : t.statusPositive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -529,55 +424,39 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
           title: copy.financialsTradeEstimate,
           trailing: copy.financialsDuration(d.listing.cycleDays),
           children: [
-            twoUpTiles(
-              _metricTile(
-                c,
-                ShehnatDisplayValue(
+            DetailKpiGrid(
+              tiles: [
+                DetailKpiTile(
                   copy.dealAmountTitle,
                   usdFromCents(d.listing.dealAmountCents),
-                  numeric: true,
                 ),
-              ),
-              _metricTile(
-                c,
-                ShehnatDisplayValue(
+                DetailKpiTile(
                   copy.financialsEstimatedSales,
                   usdFromCents(d.listing.expectedSaleCents),
-                  numeric: true,
                 ),
-              ),
+              ],
             ),
             const SizedBox(height: 2),
-            _metricTile(
-              c,
-              ShehnatDisplayValue(
-                copy.financialsEstimatedNetProfit,
-                usdFromCents(net.toString()),
-                numeric: true,
-              ),
+            DetailKpiTile(
+              copy.financialsEstimatedNetProfit,
+              usdFromCents(net.toString()),
             ),
           ],
         ),
         sectionCard(
           title: copy.financialsProfitSharing,
           children: [
-            twoUpTiles(
-              _metricTile(
-                c,
-                ShehnatDisplayValue(
+            DetailKpiGrid(
+              tiles: [
+                DetailKpiTile(
                   copy.financialsInvestorShare,
                   formatMillionthsPercent(investorShare),
-                  numeric: true,
                 ),
-              ),
-              _metricTile(
-                c,
-                ShehnatDisplayValue(
+                DetailKpiTile(
                   copy.financialsBrokerShare,
                   formatMillionthsPercent(brokerShare),
-                  numeric: true,
                 ),
-              ),
+              ],
             ),
             Divider(height: 16, color: t.line),
             Text(

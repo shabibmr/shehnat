@@ -2,6 +2,7 @@ import 'package:shehnat_investor/widgets/term_help.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/holding_settlement.dart';
 import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 import 'package:shehnat_investor/widgets/segmented_tabs.dart';
+import 'package:shehnat_investor/widgets/shared.dart';
 import 'package:shehnat_investor/widgets/kyc_required.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
@@ -196,24 +197,6 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
     );
   }
 
-  Widget _kpiTile(BuildContext c, String label, String value) {
-    final t = ShehnatTokens.of(c);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: ShehnatMetricGroup(
-          maxColumns: 1,
-          items: [ShehnatDisplayValue(label, value, numeric: true)],
-        ),
-      ),
-    );
-  }
-
   Widget _overviewTab(BuildContext c, HoldingData json, String listingId) {
     final copy = InvestorStrings.of(c);
     final h = json.holding;
@@ -221,48 +204,27 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LayoutBuilder(
-          builder: (context, bounds) {
-            final singleColumn =
-                bounds.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(16) > 22;
-            final contributed = _kpiTile(
-              c,
-              copy.totalContributed,
-              usdFromCents(h.contributedCents),
-            );
-            final refunded = _kpiTile(
-              c,
-              copy.recordedRefunds,
-              usdFromCents(h.refundedCents),
-            );
-            final last = _kpiTile(
-              c,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            DetailKpiGrid(
+              tiles: [
+                DetailKpiTile(
+                  copy.totalContributed,
+                  usdFromCents(h.contributedCents),
+                ),
+                DetailKpiTile(
+                  copy.recordedRefunds,
+                  usdFromCents(h.refundedCents),
+                ),
+              ],
+            ),
+            DetailKpiTile(
               copy.lastContribution,
               formatInstantText(c, h.lastContributionAt),
-            );
-            if (singleColumn) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 10,
-                children: [contributed, refunded, last],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
-              children: [
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(child: contributed),
-                    Expanded(child: refunded),
-                  ],
-                ),
-                last,
-              ],
-            );
-          },
+            ),
+          ],
         ),
         TermHelp(title: copy.helpShipmentTitle, body: copy.helpShipmentBody),
         sectionGap,
