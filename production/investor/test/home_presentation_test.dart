@@ -156,7 +156,7 @@ void main(){
             )
           : null;
     await start(tester, fixture);
-    expect(find.text('ETA 16 days', skipOffstage: false), findsOneWidget);
+    expect(find.text('Funding ETA 16 days', skipOffstage: false), findsOneWidget);
     // Without a date there is no line, rather than a guess.
     await tester.pumpWidget(const SizedBox());
     await start(tester, InvestorFixture());

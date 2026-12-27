@@ -105,15 +105,18 @@ mixin ExploreStrings {
   String get overviewProfitShare => 'Investor profit share';
   String fundedOfDeal(String funded, String deal) => 'Funded: $funded/$deal';
   String tradeStartEta(int days) => switch (days) {
-    0 => 'ETA today',
-    1 => 'ETA 1 day',
-    _ => 'ETA $days days',
+    0 => 'Funding ETA today',
+    1 => 'Funding ETA 1 day',
+    _ => 'Funding ETA $days days',
   };
   String tradeStartsIn(int days) => switch (days) {
-    0 => 'Trade starts today',
-    1 => 'Trade starts in 1 day',
-    _ => 'Trade starts in $days days',
+    0 => 'Funding ETA today',
+    1 => 'Funding ETA in 1 day',
+    _ => 'Funding ETA in $days days',
   };
+  String get sortOpportunities => 'Sort';
+  String get sortNewest => 'Newest';
+  String get sortByCycle => 'Cycle';
   String dealAmountShort(String amount) => 'Deal $amount';
   /// Shortens a long country name on small cards; screen readers get it whole.
   String shortCountry(String name) =>

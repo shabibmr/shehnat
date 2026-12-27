@@ -278,31 +278,38 @@ class HomeOpportunityCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   spacing: 12,
                   children: [
-                    if (daysToStart != null)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: t.primary.withValues(alpha: .08),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            copy.tradeStartEta(daysToStart),
-                            semanticsLabel: copy.tradeStartsIn(daysToStart),
-                            style: text.labelMedium?.copyWith(
-                              color: t.primary,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                    // Flexible, so a long label wraps instead of overflowing.
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: daysToStart == null
+                            ? null
+                            :
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: t.primary.withValues(alpha: .08),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  copy.tradeStartEta(daysToStart),
+                                  semanticsLabel: copy.tradeStartsIn(daysToStart),
+                                  style: text.labelMedium?.copyWith(
+                                    color: t.primary,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
                       ),
-                    const Spacer(),
+                    ),
                     Icon(
                       Icons.chevron_right,
                       size: 24,
