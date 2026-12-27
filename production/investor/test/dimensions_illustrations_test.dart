@@ -61,7 +61,7 @@ void main() {
     expect(arts, [
       ShehnatArt.home,
       ShehnatArt.shipment,
-      ShehnatArt.portfolio,
+      ShehnatArt.investments,
       ShehnatArt.wallet,
       ShehnatArt.profile,
     ]);

@@ -153,8 +153,8 @@ mixin CommonStrings {
   String get homePostedProfit => 'Posted profit / loss';
   String get homePostedCapital => 'Posted capital';
   String get homePostedPayout => 'Recorded allocation payout';
-  String get navExplore => 'Explore';
-  String get navInvestments => 'Investments';
+  String get navExplore => 'Opportunities';
+  String get navInvestments => 'Shipments';
   String get navYou => 'You';
   String get kycSingleEvidenceSelected => 'Uploaded';
   String get kycReviewPending => 'Review still required';

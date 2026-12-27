@@ -181,7 +181,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
-      const english = ['Home', 'Explore', 'Investments', 'Wallet', 'Account'];
+      const english = ['Home', 'Opportunities', 'Shipments', 'Wallet', 'Account'];
       const arabic = [
         'الرئيسية',
         'استكشاف',

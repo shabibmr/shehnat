@@ -158,7 +158,7 @@ mixin InvestmentStrings on CommonStrings {
   String get fundsCommitted => 'Funds committed';
   String get theExistingContributionWasRecovered =>
       'The existing investment was recovered. It was not posted again.';
-  String get viewInPortfolio => 'View in Investments';
+  String get viewInPortfolio => 'View in Shipments';
   String get viewWallet => 'View wallet';
   String get participate => 'Invest';
   String get verificationRequired => 'Verification required';

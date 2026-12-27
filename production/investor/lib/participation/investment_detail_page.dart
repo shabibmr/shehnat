@@ -730,7 +730,7 @@ class _HoldingFacts extends StatelessWidget {
           else
             DetailKpiTile.child(
               copy.overviewQuantity,
-              QuantityLines(quantities),
+              QuantityLines(quantities, unitsOnly: true),
             ),
           money(copy.overviewDealAmount, deal),
           money(copy.overviewSalesAmount, sale),

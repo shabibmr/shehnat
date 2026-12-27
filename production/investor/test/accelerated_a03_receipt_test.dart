@@ -46,7 +46,7 @@ void main() {
     expect(f.postedKeys, ['saved-receipt']);
     expect(f.postedReviews.single, saved.review!.toJson());
     expect(f.writes, 0);
-    await click(tester, 'View in Investments');
+    await click(tester, 'View in Shipments');
     expect(router.routeInformationProvider.value.uri.path, '/portfolio/$fixtureListingId');
     expect(router.routeInformationProvider.value.uri.queryParameters['versionId'], 'version-1');
     expect(find.text('Contribution: contribution-1', findRichText: true), findsNothing);
@@ -69,7 +69,7 @@ void main() {
     expect(find.textContaining('Submitted review revision:'), findsNothing);
     expect(f.postedReviews.single, isNull);
     expect(f.writes, 0);
-    await click(tester, 'View in Investments');
+    await click(tester, 'View in Shipments');
     expect(router.routeInformationProvider.value.uri.path, '/portfolio');
     expect(router.routeInformationProvider.value.uri.queryParameters, isEmpty);
   });

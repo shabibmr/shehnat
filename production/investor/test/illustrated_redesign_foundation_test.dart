@@ -25,7 +25,7 @@ void main() {
   test('pilot navigation labels do not replace canonical product copy', () {
     const copy = InvestorStrings();
     expect([copy.home, copy.navExplore, copy.navInvestments, copy.wallet,
-      copy.navAccount], ['Home', 'Explore', 'Investments', 'Wallet', 'Account']);
+      copy.navAccount], ['Home', 'Opportunities', 'Shipments', 'Wallet', 'Account']);
     expect(copy.shipments, 'Shipments');
     expect(copy.portfolio, 'Portfolio');
     expect(copy.profile, 'Profile');

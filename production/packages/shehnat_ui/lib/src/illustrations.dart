@@ -3,7 +3,7 @@
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
-enum ShehnatArt { home, shipment, container, portfolio, wallet, profile, addFunds, withdraw, verification, documents, bank, notification }
+enum ShehnatArt { home, shipment, container, portfolio, wallet, profile, addFunds, withdraw, verification, documents, bank, notification, investments }
 
 /// Decorative only. The containing labelled control or screen owns semantics.
 class ShehnatIllustration extends StatelessWidget {
@@ -145,6 +145,45 @@ const _art = <ShehnatArt, List<_Shape>>{
     _Shape(0xFFF0C96A, [69, 17, 84, 9, 92, 13, 77, 21]),
     _Shape(0xFFD6A63D, [69, 17, 77, 21, 77, 70, 69, 66]),
     _Shape(0xFF9D6825, [77, 21, 92, 13, 92, 62, 77, 70]),
+  ],
+  ShehnatArt.investments: [
+    _Shape(0xFF9D6825, [29, 94, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [14, 88, 44, 88, 44, 94, 14, 94]),
+    _Shape(0xFFF0C96A, [29, 88, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [29, 83, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [14, 77, 44, 77, 44, 83, 14, 83]),
+    _Shape(0xFFF0C96A, [29, 77, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [60, 92, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [45, 86, 75, 86, 75, 92, 45, 92]),
+    _Shape(0xFFF0C96A, [60, 86, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [60, 81, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [45, 75, 75, 75, 75, 81, 45, 81]),
+    _Shape(0xFFF0C96A, [60, 75, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [60, 70, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [45, 64, 75, 64, 75, 70, 45, 70]),
+    _Shape(0xFFF0C96A, [60, 64, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [60, 59, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [45, 53, 75, 53, 75, 59, 45, 59]),
+    _Shape(0xFFF0C96A, [60, 53, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [91, 90, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [76, 84, 106, 84, 106, 90, 76, 90]),
+    _Shape(0xFFF0C96A, [91, 84, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [91, 79, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [76, 73, 106, 73, 106, 79, 76, 79]),
+    _Shape(0xFFF0C96A, [91, 73, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [91, 68, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [76, 62, 106, 62, 106, 68, 76, 68]),
+    _Shape(0xFFF0C96A, [91, 62, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [91, 57, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [76, 51, 106, 51, 106, 57, 76, 57]),
+    _Shape(0xFFF0C96A, [91, 51, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [91, 46, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [76, 40, 106, 40, 106, 46, 76, 46]),
+    _Shape(0xFFF0C96A, [91, 40, 15, 7], ellipse: true),
+    _Shape(0xFF9D6825, [91, 35, 15, 7], ellipse: true),
+    _Shape(0xFFD6A63D, [76, 29, 106, 29, 106, 35, 76, 35]),
+    _Shape(0xFFF0C96A, [91, 29, 15, 7], ellipse: true),
+    _Shape(0xFF176D62, [14, 50, 40, 33, 49, 39, 68, 21, 62, 17, 84, 12, 81, 34, 76, 29, 51, 52, 42, 46, 20, 61]),
   ],
   ShehnatArt.wallet: [
     _Shape(0xFF75B8A5, [16, 42, 86, 24, 104, 33, 34, 51]),

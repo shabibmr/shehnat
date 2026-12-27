@@ -527,7 +527,7 @@ void main() {
         'riskAcknowledged': true,
       });
       expect(f.store.entries, isEmpty);
-      await click(tester, 'View in Investments');
+      await click(tester, 'View in Shipments');
       expect(
         find.text('Contribution: contribution-1', findRichText: true),
         findsNothing,

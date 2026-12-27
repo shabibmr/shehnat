@@ -88,7 +88,7 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const Key('screen-DASH-01')), findsOneWidget);
 
-    await _openTab(tester, 'Explore');
+    await _openTab(tester, 'Opportunities');
     expect(find.byKey(const Key('screen-SHP-01')), findsOneWidget);
     final card = find.byKey(const ValueKey('home-listing-$fixtureListingId'));
     await Scrollable.ensureVisible(tester.element(card), alignment: .5);
@@ -105,7 +105,7 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    await _openTab(tester, 'Investments');
+    await _openTab(tester, 'Shipments');
     expect(find.byKey(const Key('screen-INV-01')), findsOneWidget);
     // Explore above needed an opportunity not yet held; this part needs one held.
     fixture.invested = true;

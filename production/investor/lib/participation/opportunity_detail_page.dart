@@ -25,7 +25,7 @@ import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_funding_progress.dart';
-import 'package:shehnat_investor/widgets/card_quantities.dart' show CardQuantities, shownQuantity;
+import 'package:shehnat_investor/widgets/card_quantities.dart' show shownQuantity;
 import 'package:shehnat_investor/widgets/segmented_tabs.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
 
@@ -42,7 +42,8 @@ import 'data.dart'
     show
         ListingDetail,
         CurrentFundingAllocation,
-        ListingProgress;
+        ListingProgress,
+        ListingQuantities;
 import 'journey_page.dart';
 
 class OpportunityDetailPage extends StatelessWidget {
@@ -82,9 +83,7 @@ class _OpportunityDetailBody extends StatelessWidget {
     scope.listing(listingId).add(const ReadRequested());
     scope.fundingAllocation(listingId).add(const ReadRequested());
     scope.progress(listingId).add(const ReadRequested());
-    scope
-        .quantitySummaries([(listingId: listingId, versionId: null)])
-        .add(const ReadRequested());
+    scope.quantities(listingId).add(const ReadRequested());
   }
 
   @override
@@ -300,11 +299,20 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
                     ),
                     DetailKpiTile.child(
                       copy.overviewQuantity,
-                      CardQuantities(
-                        [(listingId: widget.listingId, versionId: null)],
-                        0,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                      BlocBuilder<
+                        ReadBloc<ListingQuantities>,
+                        ReadState<ListingQuantities>
+                      >(
+                        bloc: context.read<FinancialScope>().quantities(
+                          widget.listingId,
+                        ),
+                        builder: (context, state) => DefaultTextStyle.merge(
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                          child: state is ReadReady<ListingQuantities>
+                              ? QuantityLines(state.value, unitsOnly: true)
+                              : const Text('—'),
+                        ),
                       ),
                     ),
                     DetailKpiTile(
