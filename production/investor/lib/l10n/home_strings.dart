@@ -17,8 +17,8 @@ mixin HomeStrings {
   String get homeLatestNotice => 'Most recent loaded notice';
   String get partialSummaryMoreHoldingsAre => 'Showing part of your holdings.';
   String get viewAllOpportunities => 'View all opportunities';
-  String get portfolioLoadedPage => 'Portfolio · loaded page';
-  String get portfolioLoadedRecords => 'Portfolio · loaded records';
+  String get portfolioLoadedPage => 'Portfolio summary';
+  String get portfolioLoadedRecords => 'Portfolio summary';
   String get newApprovedOpportunitiesWillAppear =>
       'New approved opportunities will appear here.';
   String get homeBrand => 'SHEHNAT';
@@ -28,5 +28,5 @@ mixin HomeStrings {
   String get homeSettlements => 'Settlements';
   String get homePostedUnavailable => 'Unavailable';
   String get homeHoldings => 'In active shipments';
-  String get homeHoldingsPartial => 'In active shipments (loaded)';
+  String get homeHoldingsPartial => 'In active shipments';
 }

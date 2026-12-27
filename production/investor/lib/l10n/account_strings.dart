@@ -8,8 +8,13 @@ mixin AccountStrings {
       'Unable to load more receipts. Retry or refresh.';
   String get consentHistoryLoadMore => 'Load more acceptance receipts';
   String get consentHistoryRefresh => 'Refresh consent history';
-  String consentReceiptTitle(String code, String revision) =>
-      '$code — revision $revision';
+  String consentReceiptTitle(String code, String revision) => switch (code) {
+    'terms_of_service' || 'terms' => 'Terms of Service',
+    'privacy_notice' || 'privacy_policy' || 'privacy' => 'Privacy Policy',
+    'investor_terms' => 'Investor Terms',
+    'risk_disclosure' => 'Risk Disclosure',
+    _ => code.split('_').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' '),
+  };
   String consentAccepted(String instant) => 'Accepted $instant';
   String get reviewCommentsTitle => 'Review comments';
   String get reviewCommentsFailed => 'Unable to load review comments.';
@@ -31,7 +36,7 @@ mixin AccountStrings {
   String get requiredLegalDocumentsAreUnavailable =>
       'Legal documents are unavailable, so you cannot submit yet.';
   String get refreshLegalDocuments => 'Refresh legal documents';
-  String get selectAPdfJpegOr => 'Select a PDF, JPEG or PNG file up to 5 MiB.';
+  String get selectAPdfJpegOr => 'Select a PDF, JPEG or PNG file up to 5 MB.';
   String get applicationSubmittedAwaitTheReview =>
       'Application submitted. Await the review decision.';
   String get submissionIsNotApprovalRefresh =>
@@ -49,13 +54,11 @@ mixin AccountStrings {
   String get noIdentityApplicationHasBeen =>
       'No identity application has been submitted.';
   String get legalDocuments => 'Legal documents';
-  String revisionLabel(String value) => 'Revision $value';
   String nationality(String value) => 'Nationality: $value';
   String countryOfResidence(String value) => 'Country of residence: $value';
   String identityDocument(String value) => 'Identity document: $value';
   String get reviewYourApplication => 'Review your application';
   String get personalDetails => 'Personal details';
-  String revisionWithStatus(String p1, String p2) => 'Revision $p1 · $p2';
   String statusLabel(String p1) => 'Status: $p1';
   String get startIdentityVerification => 'Start identity verification';
   String get nationalityLabel => 'Nationality';
@@ -64,10 +67,9 @@ mixin AccountStrings {
   String scanned(String p1, String p2) => '$p1: $p2 — scanned';
   String reuse(String p1) => 'Reuse $p1';
   String upload(String p1) => 'Upload $p1';
-  String iAcceptRevision(String p1, String p2) => 'I accept $p1, revision $p2';
+  String iAcceptRevision(String p1, String p2) => 'I accept $p1';
   String get reviewIdentityVerification => 'Review identity verification';
-  String revisionAccepted(String p1, String p2) =>
-      '$p1 — revision $p2 accepted';
+  String revisionAccepted(String p1, String p2) => '$p1 — accepted';
   String get editApplication => 'Edit application';
   String get submitIdentityVerification => 'Submit identity verification';
   String get refreshVerificationStatus => 'Refresh verification status';
@@ -190,7 +192,7 @@ mixin AccountStrings {
   String get accountRestrictedBody =>
       'Your account is restricted, so verification cannot be changed here. Contact support.';
   String get resubmissionIsUnavailableContactSupport =>
-      'Resubmission is unavailable. Contact support for exceptional owner reopening.';
+      'Your application cannot be resubmitted here. Please contact support for help.';
   String get identityVerificationCompleted =>
       'Identity verification completed.';
   String get noSubmissionActionIsAvailable =>

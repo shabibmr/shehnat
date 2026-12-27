@@ -85,7 +85,7 @@ void main() {
       find.text(r'Invested $90,071,992,547,459.93 · Refunded $1.02'),
       findsOneWidget,
     );
-    expect(find.text('Loaded holdings summary'), findsNothing);
+    expect(find.text('Holdings summary'), findsNothing);
     expect(find.text('v1'), findsNothing);
     expect(ListingGroup.fromQuery('cancelled'), ListingGroup.completed);
     expect(ListingGroup.fromQuery('settled'), ListingGroup.ongoing);
@@ -95,7 +95,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: PortfolioOverview(
       portfolio: page([b], more: false, authoritative: false),
     ))));
-    expect(find.text('Loaded holdings summary'), findsOneWidget);
+    expect(find.text('Holdings summary'), findsOneWidget);
     expect(find.text('Loaded records only; account-wide totals are unavailable.'), findsNothing);
     expect(find.text(r'$48.99'), findsOneWidget);
   });

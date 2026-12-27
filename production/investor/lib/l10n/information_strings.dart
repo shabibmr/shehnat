@@ -8,7 +8,7 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoCompletionUnavailable => 'Completion date unavailable.';
   String get infoExpectedMargin => 'Expected listing margin';
   String get infoExpectedProceeds => 'Expected sale proceeds';
-  String get infoTreasuryStandIn => 'Required Treasury stand-in';
+  String get infoTreasuryStandIn => 'Platform contribution';
   String get infoBrokerDeposit => 'Required broker deposit';
   String get infoExpectedCost => 'Expected cost';
   String get infoExpectedSale => 'Expected sale';
@@ -47,10 +47,10 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoWithdrawalBeneficiary => 'Verified beneficiary';
   String get infoWithdrawalReview => 'Review withdrawal request';
   String infoWithdrawalReviewMessage(String amount, String bank) => '$amount to $bank. The amount is held until approved.';
-  String get infoLoadedPostedAmount => 'Loaded posted amount';
-  String get infoLoadedDistributionCount => 'Posted distributions loaded';
-  String get infoMatchingLoadedAmount => 'Matching loaded amount';
-  String get infoMatchingLoadedRecords => 'Matching loaded records';
+  String get infoLoadedPostedAmount => 'Total distributions';
+  String get infoLoadedDistributionCount => 'Number of distributions';
+  String get infoMatchingLoadedAmount => 'Matching amount';
+  String get infoMatchingLoadedRecords => 'Matching distributions';
   String get infoEquityHistoryFilters => 'Filter loaded distributions';
   String get infoRecordedCapitalBalance => 'Recorded capital balance';
   String get infoRecordedCapitalEntries => 'Recorded capital entries';
@@ -61,7 +61,7 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoIdentitySection => 'Identity and contact information';
   String get infoResidenceSection => 'Residential and financial background';
   String get infoEvidenceSection => 'Identity evidence';
-  String get infoConsentSection => 'Current legal revisions';
+  String get infoConsentSection => 'Legal agreements';
   String get infoReviewDetails => 'Details for submission';
   String get infoBankAccountStatus => 'Verification status';
   String get infoAccountSuffix => 'Account ending';

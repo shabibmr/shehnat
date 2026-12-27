@@ -24,7 +24,7 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorBrokerCapital => 'Broker capital';
   String get calculatorOtherCapital => 'Other / existing investor capital';
   String get calculatorYourCapital => 'Your investment';
-  String get calculatorTreasuryCapital => 'Treasury stand-in capital';
+  String get calculatorTreasuryCapital => 'Platform contribution';
   String get calculatorSale => 'Expected sales amount';
   String get calculatorScenarioSale => 'Scenario sales amount';
   String get calculatorCosts => 'Expected total costs';
@@ -43,13 +43,28 @@ mixin InvestmentStrings on CommonStrings {
   String get calculatorUnavailable => 'Projection unavailable. Refresh the approved opportunity and funding details.';
   String get calculatorExceptional => 'Loss exceeds projected capital. Independent review is required; no payout is projected.';
   String get calculatorDisclaimer => 'Illustration at full funding using approved expected costs and sales. Future amounts invested, Treasury funding, expenses and receipts may differ. Your margin covers only this new amount invested; other capital includes amounts already invested, including your own if any. Grouped estimates are rounded to cents; actual allocation depends on each amount invested at settlement. Capital is at risk; returns are not guaranteed.';
-  String get calculatorRuleNote => 'This is an estimate based on Financial Policy V1.1, not a settlement quote. It may not match this listing’s exact terms. Your final amount is worked out at settlement.';
-  String calculatorTermsVersion(int revision) => 'Terms version $revision';
+  String get calculatorRuleNote => 'This is an estimate, not a settlement quote. Your actual return is calculated when the shipment settles.';
   String calculatorRange(String min, String max) => 'Minimum $min · Remaining eligible capital $max';
   String calculatorCycle(int days) => 'Projected over $days days · Not annualised';
   String get calculatorNoBalancePromise => 'Your available wallet balance, eligibility and current terms will be checked before the amount is invested.';
   String get calculatorShareholderNote => 'Only positive Treasury profit is split under the disclosed shareholder terms. Beneficiaries are not identified in this view; no shareholder amount is added to your or the broker’s projected margin.';
   String get calculatorEnterAmount => 'Enter a preferred investment amount.';
+  String calculatorShortRange(String min, String max) => '$min – $max';
+  String get calculatorPresetMin => 'Min';
+  String get calculatorPresetMax => 'Max';
+  String get calculatorRoiSuffix => 'ROI';
+  String get calculatorCapitalV2 => '01 · Capital pool';
+  String calculatorTargetMeta(String target) => 'Target $target';
+  String get calculatorTradeV2 => '02 · Trade profit';
+  String get calculatorDistributionV2 => '03 · Profit split';
+  String calculatorSplitMeta(String brokerPct, String poolPct) =>
+      '$brokerPct Broker : $poolPct Pool';
+  String get calculatorOtherInvestors => 'Other investors';
+  String get calculatorDealCosts => 'Deal costs';
+  String get calculatorServiceFeeShort => 'Service fee (up to 1%)';
+  String get calculatorNetDistributable => 'Net distributable';
+  String get calculatorBrokerTotalShare => 'Broker total share';
+  String get calculatorYourProfitLoss => 'Your profit / loss';
   String journalTime(String time) => 'Posted · $time';
   String get viewHoldings => 'View holdings';
   String get netInvested => 'Net invested';
@@ -79,7 +94,7 @@ mixin InvestmentStrings on CommonStrings {
     return 'Listing status · $name';
   }
   String get portfolio => 'Portfolio';
-  String get loadedPortfolioTitle => 'Loaded holdings summary';
+  String get loadedPortfolioTitle => 'Holdings summary';
   String get equityHistoryAnyDate => 'Any date';
   String equityHistoryFrom(String date) => 'From: $date';
   String equityHistoryThrough(String date) => 'Through: $date';
@@ -129,7 +144,7 @@ mixin InvestmentStrings on CommonStrings {
   String get anotherTabIsResolvingThis =>
       'Another tab is resolving this investment. Refresh before retrying.';
   String get unableToSafelyLockThis =>
-      'Unable to safely lock this investment. Refresh or use a supported secure browser.';
+      'We couldn’t process this investment safely. Please refresh and try again.';
   String get approvedTermsChangedReviewThe =>
       'Approved terms changed. Review the investment again.';
   String get theSavedRequestIsNo =>
@@ -190,7 +205,7 @@ mixin InvestmentStrings on CommonStrings {
   String plannedStartDay(String p1) => 'Planned start · day $p1';
   String get remainingFunding => 'Remaining funding';
   String get legacyRequestRecoveryOnlyNo =>
-      'Legacy request: recovery only; no new investment can be posted.';
+      'This earlier investment request can only be checked for its status. You cannot submit a new investment with it.';
   String get lastContribution => 'Last investment';
   String get yourRecordedContributions => 'Your recorded investments';
   String get yourContributionRecords => 'Your investment records';
@@ -227,8 +242,8 @@ mixin InvestmentStrings on CommonStrings {
       'The loss is shared across the capital. You could get back less than you invested, or nothing.';
   String get calculatorCompareLoss => 'If sales are 20% below costs';
   String partialHoldings(int loaded, String? total) => total == null
-      ? 'This list is only partly loaded: $loaded so far. Load more to see the rest.'
-      : 'This list is only partly loaded: $loaded of $total. Load more to see the rest.';
+      ? 'Showing $loaded investments.'
+      : 'Showing $loaded of $total investments.';
   String profitOrLossWord(String cents) {
     final value = BigInt.parse(cents);
     if (value == BigInt.zero) return 'No profit or loss';

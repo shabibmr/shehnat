@@ -179,7 +179,7 @@ void main() {
   ) async {
     final f = InvestorFixture()..portfolioHasMore = true;
     await start(tester, f);
-    expectMetric(tester, 'In active shipments (loaded)', r'$50.00');
+    expectMetric(tester, 'In active shipments', r'$50.00');
     expectMetric(tester, 'Invested', r'$50.00');
     expect(find.text('Recorded refunds'), findsNothing);
     expect(find.text('Showing part of your holdings.'), findsOneWidget);

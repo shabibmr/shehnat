@@ -181,7 +181,7 @@ void main(){
     );
     expect(
       tester.widget<ShehnatMetricGroup>(figures).items.map((i) => i.label),
-      ['In active shipments (loaded)', 'Posted profit / loss'],
+      ['In active shipments', 'Posted profit / loss'],
     );
   });
   testWidgets('wallet card still explains money on hold', (tester) async {

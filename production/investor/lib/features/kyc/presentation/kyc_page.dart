@@ -204,7 +204,7 @@ class _KycFormState extends State<_KycForm> {
           _heading(KycSection.legal,InvestorStrings.of(context).infoConsentSection),
           if(snapshot.legal.ready)...[
             for(final doc in snapshot.legal.items)...[
-              ExpansionTile(key:PageStorageKey('kyc-legal-${doc.id}'),title:Text(doc.title),subtitle:Text(InvestorStrings.of(context).revisionLabel('${doc.revision}')),
+              ExpansionTile(key:PageStorageKey('kyc-legal-${doc.id}'),title:Text(doc.title),
                 children:[Padding(padding:EdgeInsets.all(12),child:SelectableText(doc.body,key:PageStorageKey('kyc-legal-text-${doc.id}')))]),
               CheckboxListTile(title:Text(InvestorStrings.of(context).iAcceptRevision(doc.title, '${doc.revision}')),
                 value:state.accepted.contains(doc.id),onChanged:editable?(v)=>context.read<KycBloc>().add(KycConsentChanged(doc.id,v??false)):null),

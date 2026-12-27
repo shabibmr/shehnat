@@ -69,9 +69,9 @@ void main() {
     final summary = tester.widget<ShehnatSummaryCard>(
       find.byType(ShehnatSummaryCard),
     );
-    expect(summary.primary.label, 'Matching loaded amount');
+    expect(summary.primary.label, 'Matching amount');
     expect(summary.primary.value, r'$123.45');
-    expectMetric(tester, 'Matching loaded records', '1', count: 1);
+    expectMetric(tester, 'Matching distributions', '1', count: 1);
     expect(tester.takeException(), isNull);
   });
 }

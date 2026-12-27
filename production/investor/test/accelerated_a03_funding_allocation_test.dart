@@ -35,8 +35,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
     await tester.pumpAndSettle();
-    await reveal(tester, find.textContaining('Required broker deposit'));
-    expectMetric(tester, 'Required broker deposit (20%)', r'$200.00', count: 1);
+    await reveal(tester, find.text("Broker's Contribution"));
+    expectMetric(tester, "Broker's Contribution", r'$200.00', count: 1);
     expect(find.text('Current funding projection, read separately from the approved review. Required amounts are not evidence of payment or a breakdown of actual contributions.'), findsNothing);
     expect(f.postedKeys, isEmpty);
   });
@@ -48,10 +48,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('opportunity-tab-financials')));
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('Broker deposit requirement waived'));
-    expect(find.text('Broker deposit requirement waived'), findsOneWidget);
-    expectMetric(tester, 'Required Treasury stand-in', r'$200.00', count: 1);
-    expect(find.textContaining('Required broker deposit'), findsNothing);
+    await reveal(tester, find.text('Deal Broker deposit waived'));
+    expect(find.text('Deal Broker deposit waived'), findsOneWidget);
+    expect(find.text('Broker deposit requirement waived'), findsNothing);
+    expectMetric(tester, 'Platform contribution', r'$200.00', count: 1);
+    expect(find.textContaining("Broker's Contribution"), findsNothing);
     expect(f.postedKeys, isEmpty);
   });
 }

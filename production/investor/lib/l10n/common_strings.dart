@@ -6,17 +6,28 @@ String signedDollars(String amount) =>
 /// Copy used by more than one stream, or by shared screens.
 mixin CommonStrings {
   /// A recorded code such as `photo_id` as a readable label: "Photo ID".
-  String recordLabel(String code) {
-    final words = [
-      for (final word in code.split('_'))
-        switch (word) { 'id' => 'ID', 'topup' => 'top-up', 'contribution' => 'invested', _ => word },
-    ].join(' ');
-    return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
-  }
+  String recordLabel(String code) => switch (code) {
+    'photo_id' => 'Photo ID',
+    'proof_of_address' => 'Proof of address',
+    'topup' => 'Top-up',
+    'contribution' => 'Invested',
+    'approved' => 'Approved',
+    'pending' => 'Pending',
+    'rejected' => 'Rejected',
+    'returned_for_correction' => 'Returned for correction',
+    'individual' => 'Individual',
+    'corporate' => 'Corporate',
+    _ => () {
+      final words = [
+        for (final word in code.split('_'))
+          switch (word) { 'id' => 'ID', 'topup' => 'top-up', 'contribution' => 'invested', _ => word },
+      ].join(' ');
+      return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
+    }(),
+  };
 
   String get withdrawalBalance => 'Withdrawal holds';
   String get complianceBalance => 'Compliance holds';
-  String journalCode(String code) => 'Ledger code · $code';
   String get viewActiveHoldings => 'View active holdings';
   String get viewCompletedHoldings => 'View completed holdings';
   String get viewCancelledHoldings => 'View cancelled holdings';
@@ -81,7 +92,7 @@ mixin CommonStrings {
   String contribution(String value) => 'Invested: $value';
   String delivered(String value) => 'Delivered: $value';
   String treasuryStandInUsd(String value) =>
-      'Treasury stand-in · ${signedDollars(value)}';
+      'Platform contribution · ${signedDollars(value)}';
   String fundingTargetUsd(String value) => 'Funding target · ${signedDollars(value)}';
   String withdrawalHoldsUsd(String value) =>
       'Withdrawal holds · ${signedDollars(value)}';
@@ -98,13 +109,6 @@ mixin CommonStrings {
   String get addFunds => 'Add funds';
   String usdAmount(String p1) => signedDollars(p1);
   String get withdraw => 'Withdraw';
-  String holdingRowDetails(
-    String p1,
-    String p2,
-    String p3,
-    String p4,
-    String p5,
-  ) => '$p1 · $p2 · $p3\n$p4 · version $p5';
   String postedCapitalUsd(String p1) => 'Posted capital · ${signedDollars(p1)}';
   String postedProfitLossUsd(String p1) =>
       'Posted profit / loss · ${signedDollars(p1)}';
@@ -155,7 +159,7 @@ mixin CommonStrings {
   String get kycSingleEvidenceSelected => 'Uploaded';
   String get kycReviewPending => 'Review still required';
   String get kycEvidenceMissing => 'Not uploaded';
-  String get kycEvidenceGuide => 'Upload a PDF, JPEG or PNG up to 5 MiB.';
+  String get kycEvidenceGuide => 'Upload a PDF, JPEG or PNG up to 5 MB.';
   String get kycFilePicking => 'Selecting and checking file';
   String get kycProcessing => 'Processing request. Await the recorded result.';
   String get kycFinancialGuide =>
@@ -195,8 +199,6 @@ mixin CommonStrings {
   String availableWalletBalanceUsd(String p1) =>
       'Available wallet balance · ${signedDollars(p1)}';
   String remainingFundingUsd(String p1) => 'Remaining funding · ${signedDollars(p1)}';
-  String financialRulesRevisionLine(String p1, String p2) =>
-      'Financial rules · $p1, revision $p2';
   String get iHaveReviewedTheTerms =>
       'I have reviewed the terms and understand that capital is at risk.';
   String contributedUsd(String p1) => 'Invested · ${signedDollars(p1)}';
@@ -230,7 +232,7 @@ mixin CommonStrings {
   String get investmentDetail => 'Investment detail';
   String get returnedForCorrection => 'Returned for correction';
   String get rejected => 'Rejected';
-  String ledger(String p1) => 'Ledger $p1';
+  String ledger(String p1) => 'Reference $p1';
   String get verified => 'Verified';
   String get signInToContinue => 'Sign in to continue.';
   String shareholderReserveSplit(String shareholder, String reserve) =>
@@ -264,7 +266,7 @@ mixin CommonStrings {
   String get theApprovedTermsChangedRefresh =>
       'The approved terms changed. Refresh and review the current terms before a new investment.';
   String get thisOlderRequestHasNo =>
-      'This older request has no recorded review. No new investment can be posted; contact support to reconcile it.';
+      'This earlier request could not be verified. Please contact support before investing again.';
   String get theSavedRequestDoesNot =>
       'The saved request does not match the recorded investment. Contact support to reconcile it.';
   String get theContributionCouldNotBe =>
