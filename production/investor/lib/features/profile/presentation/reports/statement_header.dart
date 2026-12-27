@@ -1,9 +1,7 @@
-import 'dart:typed_data';
-
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
+import 'package:shehnat_investor/features/wallet_statement/data/statement_file.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -134,18 +132,19 @@ class _StatementExportMenuState extends State<StatementExportMenu> {
     if (_saving) return;
     final from = widget.period.fromIso, through = widget.period.toIso;
     widget.onError(null);
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
     setState(() => _saving = true);
     try {
       final bytes = await widget.onExport(from, through, format);
       if (!mounted) return;
       final name = '${widget.filePrefix}-$from-$through.$format';
-      final location = await getSaveLocation(suggestedName: name);
-      if (location == null || !mounted) return;
-      await XFile.fromData(
-        Uint8List.fromList(bytes),
-        mimeType: format == 'pdf' ? 'application/pdf' : 'text/csv',
+      await saveStatementFile(
+        bytes,
         name: name,
-      ).saveTo(location.path);
+        format: format,
+        origin: origin,
+      );
     } on ApiException catch (error) {
       if (!mounted) return;
       final copy = InvestorStrings.of(context);

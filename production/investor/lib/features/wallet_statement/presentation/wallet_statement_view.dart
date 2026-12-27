@@ -3,9 +3,7 @@ import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/api/support_reference.dart';
 import 'package:shehnat_investor/money.dart';
 
-import 'dart:typed_data';
-
-import 'package:file_selector/file_selector.dart';
+import 'package:shehnat_investor/features/wallet_statement/data/statement_file.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
@@ -64,6 +62,8 @@ class _WalletStatementViewState extends State<WalletStatementView> {
         _saving) {
       return;
     }
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
     setState(() {
       _saving = true;
       _exportError = null;
@@ -72,13 +72,12 @@ class _WalletStatementViewState extends State<WalletStatementView> {
       final bytes = await export(period.from, period.through, format);
       if (!mounted) return;
       final name = 'wallet-statement-${period.from}-${period.through}.$format';
-      final location = await getSaveLocation(suggestedName: name);
-      if (location == null || !mounted) return;
-      await XFile.fromData(
-        Uint8List.fromList(bytes),
-        mimeType: format == 'pdf' ? 'application/pdf' : 'text/csv',
+      await saveStatementFile(
+        bytes,
         name: name,
-      ).saveTo(location.path);
+        format: format,
+        origin: origin,
+      );
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(
