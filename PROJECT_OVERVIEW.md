@@ -21,10 +21,10 @@ This works as a **profit-sharing partnership**:
 
 ## How a shipment works
 
-1. A manager lists a shipment. First they declare the terms the deal is built on: the Shipments (containers) with their expected cost and sale price, the Step plan with its planned costs (together these give the **funding target**, the trade's total budget), and the **investors' share of profit** (for example 40%, so the manager keeps 60% of net profit after the 1% platform fee). Then they add the country the goods come from, the country the buyer is in, a minimum investment and the expected profit.
+1. A manager lists a shipment for an export trade backed by a **Sales Order** (from a buyer) and a **Purchase Order** (from a vendor) that they already hold. First they declare the terms the deal is built on: the Shipments (containers) with their expected cost and sale price, the Step plan with its planned costs (together these give the **funding target**, the trade's total budget), the **funding completion date** by which funding needs to be completed, and the **investors' share of profit** (for example 40%, so the manager keeps 60% of net profit after the 1% platform fee). Then they add the country the goods come from, the country the buyer is in, a minimum investment and the expected profit. *(Agreed update, not built yet: Sales Order / Purchase Order backing and per-listing funding completion date are not yet enforced in the code or migrations.)*
 2. A reviewer approves it.
 3. The manager sends its deposit, and finance confirms it arrived in the bank.
-4. The listing goes live and investors fund it. If it isn't fully funded after 5 days, operations can fill the gap from the platform's own funds.
+4. The listing goes live and investors fund it. If it isn't fully funded by its **funding completion date** (currently approximated in code as 5 days after going live), staff can approve filling the gap from the platform's own funds.
 5. Operations moves it through the stages: goods bought, loaded at port, at sea, customs cleared, goods sold.
 6. **Settlement:** the sale is recorded and every wallet is paid at once, capital plus or minus its share of the result.
 
@@ -96,7 +96,7 @@ These are enforced by the backend, and requests outside them are refused with an
 | Listing categories | Food, Building, Textiles, Energy, Other |
 | Source and buyer country | Real countries, must be different, and neither can be on the blocked list |
 | Platform service charge | 1% of the sale price, only on profitable shipments, never more than the profit |
-| Funding overdue | Live 5+ days and not fully funded |
+| Funding overdue | Past the listing's funding completion date and not fully funded *(current code still checks live 5+ days via `funding.overdue_days`)* |
 | Withdrawal amount | USD 1 to 10,000,000, to a bank account anywhere in the world (not in a blocked country) |
 | Withdrawals needing the owner | USD 10,000 or more |
 | Bank-webhook credit | USD 1 to 10,000,000 per event |

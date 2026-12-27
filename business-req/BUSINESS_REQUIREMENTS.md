@@ -11,7 +11,7 @@ Source: `Demo/backend/src/*` and `Demo/frontend/*`, as upgraded to global scope 
 
 Shehnat is a platform for **crowd-funding container export shipments** from anywhere to anywhere.
 
-- A **manager** (a business, or an individual trader, in any country) lists one shipment. Examples: a 40ft container of coffee, rice, building materials or textiles. They record where the goods are **sourced** and where the **buyer** is.
+- A **manager** (a business, or an individual trader, in any country) who already holds a **Sales Order** (from a buyer) and a **Purchase Order** (from a vendor) for an export trade lists one shipment (or trade made of shipments). Examples: a 40ft container of coffee, rice, building materials or textiles. They record where the goods are **sourced**, where the **buyer** is, and the **funding completion date** by which funding needs to be completed. *(Agreed update, not built yet: Sales Order / Purchase Order backing and per-listing funding completion date are not yet enforced in the current code or database.)*
 - The manager **puts in their own capital** first: at least 20% of the funding target.
 - **Investors**, from any country, fund the rest from their Shehnat wallet. If investors don't fill it in time, **the platform** can fund the gap from its treasury.
 - The manager buys the goods, ships them and sells them to the buyer.
@@ -153,7 +153,9 @@ Cancelled: by ops or the owner, with a reason, any time before the first Shipmen
 Each step in detail:
 
 1. **Create** (approved manager only). The listing starts as a **draft**: private to the manager, freely editable or deletable, and unseen by staff. Submitting runs every check and sends it to review. The full field list is in §6.1. The manager first declares the terms the deal is built on:
+   - **Funding completion date:** the date by which funding needs to be completed on the listing. *(Agreed update, not built yet; see Overdue below.)*
    - **Shipments:** how many containers the trade has. Each Shipment has its own **expected cost of goods**, **expected sale price** and **planned start** (days after full funding), so Shipments may run in parallel.
+   - **Order backing:** the deal is backed by a **Sales Order** (from the buyer) and a **Purchase Order** (from the vendor) that the Deal Broker already holds. *(Agreed update, not built yet; whether both must be uploaded as required documents on submission is still to be confirmed.)*
    - **Step plan:** starts from the standard template (Ordering, Advances, Purchase, Payments, Transportation, Clearance, Receipts, Invoicing). The manager adjusts it, with an owner, planned duration and **planned Step costs** for each Step, and tags Steps with the Stage they complete (rule in step 8). Every Shipment gets its own copy of the approved plan. The reviewer decides which documents each Step requires.
    - **Funding target** (the total budget): **calculated, never entered**. It is the sum of every Shipment's expected cost of goods and every planned Step cost. Expected profit is also calculated: total expected sale price − funding target.
    - **Cycle:** **calculated, never entered**. It is the latest Shipment's planned start plus its planned Step durations.
@@ -174,7 +176,7 @@ Each step in detail:
 6. **Funding** (only while live and at stage 0):
    - Approved investors invest at least the listing's **minimum**, or **exactly the remainder** if less than the minimum is left, and never more than the remainder. The amount must be covered by their **wallet balance**.
    - The money moves from the wallet to the listing's escrow. **An investment is final.** It comes back early only if the listing is cancelled.
-   - **Overdue:** a listing that has been live for **5 days or more** at stage 0 without being fully funded appears on the staff "Funding overdue" screen. Ops or the owner can fill the remainder from the treasury, or leave it open. There is no time limit, and nothing is cancelled automatically.
+   - **Overdue:** a listing at stage 0 that has passed its **funding completion date** without being fully funded appears on the staff "Funding overdue" screen. Staff can fill the remainder from the treasury (with the usual maker-checker approval) or leave it open. Nothing is filled or cancelled automatically. *(Agreed update, not built yet: the current code and migrations still use a global `funding.overdue_days` setting, default **5 days** after going live. Whether that setting is replaced or kept as a default/fallback is still to be confirmed.)*
 7. **Cancel** (ops or owner, with a reason): allowed only before the first Shipment's goods are bought. Every contribution is refunded in full to the wallet or treasury it came from.
 8. **Run the Shipments** (stages 1–5, per Shipment):
    - Goods are bought only once the listing is **100% funded**. Each Shipment starts on its planned start.
@@ -262,6 +264,8 @@ All limits are in `config.js` (`cfg.limits`, whole dollars) and are published to
 | Minimum investment | USD 1 – 1,000,000, and no more than the target |
 | Investor share of net profit | **40%–95%** (whole %). The manager's share is the rest. |
 | Product certificate | Optional text, up to 80 characters (for example an ISO or organic certificate number) |
+| Funding completion date | Per-listing date by which funding needs to be completed *(agreed update, not built yet; current code still uses global `funding.overdue_days` = 5 days)* |
+| Sales Order & Purchase Order | Pre-existing buyer Sales Order and vendor Purchase Order backing the trade *(agreed update, not built yet)* |
 
 ### 6.2 Money rules
 
