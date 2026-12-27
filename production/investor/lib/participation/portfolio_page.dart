@@ -7,10 +7,7 @@ import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart'
-    show
-        ReadContext,
-        WatchContext;
+import 'package:flutter_bloc/flutter_bloc.dart' show WatchContext;
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
@@ -28,72 +25,85 @@ class PortfolioPage extends StatelessWidget {
   final ListingGroup initialGroup;
   final bool showPostedStatement;
   @override
-  Widget build(BuildContext c) => JourneyPage(
-    id: 'INV-01',
-    pullToRefresh: true,
-    title: InvestorStrings.of(c).myShipments,
-    refresh: () => c.read<FinancialScope>().refreshPortfolioReads(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showPostedStatement) ...[
-          _PostedStatementSection(showEmpty: true),
-          sectionGap,
-          TextButton(
-            onPressed: () => c.go('/portfolio'),
-            child: Text(InvestorStrings.of(c).viewHoldings),
-          ),
-        ],
-        InvestorReadView(
-          bloc: c.watch<FinancialScope>().portfolio,
-          hasMore: (value) => value.hasMore,
-          builder: (json) {
-            final items = json.items;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PortfolioOverview(portfolio: json),
-                const SizedBox(height: 16),
-                if (items.isEmpty && !json.hasMore)
-                  ShehnatEmptyState(
-                    illustration: ShehnatArt.shipment,
-                    title: InvestorStrings.of(c).noContributionsYet,
-                    action: ShehnatButton(
-                      label: InvestorStrings.of(c).exploreOpportunities,
-                      onPressed: () => c.go('/shipments'),
-                    ),
-                  )
-                else
-                  HoldingFilter(
-                    key: ValueKey(c.read<FinancialScope>()),
-                    portfolio: json,
-                    initialGroup: initialGroup,
-                    onSelected: (group) => c.go(
-                      _portfolioLocation(group, statement: showPostedStatement),
-                    ),
-                    tile: (h) => PortfolioHoldingRow(
-                      h,
-                      quantities: CardQuantities(
-                        [
-                          for (final card in json.items)
-                            (listingId: card.id, versionId: card.versionId),
-                        ],
-                        json.items.indexOf(h),
-                        hideEmpty: true,
+  Widget build(BuildContext c) {
+    final scope = c.watch<FinancialScope>();
+    final quantityStyle = Theme.of(c).textTheme.bodyMedium;
+    return JourneyPage(
+      id: 'INV-01',
+      pullToRefresh: true,
+      title: InvestorStrings.of(c).myShipments,
+      refresh: scope.refreshPortfolioReads,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showPostedStatement) ...[
+            _PostedStatementSection(showEmpty: true),
+            sectionGap,
+            TextButton(
+              onPressed: () => c.go(_portfolioLocation(initialGroup)),
+              child: Text(InvestorStrings.of(c).viewHoldings),
+            ),
+          ],
+          InvestorReadView(
+            bloc: scope.portfolio,
+            hasMore: (value) => value.hasMore,
+            builder: (json) {
+              final items = json.items;
+              final cards = [
+                for (final card in items)
+                  (listingId: card.id, versionId: card.versionId),
+              ];
+              final indices = {
+                for (final (index, item) in items.indexed)
+                  (item.id, item.versionId): index,
+              };
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PortfolioOverview(portfolio: json),
+                  const SizedBox(height: 16),
+                  if (items.isEmpty && !json.hasMore)
+                    ShehnatEmptyState(
+                      illustration: ShehnatArt.shipment,
+                      title: InvestorStrings.of(c).noContributionsYet,
+                      action: ShehnatButton(
+                        label: InvestorStrings.of(c).exploreOpportunities,
+                        onPressed: () => c.go('/shipments'),
+                      ),
+                    )
+                  else
+                    HoldingFilter(
+                      key: ValueKey(scope),
+                      portfolio: json,
+                      initialGroup: initialGroup,
+                      onSelected: (group) => c.go(
+                        _portfolioLocation(
+                          group,
+                          statement: showPostedStatement,
+                        ),
+                      ),
+                      tile: (h) => PortfolioHoldingRow(
+                        h,
+                        quantities: CardQuantities(
+                          cards,
+                          indices[(h.id, h.versionId)] ?? 0,
+                          hideEmpty: true,
+                          style: quantityStyle,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
-        ),
-        if (!showPostedStatement) ...[
-          sectionGap,
-          _PostedStatementSection(quietForKyc: true),
+                ],
+              );
+            },
+          ),
+          if (!showPostedStatement) ...[
+            sectionGap,
+            _PostedStatementSection(quietForKyc: true),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _PostedStatementSection extends StatelessWidget {

@@ -51,12 +51,11 @@ class PortfolioHoldingRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: ShehnatSpace.space2,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(h.name, style: text.titleMedium),
+                  Expanded(child: Text(h.name, style: text.titleMedium)),
+                  const SizedBox(width: ShehnatSpace.space2),
                   amount,
                 ],
               ),

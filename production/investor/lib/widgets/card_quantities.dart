@@ -22,12 +22,14 @@ class CardQuantities extends StatelessWidget {
     this.index, {
     super.key,
     this.hideEmpty = false,
+    this.style,
   });
   final List<QuantityPair> cards;
   final int index;
 
   /// Leaves out the line that says nothing is recorded.
   final bool hideEmpty;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +59,7 @@ class CardQuantities extends StatelessWidget {
                   if (summary.moreLines > 0)
                     copy.moreQuantities(summary.moreLines),
                 ].join(' · '),
-          style: Theme.of(context).textTheme.bodyLarge,
+          style: style ?? Theme.of(context).textTheme.bodyLarge,
         );
       },
     );

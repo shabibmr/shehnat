@@ -300,7 +300,7 @@ mixin CommonStrings {
     'SHP-01' => 'Shipments',
     'SHP-03' => 'Shipment detail',
     'SHP-11' => 'Invest',
-    'INV-01' => 'Investments',
+    'INV-01' => 'My Shipments',
     'INV-03' => 'Investment detail',
     'WAL-01' => 'Wallet',
     'WAL-02' => 'Add funds',

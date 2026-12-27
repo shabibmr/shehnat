@@ -19,17 +19,23 @@ class HoldingFilter extends StatefulWidget {
 
 class _HoldingFilterState extends State<HoldingFilter>
     with SingleTickerProviderStateMixin {
+  late int _selectedIndex = widget.initialGroup.index;
   late final _tabs = TabController(
     length: ListingGroup.values.length,
     initialIndex: widget.initialGroup.index,
     vsync: this,
-  )..addListener(() => setState(() {}));
+  )..addListener(() {
+      if (mounted && _tabs.index != _selectedIndex) {
+        setState(() => _selectedIndex = _tabs.index);
+      }
+    });
 
   // A new address changes the tab in place, so the tab keeps keyboard focus.
   @override
   void didUpdateWidget(HoldingFilter old) {
     super.didUpdateWidget(old);
     if (old.initialGroup != widget.initialGroup) {
+      _selectedIndex = widget.initialGroup.index;
       _tabs.index = widget.initialGroup.index;
     }
   }
@@ -45,7 +51,7 @@ class _HoldingFilterState extends State<HoldingFilter>
     final portfolio = widget.portfolio;
     final copy = InvestorStrings.of(context);
     final summary = portfolio.summary;
-    final group = ListingGroup.values[_tabs.index];
+    final group = ListingGroup.values[_selectedIndex];
     final visible = portfolio.items
         .where((h) => group.includes(h.status))
         .toList();
