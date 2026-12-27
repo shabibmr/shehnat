@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/shared.dart' show DetailKpiTile;
 import 'package:flutter/foundation.dart' show Key;
 import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'dart:convert';
@@ -126,7 +127,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
-        find.text('Total invested', skipOffstage: false),
+        find.widgetWithText(DetailKpiTile, 'Invested', skipOffstage: false),
         findsNothing,
       );
 
@@ -136,7 +137,7 @@ void main() {
       await tester.tap(retry);
       await tester.pumpAndSettle();
       expect(
-        find.text('Total invested', skipOffstage: false),
+        find.widgetWithText(DetailKpiTile, 'Invested', skipOffstage: false),
         findsOneWidget,
       );
     });

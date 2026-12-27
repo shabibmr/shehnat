@@ -14,8 +14,6 @@ extension InvestorInformationStrings on InvestorStrings {
   String get infoExpectedSale => 'Expected sale';
   String get infoPaidExpenses => 'Recorded paid expenses';
   String get infoReceivedSales => 'Recorded received sales';
-  String get infoWalletDebit => 'Wallet debit';
-  String get infoRequestedWalletDebit => 'Requested wallet debit';
   String get infoRecordedPayout => 'Recorded payout';
   String get infoPostedProfitLoss => 'Posted profit / loss';
   String infoOperationalCompletion(String date) => 'Operational completion · $date';

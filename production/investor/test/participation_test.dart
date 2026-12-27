@@ -569,7 +569,7 @@ void main() {
     await click(tester, 'Invest');
     await tester.enterText(find.byType(TextFormField), '50.00');
     await click(tester, 'Review investment');
-    await reveal(tester, find.text('Deal Broker deposit waived'));
+    await reveal(tester, find.text('Review your investment'));
     expect(f.postedKeys, isEmpty);
   });
 

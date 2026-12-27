@@ -1,5 +1,4 @@
 import 'package:shehnat_investor/widgets/card_quantities.dart';
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 
@@ -11,7 +10,6 @@ import 'package:flutter_bloc/flutter_bloc.dart'
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/money.dart';
-import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/investor_layout.dart';
 
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
@@ -28,7 +26,6 @@ import 'data.dart'
 part 'widget_parts/detail_read_lease.dart';
 part 'widget_parts/shareholder_terms.dart';
 part 'widget_parts/journey_page_part.dart';
-part 'widget_parts/shipment_quantities_panel.dart';
 part 'widget_parts/quantity_lines.dart';
 part 'widget_parts/shipment_collection_view.dart';
 

@@ -27,12 +27,17 @@ import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 
+import 'package:shehnat_investor/features/participation/domain/investment_projection.dart'
+    show formatMillionthsPercent;
+import 'opportunity_stage_timeline.dart';
 import 'shipment_timeline.dart';
 import 'data.dart'
     show
         Holding,
         HoldingData,
-        ListingProgress;
+        ListingDetail,
+        ListingProgress,
+        ListingQuantities;
 import 'journey_page.dart';
 
 class InvestmentDetailPage extends StatelessWidget {
@@ -57,6 +62,7 @@ class InvestmentDetailPage extends StatelessWidget {
           (holding is ReadReady<HoldingData>
               ? holding.value.holding.versionId
               : null);
+      scope.listing(listingId).add(const ReadRequested());
       if (versionId != null || holding is ReadReady<HoldingData>) {
         scope
             .progress(listingId, versionId: revision)
@@ -204,31 +210,8 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            DetailKpiGrid(
-              tiles: [
-                DetailKpiTile(
-                  copy.totalContributed,
-                  usdFromCents(h.contributedCents),
-                ),
-                DetailKpiTile(
-                  copy.recordedRefunds,
-                  usdFromCents(h.refundedCents),
-                ),
-              ],
-            ),
-            DetailKpiTile(
-              copy.lastContribution,
-              formatInstantText(c, h.lastContributionAt),
-            ),
-          ],
-        ),
+        _HoldingFacts(listingId: listingId, holding: h),
         TermHelp(title: copy.helpShipmentTitle, body: copy.helpShipmentBody),
-        sectionGap,
-        ShipmentQuantitiesPanel(listingId: listingId, versionId: h.versionId),
         sectionGap,
         if (json.hasMore)
           ShehnatCallout(message: copy.moreContributionReferencesAreAvailable),
@@ -802,6 +785,169 @@ class _HoldingDetailTabsState extends State<_HoldingDetailTabs> {
         ),
       ],
     );
+  }
+}
+
+/// The shipment first, then this investor's money in it and how it is going.
+/// A value that could not be read shows as a dash.
+class _HoldingFacts extends StatelessWidget {
+  const _HoldingFacts({required this.listingId, required this.holding});
+  final String listingId;
+  final Holding holding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.watch<FinancialScope>();
+    final versionId = holding.versionId;
+    final detailBloc = scope.listing(listingId);
+    final progressBloc = scope.progress(listingId, versionId: versionId);
+    final quantitiesBloc = scope.quantities(listingId, versionId: versionId);
+    return BlocBuilder<ReadBloc<ListingDetail>, ReadState<ListingDetail>>(
+      bloc: detailBloc,
+      builder: (context, detail) =>
+          BlocBuilder<
+            ReadBloc<ListingProgress>,
+            ReadState<ListingProgress>
+          >(
+            bloc: progressBloc,
+            builder: (context, progress) => BlocBuilder<
+              ReadBloc<ListingQuantities>,
+              ReadState<ListingQuantities>
+            >(
+              bloc: quantitiesBloc,
+              builder: (context, quantities) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ..._tiles(
+                    context,
+                    // Only the terms of the version held.
+                    detail is ReadReady<ListingDetail> &&
+                            (versionId == null ||
+                                detail.value.approvedVersionId == versionId)
+                        ? detail.value
+                        : null,
+                    progress is ReadReady<ListingProgress>
+                        ? progress.value
+                        : null,
+                    quantities is ReadReady<ListingQuantities>
+                        ? quantities.value
+                        : null,
+                  ),
+                  // Why values are missing, with a retry. A KYC refusal is
+                  // asked for elsewhere on the page.
+                  if (progress is ReadFailed<ListingProgress> &&
+                      !refusedForKyc(context, progress.error))
+                    InvestorReadView(
+                      bloc: progressBloc,
+                      builder: (_) => const SizedBox.shrink(),
+                    ),
+                  if (quantities is ReadFailed<ListingQuantities>)
+                    InvestorReadView(
+                      quietForKyc: versionId != null,
+                      bloc: quantitiesBloc,
+                      builder: (_) => const SizedBox.shrink(),
+                    ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  List<Widget> _tiles(
+    BuildContext context,
+    ListingDetail? detail,
+    ListingProgress? progress,
+    ListingQuantities? quantities,
+  ) {
+    final copy = InvestorStrings.of(context);
+    final deal = holding.dealAmountCents ?? progress?.dealAmountCents;
+    final sale = progress?.expectedSaleCents;
+    final total = deal == null ? BigInt.zero : BigInt.parse(deal);
+    final schedule = progress?.schedule;
+    DetailKpiTile text(String label, String? value) =>
+        DetailKpiTile(label, value ?? '—', numeric: false);
+    DetailKpiTile money(String label, String? cents) =>
+        DetailKpiTile(label, cents == null ? '—' : usdFromCents(cents));
+    return [
+      DetailKpiGrid(
+        tiles: [
+          text(copy.overviewProduct, holding.name),
+          if (quantities == null)
+            text(copy.overviewQuantity, null)
+          else
+            DetailKpiTile.child(
+              copy.overviewQuantity,
+              QuantityLines(quantities),
+            ),
+          money(copy.overviewDealAmount, deal),
+          money(copy.overviewSalesAmount, sale),
+          text(copy.overviewSource, holding.origin ?? detail?.origin),
+          text(
+            copy.overviewDestination,
+            holding.destination ?? detail?.destination,
+          ),
+        ],
+      ),
+      sectionGap,
+      DetailKpiGrid(
+        tiles: [
+          money(copy.holdingInvested, holding.contributedCents),
+          text(
+            copy.holdingInvestedDate,
+            formatDateText(holding.lastContributionAt),
+          ),
+          DetailKpiTile(
+            copy.holdingContributionShare,
+            total <= BigInt.zero
+                ? '—'
+                : formatMillionthsPercent(
+                    BigInt.parse(holding.contributedCents) *
+                        BigInt.from(1000000) ~/
+                        total,
+                  ),
+          ),
+          text(copy.overviewStartDate, _startDate(context, detail, progress)),
+          DetailKpiTile.child(
+            copy.holdingCurrentStage,
+            _HoldingStage(
+              listingId: listingId,
+              versionId: holding.versionId,
+              stage: holding.stage,
+            ),
+          ),
+          money(copy.holdingCostTillNow, progress?.paidExpenseCents),
+          text(
+            copy.holdingHealth,
+            schedule?.fundedAt == null
+                ? null
+                : schedule!.late
+                ? copy.holdingOverdue
+                : copy.holdingOnSchedule,
+          ),
+          if (holding.refundedCents != '0')
+            money(copy.recordedRefunds, holding.refundedCents),
+        ],
+      ),
+    ];
+  }
+
+  /// The date the Stages tab shows for the first stage.
+  String? _startDate(
+    BuildContext context,
+    ListingDetail? detail,
+    ListingProgress? progress,
+  ) {
+    if (detail == null) return null;
+    final copy = InvestorStrings.of(context);
+    final start = resolveOpportunityStages(detail, progress).first;
+    return switch (start.dateKind) {
+      StageDateKind.recorded => formatInstantText(context, start.instantText!),
+      StageDateKind.estimated => copy.estimatedStageDate(
+        formatDateText(start.calendarDate!.toIso8601String()),
+      ),
+      StageDateKind.pending => copy.overviewDateNotSet,
+    };
   }
 }
 

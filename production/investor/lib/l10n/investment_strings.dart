@@ -185,8 +185,6 @@ mixin InvestmentStrings on CommonStrings {
       'Edit the amount and review the current approved terms again.';
   String get savedRequest => 'Saved request';
   String get reviewYourContribution => 'Review your investment';
-  String get noProjectedPayoutIsPromised =>
-      'No projected payout is promised. Settlement fees and profit or loss follow the approved terms.';
   String get noContributionsYet => 'Nothing invested yet';
   String get yourContribution => 'Your investment';
   String get totalContributed => 'Total invested';
@@ -209,7 +207,6 @@ mixin InvestmentStrings on CommonStrings {
   String get remainingFunding => 'Remaining funding';
   String get legacyRequestRecoveryOnlyNo =>
       'This earlier investment request can only be checked for its status. You cannot submit a new investment with it.';
-  String get lastContribution => 'Last investment';
   String get yourRecordedContributions => 'Your recorded investments';
   String get yourContributionRecords => 'Your investment records';
   String currentApprovedListingStage(String p1) =>
@@ -225,11 +222,20 @@ mixin InvestmentStrings on CommonStrings {
       'Refresh to obtain a valid dollar wallet balance before confirming.';
   String get currentFundingOrEligibilityChanged =>
       'Current funding or eligibility changed';
-  String get originalTermsAreNotAvailable =>
-      'The original terms are not available.';
   String get retryUsesSavedRequest =>
       'Retrying sends your saved request unchanged.';
   String get investStepAmount => 'Step 1 of 2 · Choose your amount';
+  String get investWalletBalance => 'Wallet balance';
+  String get investProfitOffered => 'Profit offered';
+  String get investEstStartDate => 'Est. start date';
+  String get holdingInvested => 'Invested';
+  String get holdingInvestedDate => 'Invested date';
+  String get holdingContributionShare => 'Contribution';
+  String get holdingCurrentStage => 'Current stage';
+  String get holdingCostTillNow => 'Cost till now';
+  String get holdingHealth => 'Health';
+  String get holdingOnSchedule => 'On schedule';
+  String get holdingOverdue => 'Overdue';
   String get investStepReview => 'Step 2 of 2 · Review and confirm';
   String get investResolveSaved => 'Resolve your saved request';
   String get investProcessing => 'Sending your investment';

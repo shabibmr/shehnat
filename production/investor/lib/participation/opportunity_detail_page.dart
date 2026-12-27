@@ -254,99 +254,123 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
     final share = percentMillionths(d.listing.investorProfitPct);
     String part(BigInt millionths) =>
         formatMillionthsPercent(millionths).replaceAll('%', '');
-    final dates =
-        BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
-          bloc: progressBloc,
-          builder: (context, state) {
-            // The same dates the Stages tab shows: first and last stage.
-            final stages = resolveOpportunityStages(
-              d,
-              state is ReadReady<ListingProgress> ? state.value : null,
-            );
-            String date(OpportunityStageItem item) => switch (item.dateKind) {
-              StageDateKind.recorded => formatInstantText(
-                context,
-                item.instantText!,
-              ),
-              StageDateKind.estimated => copy.estimatedStageDate(
-                formatDateText(item.calendarDate!.toIso8601String()),
-              ),
-              StageDateKind.pending => copy.overviewDateNotSet,
-            };
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _OverviewRow(copy.overviewStartDate, date(stages.first)),
-                _OverviewRow(copy.overviewCompletionDate, date(stages.last)),
-              ],
-            );
-          },
+    return BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
+      bloc: progressBloc,
+      builder: (context, progress) {
+        // The same dates the Stages tab shows: first and last stage.
+        final stages = resolveOpportunityStages(
+          d,
+          progress is ReadReady<ListingProgress> ? progress.value : null,
         );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (OpportunityDetailPage._open(d) && !widget.canInvest) ...[
-          InvestorNotice(message: copy.investmentReviewOnlyHint),
-          sectionGap,
-        ],
-        _OverviewRow(copy.overviewProduct, d.listing.name),
-        _OverviewRow.child(
-          copy.overviewQuantity,
-          CardQuantities(
-            [(listingId: widget.listingId, versionId: null)],
-            0,
-            style: Theme.of(c).textTheme.bodyMedium,
+        String date(OpportunityStageItem item) => switch (item.dateKind) {
+          StageDateKind.recorded => formatInstantText(
+            context,
+            item.instantText!,
           ),
-        ),
-        _OverviewRow(copy.overviewSource, d.origin),
-        _OverviewRow(copy.overviewDestination, d.destination),
-        dates,
-        _OverviewRow(
-          copy.overviewDealAmount,
-          usdFromCents(d.listing.dealAmountCents),
-        ),
-        _OverviewRow(
-          copy.overviewSalesAmount,
-          usdFromCents(d.listing.expectedSaleCents),
-        ),
-        BlocBuilder<
+          StageDateKind.estimated => copy.estimatedStageDate(
+            formatDateText(item.calendarDate!.toIso8601String()),
+          ),
+          StageDateKind.pending => copy.overviewDateNotSet,
+        };
+        return BlocBuilder<
           ReadBloc<CurrentFundingAllocation>,
           ReadState<CurrentFundingAllocation>
         >(
           bloc: allocationBloc,
           builder: (context, state) {
-            if (state is! ReadReady<CurrentFundingAllocation>) {
-              return _OverviewRow.child(
-                copy.financialsBrokersContribution,
-                InvestorReadView(
-                  bloc: allocationBloc,
-                  builder: (_) => const SizedBox.shrink(),
-                ),
-              );
-            }
-            final funding = state.value;
+            final funding = state is ReadReady<CurrentFundingAllocation>
+                ? state.value
+                : null;
             // A waived deposit is covered by the platform, not the broker.
-            return funding.depositWaived
-                ? _OverviewRow(
-                    copy.infoTreasuryStandIn,
-                    usdFromCents(funding.treasuryStandInCents!),
-                  )
-                : _OverviewRow(
-                    copy.financialsBrokersContribution,
-                    usdFromCents(funding.progress.managerDepositCents),
-                  );
+            final waived = funding?.depositWaived ?? false;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (OpportunityDetailPage._open(d) && !widget.canInvest) ...[
+                  InvestorNotice(message: copy.investmentReviewOnlyHint),
+                  sectionGap,
+                ],
+                DetailKpiGrid(
+                  tiles: [
+                    DetailKpiTile(
+                      copy.overviewProduct,
+                      d.listing.name,
+                      numeric: false,
+                    ),
+                    DetailKpiTile.child(
+                      copy.overviewQuantity,
+                      CardQuantities(
+                        [(listingId: widget.listingId, versionId: null)],
+                        0,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    DetailKpiTile(
+                      copy.overviewSource,
+                      d.origin,
+                      numeric: false,
+                    ),
+                    DetailKpiTile(
+                      copy.overviewDestination,
+                      d.destination,
+                      numeric: false,
+                    ),
+                    DetailKpiTile(
+                      copy.overviewStartDate,
+                      date(stages.first),
+                      numeric: false,
+                    ),
+                    DetailKpiTile(
+                      copy.overviewCompletionDate,
+                      date(stages.last),
+                      numeric: false,
+                    ),
+                    DetailKpiTile(
+                      copy.overviewDealAmount,
+                      usdFromCents(d.listing.dealAmountCents),
+                    ),
+                    DetailKpiTile(
+                      copy.overviewSalesAmount,
+                      usdFromCents(d.listing.expectedSaleCents),
+                    ),
+                    DetailKpiTile(
+                      waived
+                          ? copy.infoTreasuryStandIn
+                          : copy.financialsBrokersContribution,
+                      funding == null
+                          ? '—'
+                          : usdFromCents(
+                              waived
+                                  ? funding.treasuryStandInCents!
+                                  : funding.progress.managerDepositCents,
+                            ),
+                    ),
+                    DetailKpiTile(
+                      copy.fundsRaised,
+                      usdFromCents(d.raisedCents),
+                    ),
+                    DetailKpiTile(
+                      copy.overviewRemainingFunding,
+                      usdFromCents(d.remainingCents),
+                    ),
+                    DetailKpiTile(
+                      copy.overviewProfitShareOffer,
+                      '${part(share)}:${part(BigInt.from(1000000) - share)}',
+                    ),
+                  ],
+                ),
+                // Loading, or why the contribution is missing, with a retry.
+                if (funding == null)
+                  InvestorReadView(
+                    bloc: allocationBloc,
+                    builder: (_) => const SizedBox.shrink(),
+                  ),
+              ],
+            );
           },
-        ),
-        _OverviewRow(copy.fundsRaised, usdFromCents(d.raisedCents)),
-        _OverviewRow(
-          copy.overviewRemainingFunding,
-          usdFromCents(d.remainingCents),
-        ),
-        _OverviewRow(
-          copy.overviewProfitShareOffer,
-          '${part(share)}:${part(BigInt.from(1000000) - share)}',
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -665,61 +689,6 @@ class _OpportunityTabsState extends State<_OpportunityTabs> {
 
   ShehnatDisplayValue _money(String label, String cents) =>
       ShehnatDisplayValue(label, usdFromCents(cents), numeric: true);
-}
-
-/// One Overview fact: label, then value. Large text stacks them.
-class _OverviewRow extends StatelessWidget {
-  _OverviewRow(this.label, String value)
-    : value = Text(value, textAlign: TextAlign.end);
-  const _OverviewRow.child(this.label, this.value);
-  final String label;
-  final Widget value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = ShehnatTokens.of(context);
-    final text = Theme.of(context).textTheme;
-    final name = Text(
-      label,
-      style: text.bodyMedium?.copyWith(color: t.inkMuted),
-    );
-    final styled = DefaultTextStyle.merge(
-      style: text.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      child: value,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: t.line)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: MergeSemantics(
-          child: MediaQuery.textScalerOf(context).scale(16) > 22
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [name, styled],
-                )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: ShehnatSpace.space2,
-                  children: [
-                    name,
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.topEnd,
-                        child: styled,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The one screenful that says what this is and how far funding has got.

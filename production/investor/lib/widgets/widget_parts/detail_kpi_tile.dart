@@ -10,13 +10,21 @@ class DetailKpiTile extends StatelessWidget {
     this.numeric = true,
     this.side,
     this.shrinkValue = false,
-  });
+  }) : child = null;
+
+  /// A value that reads its own data, shown where the text would be.
+  const DetailKpiTile.child(this.label, Widget this.child, {super.key})
+    : value = '',
+      numeric = false,
+      side = null,
+      shrinkValue = false;
 
   /// Keeps a long amount on one line in a narrow tile.
   final bool shrinkValue;
 
   final String label;
   final String value;
+  final Widget? child;
   final bool numeric;
   final AlignmentDirectional? side;
 
@@ -47,7 +55,7 @@ class DetailKpiTile extends StatelessWidget {
               ),
               Align(
                 alignment: side ?? AlignmentDirectional.centerEnd,
-                child: _fit(Text(
+                child: child ?? _fit(Text(
                   value,
                   textAlign: side == AlignmentDirectional.centerStart
                       ? TextAlign.start

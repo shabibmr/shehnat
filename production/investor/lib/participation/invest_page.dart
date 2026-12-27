@@ -1,5 +1,7 @@
 import 'package:shehnat_investor/widgets/term_help.dart';
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
+import 'package:shehnat_investor/widgets/shared.dart';
+import 'package:shehnat_investor/l10n/instant_format.dart';
+import 'opportunity_stage_timeline.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
@@ -40,7 +42,8 @@ import 'submission.dart';
 import 'data.dart'
     show
         ParticipationContext,
-        ListingQuantities;
+        ListingQuantities,
+        ListingProgress;
 import 'journey_page.dart';
 
 // Scope the draft to the authenticated session and listing.
@@ -176,6 +179,121 @@ class _InvestState extends State<_InvestForm> {
     );
   }
 
+  /// What is being confirmed, one card each. The shipment's own cards need the
+  /// reviewed terms; a saved request with other terms shows the money only.
+  Widget _reviewCards(
+    BuildContext c,
+    ParticipationContext data,
+    String amountCents,
+    bool showTerms,
+  ) {
+    final copy = InvestorStrings.of(c);
+    final money = [
+      DetailKpiTile(
+        copy.investWalletBalance,
+        usdFromCents(data.wallet.walletBalanceCents),
+      ),
+      DetailKpiTile(copy.yourContribution, usdFromCents(amountCents)),
+    ];
+    if (!showTerms) return DetailKpiGrid(tiles: money);
+    final detail = data.detail;
+    final quantitiesBloc = widget.scope.quantities(widget.listingId);
+    return BlocBuilder<ReadBloc<ListingProgress>, ReadState<ListingProgress>>(
+      bloc: widget.scope.progress(widget.listingId),
+      builder: (context, progress) =>
+          BlocBuilder<
+            ReadBloc<ListingQuantities>,
+            ReadState<ListingQuantities>
+          >(
+            bloc: quantitiesBloc,
+            builder: (context, state) {
+              // The same dates the Stages tab shows: first and last stage.
+              final stages = resolveOpportunityStages(
+                detail,
+                progress is ReadReady<ListingProgress> ? progress.value : null,
+              );
+              String date(OpportunityStageItem item, {bool prefix = true}) =>
+                  switch (item.dateKind) {
+                    StageDateKind.recorded => formatInstantText(
+                      context,
+                      item.instantText!,
+                    ),
+                    StageDateKind.estimated => () {
+                      final day = formatDateText(
+                        item.calendarDate!.toIso8601String(),
+                      );
+                      return prefix ? copy.estimatedStageDate(day) : day;
+                    }(),
+                    StageDateKind.pending => copy.overviewDateNotSet,
+                  };
+              final quantities = state is ReadReady<ListingQuantities>
+                  ? state.value
+                  : null;
+              final matching =
+                  quantities?.versionId == detail.approvedVersionId;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DetailKpiGrid(
+                    tiles: [
+                      ...money,
+                      DetailKpiTile(
+                        copy.overviewProduct,
+                        detail.listing.name,
+                        numeric: false,
+                      ),
+                      if (quantities != null && matching)
+                        DetailKpiTile.child(
+                          copy.overviewQuantity,
+                          QuantityLines(quantities),
+                        )
+                      else
+                        DetailKpiTile(copy.overviewQuantity, '—'),
+                      DetailKpiTile(
+                        copy.overviewSource,
+                        detail.origin,
+                        numeric: false,
+                      ),
+                      DetailKpiTile(
+                        copy.overviewDestination,
+                        detail.destination,
+                        numeric: false,
+                      ),
+                      DetailKpiTile(
+                        copy.overviewDealAmount,
+                        usdFromCents(detail.listing.dealAmountCents),
+                      ),
+                      DetailKpiTile(
+                        copy.investProfitOffered,
+                        '${detail.listing.investorProfitPct}%',
+                      ),
+                      DetailKpiTile(
+                        copy.investEstStartDate,
+                        date(stages.first, prefix: false),
+                        numeric: false,
+                      ),
+                      DetailKpiTile(
+                        copy.overviewCompletionDate,
+                        date(stages.last),
+                        numeric: false,
+                      ),
+                    ],
+                  ),
+                  // Why the quantity is missing, with a retry.
+                  if (quantities == null)
+                    InvestorReadView(
+                      bloc: quantitiesBloc,
+                      builder: (_) => const SizedBox.shrink(),
+                    )
+                  else if (!matching)
+                    ShehnatCallout(message: copy.quantitiesDoNotMatchTerms),
+                ],
+              );
+            },
+          ),
+    );
+  }
+
   Widget _buildState(BuildContext c, ParticipationState state) {
     if (widget.scope.isClosed ||
         !c.read<AuthBloc>().isCurrentSession(widget.account)) {
@@ -253,6 +371,9 @@ class _InvestState extends State<_InvestForm> {
                 if (state.reviewAmount != null) {
                   widget.scope
                       .quantities(widget.listingId)
+                      .add(const ReadRequested());
+                  widget.scope
+                      .progress(widget.listingId)
                       .add(const ReadRequested());
                 }
               },
@@ -443,88 +564,11 @@ class _InvestState extends State<_InvestForm> {
                           InvestorStrings().currentFundingOrEligibilityChanged,
                       message: currentLimitError ?? 'Refresh and review an eligible opportunity before confirming.',
                     ),
-                  InvestorArtPanel(
-                    title: InvestorStrings.of(context).reviewYourContribution,
-                    illustration: ShehnatArt.documents,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ShehnatMetricGroup(
-                          minimumCellWidth: 136,
-                          maxColumns: 1,
-                          items: [
-                            ShehnatDisplayValue(
-                              pending == null
-                                  ? InvestorStrings().infoWalletDebit
-                                  : InvestorStrings().infoRequestedWalletDebit,
-                              usdFromCents(reviewAmount),
-                              numeric: true,
-                              total: true,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (showReviewedTerms) ...[
-                          ShehnatMetricGroup(
-                            minimumCellWidth: 136,
-                            maxColumns: 2,
-                            items: [
-                              ShehnatDisplayValue(
-                                InvestorStrings.of(context).dealAmount,
-                                usdFromCents(
-                                  data.detail.listing.dealAmountCents,
-                                ),
-                                numeric: true,
-                              ),
-                              ShehnatDisplayValue(
-                                InvestorStrings.of(context).fundingTarget,
-                                usdFromCents(
-                                  data.detail.listing.fundingTargetCents,
-                                ),
-                                numeric: true,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            InvestorStrings.of(context).shipmentQuantities,
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                          InvestorReadView(
-                            bloc: widget.scope.quantities(widget.listingId),
-                            builder: (quantities) =>
-                                quantities.versionId ==
-                                    data.detail.approvedVersionId
-                                ? QuantityLines(quantities)
-                                : ShehnatCallout(
-                                    message: InvestorStrings.of(context)
-                                        .quantitiesDoNotMatchTerms,
-                                  ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Investor share · ${data.detail.listing.investorProfitPct}% of net profit allocated across invested capital',
-                          ),
-                          const SizedBox(height: 12),
-                          if (data
-                              .detail
-                              .listing
-                              .shareholder
-                              .isShareholderListing)
-                            ShareholderTerms(data.detail.listing.shareholder),
-                          Text(
-                            'Financial rules · ${data.detail.ruleCode}, revision ${data.detail.ruleRevision}',
-                          ),
-                        ] else
-                          Text(InvestorStrings().originalTermsAreNotAvailable),
-                        const SizedBox(height: 12),
-                        Text(
-                          InvestorStrings.of(context)
-                              .noProjectedPayoutIsPromised,
-                        ),
-                      ],
-                    ),
+                  ShehnatSectionHeader(
+                    title: InvestorStrings.of(c).reviewYourContribution,
                   ),
+                  const SizedBox(height: 12),
+                  _reviewCards(c, data, reviewAmount, showReviewedTerms),
                   const SizedBox(height: 16),
                   InvestmentOutcomes(
                     investorProfitPct: showReviewedTerms

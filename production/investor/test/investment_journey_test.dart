@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/shared.dart' show DetailKpiTile;
 import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -48,6 +49,20 @@ void main() {
     expect(find.text('Step 2 of 2 · Review and confirm'), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
     await capture(tester, 'invest-2-review');
+    const cards = [
+      'Wallet balance', 'Your investment', 'Product', 'Quantity', 'Source',
+      'Destination', 'Deal amount', 'Profit offered', 'Est. start date',
+      'Completion date',
+    ];
+    final at = [for (final c in cards) tester.getTopLeft(find.text(c))];
+    for (var i = 1; i < at.length; i++) {
+      // Two to a row, in the order asked for.
+      expect(
+        i.isOdd ? at[i].dx > at[i - 1].dx : at[i].dy > at[i - 1].dy,
+        isTrue,
+        reason: cards[i],
+      );
+    }
     await reveal(tester, find.byType(Checkbox));
     expect(find.text('If the trade makes a profit'), findsOneWidget);
     expect(find.text('If the trade makes a loss'), findsOneWidget);
@@ -201,6 +216,40 @@ void main() {
     expect(find.textContaining(r'Loss $1.01'), findsOneWidget);
     expect(find.text('Pending settlement'), findsNothing);
     await capture(tester, 'holding-settled');
+  });
+
+  testWidgets('a holding lists the shipment, then the money in it', (tester) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await capture(tester, 'holding-overview');
+    const cards = [
+      'Product', 'Quantity', 'Deal amount', 'Sales amount', 'Source',
+      'Destination', 'Invested', 'Invested date', 'Contribution',
+      'Start date', 'Current stage', 'Cost till now', 'Health',
+    ];
+    final at = [
+      for (final c in cards)
+        tester.getTopLeft(
+          find.descendant(
+            of: find.byType(DetailKpiTile, skipOffstage: false),
+            matching: find.text(c, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        ),
+    ];
+    for (var i = 1; i < at.length; i++) {
+      // Two to a row in each group of cards, in the order asked for.
+      final beside = i < 6 ? i.isOdd : (i - 6).isOdd;
+      expect(
+        beside ? at[i].dx > at[i - 1].dx : at[i].dy > at[i - 1].dy,
+        isTrue,
+        reason: cards[i],
+      );
+    }
+    // $50 of a $2,500 deal.
+    expect(find.text('2%', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('an unsettled holding is pending with no amount', (tester) async {

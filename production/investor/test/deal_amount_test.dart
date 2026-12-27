@@ -1,3 +1,4 @@
+import 'package:shehnat_investor/widgets/shared.dart' show DetailKpiTile;
 import 'package:flutter/widgets.dart' show Key, ListView, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/models/records.dart';
@@ -48,15 +49,21 @@ void main() {
     );
   });
 
-  testWidgets('review displays deal cost and funding target for the reviewed terms', (tester) async {
+  testWidgets('review displays the deal cost of the reviewed terms', (tester) async {
     final router = await start(tester, InvestorFixture());
     await review(tester, router);
     // The terms sit above the consent box; reveal only scrolls down.
     await tester.drag(find.byType(ListView).last, const Offset(0, 2000));
     await tester.pumpAndSettle();
-    await reveal(tester, find.text(label));
-    expectMetric(tester, label, r'$1,000.00', count: 1);
-    expectMetric(tester, 'Funding target', r'$1,000.00', count: 1);
+    await reveal(tester, find.text('Deal amount'));
+    expect(
+      find.descendant(
+        of: find.widgetWithText(DetailKpiTile, 'Deal amount'),
+        matching: find.text(r'$1,000.00'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Funding target'), findsNothing);
   });
 
   testWidgets('holding displays the cost of its own approved version', (tester) async {
