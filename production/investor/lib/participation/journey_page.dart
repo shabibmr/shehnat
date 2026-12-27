@@ -27,7 +27,7 @@ import 'data.dart'
 // Shareable widgets each live in a separately named part file.
 part 'widget_parts/detail_read_lease.dart';
 part 'widget_parts/shareholder_terms.dart';
-part 'widget_parts/journey_page.dart';
+part 'widget_parts/journey_page_part.dart';
 part 'widget_parts/shipment_quantities_panel.dart';
 part 'widget_parts/quantity_lines.dart';
 part 'widget_parts/shipment_collection_view.dart';

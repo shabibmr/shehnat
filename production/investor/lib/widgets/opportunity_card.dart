@@ -16,7 +16,7 @@ import 'package:shehnat_investor/widgets/investor_hero_art.dart';
 
 // Shareable widgets each live in a separately named part file.
 part 'widget_parts/home_opportunity_card.dart';
-part 'widget_parts/opportunity_card.dart';
+part 'widget_parts/opportunity_card_part.dart';
 part 'widget_parts/opportunity_journey.dart';
 part 'widget_parts/opportunity_figures.dart';
 part 'widget_parts/sailing_ship.dart';

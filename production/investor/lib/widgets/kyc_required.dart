@@ -8,7 +8,7 @@ import 'package:shehnat_investor/features/access/presentation/bloc/access_state.
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 
 // Shareable widgets each live in a separately named part file.
-part 'widget_parts/kyc_required.dart';
+part 'widget_parts/kyc_required_part.dart';
 part 'widget_parts/investor_kyc_card.dart';
 
 String? _unfinishedKyc(BuildContext context) {

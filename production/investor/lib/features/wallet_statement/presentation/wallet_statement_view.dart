@@ -23,7 +23,7 @@ import 'bloc/wallet_statement_state.dart';
 import 'statement_totals_panel.dart';
 
 // Shareable widgets each live in a separately named part file.
-part 'widget_parts/wallet_statement_view.dart';
+part 'widget_parts/wallet_statement_view_part.dart';
 
 class _WalletStatementViewState extends State<WalletStatementView> {
   late final _from = TextEditingController(

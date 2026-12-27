@@ -20,7 +20,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_e
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/widgets/login_svg_logo.dart';
-import 'package:shehnat_investor/widgets/trade_art.dart';
+import 'package:shehnat_investor/widgets/demo_invitation_card.dart';
 
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';

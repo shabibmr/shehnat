@@ -34,8 +34,8 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 import 'data.dart' show PortfolioData;
 import 'journey_page.dart';
 
-class ShipmentsPage extends StatelessWidget {
-  const ShipmentsPage({super.key});
+class OpportunitiesPage extends StatelessWidget {
+  const OpportunitiesPage({super.key});
   @override
   Widget build(BuildContext c) {
     final authBloc = c.watch<AuthBloc>();

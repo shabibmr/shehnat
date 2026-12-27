@@ -91,7 +91,7 @@ GoRouter createInvestorRouter({
           routes: [
             GoRoute(
               path: '/shipments',
-              builder: (context, state) => const ShipmentsPage(),
+              builder: (context, state) => const OpportunitiesPage(),
               routes: [
                 GoRoute(
                   path: ':id',

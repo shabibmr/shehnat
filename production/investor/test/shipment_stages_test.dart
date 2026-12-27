@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/participation/data.dart';
-import 'package:shehnat_investor/participation/shipment_timeline.dart';
+import 'package:shehnat_investor/participation/opportunity_stage_timeline.dart';
 
 Map<String, dynamic> _baseListingJson({
   int stage = 2,

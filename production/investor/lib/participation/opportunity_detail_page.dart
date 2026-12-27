@@ -35,7 +35,7 @@ import 'package:shehnat_investor/features/participation/presentation/investment_
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 
 
-import 'shipment_timeline.dart';
+import 'opportunity_stage_timeline.dart';
 import 'data.dart'
     show
         ListingDetail,
