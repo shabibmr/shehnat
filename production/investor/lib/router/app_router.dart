@@ -177,6 +177,10 @@ GoRouter createInvestorRouter({
               builder: (context, state) => const ProfilePage(),
               routes: [
                 GoRoute(
+                  path: 'details',
+                  builder: (context, state) => const PersonalDetailsPage(),
+                ),
+                GoRoute(
                   path: 'bank-accounts',
                   builder: (context, state) => const BankAccountsPage(),
                 ),

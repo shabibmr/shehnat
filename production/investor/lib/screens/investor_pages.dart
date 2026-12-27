@@ -12,7 +12,7 @@ export 'package:shehnat_investor/features/equity/presentation/equity_pages.dart'
 import 'package:shehnat_investor/demo/demo_controls.dart';
 import 'package:shehnat_investor/features/profile/presentation/bloc/profile_bloc.dart';
 import 'package:shehnat_investor/features/profile/presentation/bloc/profile_event.dart';
-import 'package:shehnat_investor/features/profile/presentation/personal_details.dart';
+export 'package:shehnat_investor/features/profile/presentation/personal_details_page.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_details.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_name.dart';
 import 'package:shehnat_investor/features/profile/presentation/profile_row.dart';
@@ -222,7 +222,18 @@ class ProfilePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (signedIn) const PersonalDetails(),
+                  if (signedIn)
+                    ProfileRow(
+                      label: copy.personalDetails,
+                      onTap: () async {
+                        await context.push('/profile/details');
+                        if (context.mounted) {
+                          context.read<ProfileBloc?>()?.add(
+                            const ProfileRefreshRequested(),
+                          );
+                        }
+                      },
+                    ),
                   if (access.canOpenWalletCommands)
                     ProfileRow(
                       label: copy.bankAccounts,

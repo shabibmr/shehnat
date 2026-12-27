@@ -139,6 +139,12 @@ const investorScreens = <AppScreen>[
     group: ScreenGroup.investor,
     destination: ScreenDestination.account,
   ),
+  AppScreen(
+    id: 'PROF-06',
+    path: '/profile/details',
+    group: ScreenGroup.investor,
+    destination: ScreenDestination.account,
+  ),
 ];
 
 /// Three extra routes, shown only when equity access is on.

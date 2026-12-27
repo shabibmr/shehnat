@@ -72,7 +72,21 @@ mixin AccountStrings {
   String get submitIdentityVerification => 'Submit identity verification';
   String get refreshVerificationStatus => 'Refresh verification status';
   String get displayName => 'Display name';
+  String get editDisplayName => 'Edit display name';
+  String get cancel => 'Cancel';
   String get save => 'Save';
+  String get sectionIdentity => 'Identity';
+  String get sectionContactAndAddress => 'Contact and address';
+  String get sectionFinancialBackground => 'Financial background';
+  String get sectionAccountInfo => 'Account info';
+  String get accountStatus => 'Account status';
+  String get preferredLanguage => 'Preferred language';
+  String get accountType => 'Account type';
+  String get equityAccess => 'Equity access';
+  String get eligible => 'Eligible';
+  String get notEligible => 'Not eligible';
+  String get readOnly => 'Read-only';
+  String get displayNameEditHint => 'Press Done or Save to update.';
   String get aboutVerifiedDetails => 'About verified details';
   String get enterADisplayNameOf =>
       'Enter a display name of 1 to 200 characters.';
