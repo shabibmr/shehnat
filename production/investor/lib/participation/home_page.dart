@@ -18,6 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart'
         WatchContext;
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/demo/demo_controls.dart';
+import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:shehnat_investor/widgets/login_svg_logo.dart';
 import 'package:shehnat_investor/widgets/demo_invitation_card.dart';
 
@@ -73,7 +74,7 @@ class _HomePageState extends State<HomePage> {
       actions: const [HomeNotificationBell()],
       pullToRefresh: true,
       refresh: scope.refreshDashboardReads,
-      child: LayoutBuilder(
+      child: QuietLoading(child: LayoutBuilder(
         builder: (context, bounds) {
           final account = <Widget>[
             const HomeGreeting(),
@@ -133,7 +134,7 @@ class _HomePageState extends State<HomePage> {
             ],
           );
         },
-      ),
+      )),
     );
   }
 

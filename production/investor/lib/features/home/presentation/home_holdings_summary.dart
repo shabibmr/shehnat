@@ -9,14 +9,15 @@ import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/participation/data.dart';
+import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/portfolio_holding_row.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
-/// Home lists at most this many live holdings; My Shipments has them all.
+/// Home lists at most this many on-going holdings; My Shipments has them all.
 const homePreviewHoldings = 3;
 
-/// Invested amounts and active holdings. Takes no space when
-/// nothing is held, so it carries its own gap below.
+/// Invested amounts and on-going holdings. Takes no space when
+/// no shipment is on-going, so it carries its own gap below.
 class HomeHoldingsSummary extends StatelessWidget {
   const HomeHoldingsSummary({super.key, required this.hideAmounts});
   final bool hideAmounts;
@@ -27,7 +28,7 @@ class HomeHoldingsSummary extends StatelessWidget {
     return BlocBuilder<ReadBloc<PortfolioData>, ReadState<PortfolioData>>(
       bloc: scope.portfolio,
       builder: (context, state) =>
-          state is ReadReady<PortfolioData> && _nothingHeld(state.value)
+          state is ReadReady<PortfolioData> && _ongoing(state.value).isEmpty
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -36,9 +37,9 @@ class HomeHoldingsSummary extends StatelessWidget {
     );
   }
 
-  bool _nothingHeld(PortfolioData p) =>
-      p.summary?.holdingCount == '0' ||
-      (p.summary == null && !p.hasMore && p.items.isEmpty);
+  // The same meaning as the On-going tab in My Shipments.
+  Iterable<Holding> _ongoing(PortfolioData p) =>
+      p.items.where((h) => ListingGroup.ongoing.includes(h.status));
 
   Widget _panel(BuildContext context, FinancialScope scope) {
     return InvestorReadView(
@@ -46,9 +47,7 @@ class HomeHoldingsSummary extends StatelessWidget {
       bloc: scope.portfolio,
       builder: (p) {
         final summary = p.summary;
-        final live = p.items
-            .where((h) => h.status == 'live')
-            .take(homePreviewHoldings);
+        final shown = _ongoing(p).take(homePreviewHoldings);
         final gross =
             summary?.contributedCents ??
             p.items
@@ -100,7 +99,7 @@ class HomeHoldingsSummary extends StatelessWidget {
             ),
             if (summary == null && p.hasMore)
               Text(copy.partialSummaryMoreHoldingsAre),
-            for (final holding in live)
+            for (final holding in shown)
               Padding(
                 padding: const EdgeInsets.only(top: ShehnatSpace.space2),
                 child: PortfolioHoldingRow(holding, hideAmounts: hideAmounts),

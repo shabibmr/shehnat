@@ -91,6 +91,10 @@ class _HomeWalletOverviewState extends State<HomeWalletOverview> {
             refusedForKyc(context, wallet.error)) {
           return const InvestorCompactPanel(child: KycRequired());
         }
+        // No empty panel while the first read is on its way.
+        if (wallet is ReadLoading<WalletSnapshot>) {
+          return const SizedBox.shrink();
+        }
         if (wallet is! ReadReady<WalletSnapshot>) {
           return InvestorCompactPanel(
             child: Column(

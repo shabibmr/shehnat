@@ -489,6 +489,22 @@ void main(){
     expect(router.routeInformationProvider.value.uri.path, '/portfolio');
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Home hides Your shipments when none is on-going', (tester) async {
+    final fixture = InvestorFixture()
+      ..intercept = (request) async => request.url.path.endsWith('/portfolio')
+          ? http.Response(
+              jsonEncode({
+                'items': [{...holdingFixture(), 'status': 'completed'}],
+                'hasMore': false,
+              }),
+              200,
+            )
+          : null;
+    await start(tester, fixture);
+    expect(find.byKey(const Key('home-shipments-show-all')), findsNothing);
+    expect(find.text('Agricultural goods'), findsOneWidget); // the opportunity only
+    expect(tester.takeException(), isNull);
+  });
   test('recorded codes read as labels',(){
     const copy=InvestorStrings();
     expect(copy.recordLabel('photo_id'),'Photo ID');
