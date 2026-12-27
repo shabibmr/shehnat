@@ -123,7 +123,10 @@ class HomeOpportunityCard extends StatelessWidget {
             return ShehnatShipProgressIndicator(
               basisPoints: points,
               showLabel: false,
-              art: ShehnatArt.addFunds,
+              marker: const InvestorHeroArt(
+                InvestorIllustration.funding,
+                size: 40,
+              ),
               label: copy.fundingProgressRoundedDown,
               unavailableLabel: copy.fundingProgressUnavailable,
             );

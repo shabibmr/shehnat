@@ -22,6 +22,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.animate = true,
     this.shipSize = 40,
     this.art = ShehnatArt.shipment,
+    this.marker,
   }) : indeterminate = false,
        assert(shipSize > 0 && shipSize < double.infinity);
 
@@ -32,6 +33,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.animate = true,
     this.shipSize = 40,
     this.art = ShehnatArt.shipment,
+    this.marker,
   }) : indeterminate = true,
        basisPoints = null,
        unavailableLabel = '',
@@ -45,6 +47,9 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
   final bool animate;
   final double shipSize;
   final ShehnatArt art;
+
+  /// Optional custom marker widget replacing the vector [art] badge.
+  final Widget? marker;
 
   @override
   State<ShehnatShipProgressIndicator> createState() =>
@@ -155,7 +160,8 @@ class _ShehnatShipProgressIndicatorState
                     ? constraints.maxWidth
                     : 240.0;
                 final shipSize = math.min(widget.shipSize, width);
-                final isShip = widget.art == ShehnatArt.shipment;
+                final isShip =
+                    widget.marker == null && widget.art == ShehnatArt.shipment;
                 final containerHeight = isShip ? shipSize + 12 : shipSize + 4;
                 return SizedBox(
                   width: width,
@@ -167,7 +173,12 @@ class _ShehnatShipProgressIndicatorState
                         ? Duration.zero
                         : const Duration(milliseconds: 420),
                     curve: Curves.easeOutCubic,
-                    child: isShip
+                    child: widget.marker != null
+                        ? SizedBox.square(
+                            dimension: shipSize,
+                            child: Center(child: widget.marker),
+                          )
+                        : isShip
                         ? ShehnatIllustration(widget.art, size: shipSize)
                         : SizedBox.square(
                             dimension: shipSize,

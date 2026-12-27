@@ -15,6 +15,7 @@ enum InvestorIllustration {
   /// Any goods without a picture of their own.
   goods,
   wallet,
+  funding,
   calculator,
   tracking,
   verification,
