@@ -29,7 +29,7 @@ void main() {
     final router = await start(tester, f);
     router.go(_invest);
     await tester.pumpAndSettle();
-    expect(find.text('Step 1 of 3 · Choose your amount'), findsOneWidget);
+    expect(find.text('Step 1 of 2 · Choose your amount'), findsOneWidget);
     expect(find.textContaining('You may fund the exact remainder'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
     final portfolioArt = tester
@@ -44,8 +44,8 @@ void main() {
     await capture(tester, 'invest-1-amount');
 
     await _enter(tester, '50.00');
-    expect(find.text('Step 1 of 3 · Choose your amount'), findsNothing);
-    expect(find.text('Step 2 of 3 · Review and confirm'), findsOneWidget);
+    expect(find.text('Step 1 of 2 · Choose your amount'), findsNothing);
+    expect(find.text('Step 2 of 2 · Review and confirm'), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
     await capture(tester, 'invest-2-review');
     await reveal(tester, find.byType(Checkbox));
@@ -61,7 +61,7 @@ void main() {
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
     await click(tester, 'Confirm investment');
-    expect(find.text('Step 3 of 3 · Recorded'), findsOneWidget);
+    expect(find.text('Investment confirmed'), findsOneWidget);
     await capture(tester, 'invest-3-recorded');
   });
 
@@ -117,7 +117,7 @@ void main() {
 
     f.contributionResponse!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Step 3 of 3 · Recorded'), findsOneWidget);
+    expect(find.text('Investment confirmed'), findsOneWidget);
     expect(f.postedKeys, hasLength(1));
     expect(f.writes, 1);
     expect(f.store.entries, isEmpty);
@@ -181,7 +181,6 @@ void main() {
     await tester.pumpAndSettle();
     f.contributionResponse!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Step 3 of 3 · Recorded'), findsNothing);
     expect(find.text('Investment confirmed'), findsNothing);
     expect(f.store.entries.keys.single, 'account-1:$fixtureListingId');
     expect(f.store.entries.values.single.key, f.postedKeys.single);

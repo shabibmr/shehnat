@@ -192,10 +192,6 @@ class _InvestState extends State<_InvestForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ShehnatSectionHeader(
-              title: InvestorStrings.of(context).investStepRecorded,
-            ),
-            sectionGap,
             ShehnatReceiptCard(
               title: InvestorStrings.of(c).confirmedContribution,
               amount: ShehnatDisplayValue(

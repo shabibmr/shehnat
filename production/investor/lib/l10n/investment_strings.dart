@@ -226,9 +226,8 @@ mixin InvestmentStrings on CommonStrings {
       'The original terms are not available.';
   String get retryUsesSavedRequest =>
       'Retrying sends your saved request unchanged.';
-  String get investStepAmount => 'Step 1 of 3 · Choose your amount';
-  String get investStepReview => 'Step 2 of 3 · Review and confirm';
-  String get investStepRecorded => 'Step 3 of 3 · Recorded';
+  String get investStepAmount => 'Step 1 of 2 · Choose your amount';
+  String get investStepReview => 'Step 2 of 2 · Review and confirm';
   String get investResolveSaved => 'Resolve your saved request';
   String get investProcessing => 'Sending your investment';
   String get investProcessingDetail =>
