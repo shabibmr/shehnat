@@ -20,7 +20,7 @@ class HoldingFilter extends StatefulWidget {
 class _HoldingFilterState extends State<HoldingFilter>
     with SingleTickerProviderStateMixin {
   late int _selectedIndex = widget.initialGroup.index;
-  late final _tabs = TabController(
+  late final TabController _tabs = TabController(
     length: ListingGroup.values.length,
     initialIndex: widget.initialGroup.index,
     vsync: this,
@@ -83,7 +83,7 @@ class _HoldingFilterState extends State<HoldingFilter>
                   final columns = box.maxWidth >= 860 &&
                     MediaQuery.textScalerOf(context).scale(16) <= 22 ? 2 : 1;
                   final width = (box.maxWidth - (columns - 1) * ShehnatSpace.space2) / columns;
-                  return Wrap(spacing: ShehnatSpace.space2, runSpacing: ShehnatSpace.space1,
+                  return Wrap(spacing: ShehnatSpace.space2, runSpacing: ShehnatSpace.space2,
                     children: [
                       for (final holding in visible)
                         SizedBox(key: ValueKey((holding.id, holding.versionId)),

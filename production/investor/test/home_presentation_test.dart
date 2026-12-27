@@ -413,6 +413,90 @@ void main(){
     expect(find.byKey(const Key('wallet-hidden')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Home shipments show 2 live items initially and expand on Show all', (
+    tester,
+  ) async {
+    final ids = [
+      '00000000-0000-0000-0000-000000000101',
+      '00000000-0000-0000-0000-000000000102',
+      '00000000-0000-0000-0000-000000000103',
+      '00000000-0000-0000-0000-000000000104',
+    ];
+    const closedId = '00000000-0000-0000-0000-000000000199';
+    final fixture = InvestorFixture()
+      ..intercept = (request) async {
+        if (request.url.path == '/api/v1/me/portfolio') {
+          return http.Response(
+            jsonEncode({
+              'items': [
+                for (final (i, id) in ids.indexed)
+                  {
+                    ...holdingFixture(),
+                    'id': id,
+                    'name': 'Live shipment ${i + 1}',
+                    'status': 'live',
+                  },
+                {
+                  ...holdingFixture(),
+                  'id': closedId,
+                  'name': 'Closed shipment',
+                  'status': 'completed',
+                },
+              ],
+              'hasMore': false,
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/progress')) {
+          final id = request.url.pathSegments[3];
+          return http.Response(
+            jsonEncode({
+              'listingId': id,
+              'listingVersionId': 'version-1',
+              'stage': 1,
+              'expectedCostCents': '100000',
+              'expectedSaleCents': '120000',
+              'paidExpenseCents': '1000',
+              'receivedSaleCents': '0',
+              'shipments': [],
+            }),
+            200,
+          );
+        }
+        return null;
+      };
+    await start(tester, fixture);
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[0]}')), findsOneWidget);
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[1]}')), findsOneWidget);
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[2]}')), findsNothing);
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[3]}')), findsNothing);
+    expect(find.byKey(const ValueKey('dashboard-operational-$closedId')), findsNothing);
+    final toggle = find.byKey(const Key('home-shipments-toggle'));
+    expect(toggle, findsOneWidget);
+    expect(find.descendant(of: toggle, matching: find.text('Show all')), findsOneWidget);
+
+    await reveal(tester, toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    for (final id in ids) {
+      expect(find.byKey(ValueKey('dashboard-operational-$id')), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('dashboard-operational-$closedId')), findsNothing);
+    expect(find.descendant(of: toggle, matching: find.text('Show less')), findsOneWidget);
+
+    await reveal(tester, toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[0]}')), findsOneWidget);
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[1]}')), findsOneWidget);
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[2]}')), findsNothing);
+    expect(find.byKey(ValueKey('dashboard-operational-${ids[3]}')), findsNothing);
+    expect(find.descendant(of: toggle, matching: find.text('Show all')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   test('recorded codes read as labels',(){
     const copy=InvestorStrings();
     expect(copy.recordLabel('photo_id'),'Photo ID');

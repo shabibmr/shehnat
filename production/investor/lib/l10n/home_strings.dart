@@ -2,6 +2,8 @@
 /// Copy used only by the home screens.
 mixin HomeStrings {
   String get viewAllHoldings => 'View all holdings';
+  String get homeShowAllShipments => 'Show all';
+  String get homeShowFewerShipments => 'Show less';
   String get homeNextAction => 'Account actions';
   String get homeStartVerification => 'Complete your KYC';
   String get homeResumeVerification => 'Resume identity application';

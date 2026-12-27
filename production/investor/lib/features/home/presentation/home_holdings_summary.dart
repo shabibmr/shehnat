@@ -13,14 +13,21 @@ import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
-/// Home previews a few active holdings; Investments lists them all.
+/// Home previews a few active holdings initially and can expand to show all.
 const homePreviewHoldings = 2;
 
-/// Invested amounts and the first active holdings. Takes no space when
+/// Invested amounts and active holdings. Takes no space when
 /// nothing is held, so it carries its own gap below.
-class HomeHoldingsSummary extends StatelessWidget {
+class HomeHoldingsSummary extends StatefulWidget {
   const HomeHoldingsSummary({super.key, required this.hideAmounts});
   final bool hideAmounts;
+
+  @override
+  State<HomeHoldingsSummary> createState() => _HomeHoldingsSummaryState();
+}
+
+class _HomeHoldingsSummaryState extends State<HomeHoldingsSummary> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +54,11 @@ class HomeHoldingsSummary extends StatelessWidget {
       bloc: scope.portfolio,
       builder: (p) {
         final summary = p.summary;
-        final active = p.items
-            .where((h) => h.status == 'live')
-            .take(homePreviewHoldings)
-            .toList();
+        final live = p.items.where((h) => h.status == 'live').toList();
+        final active = _expanded
+            ? live
+            : live.take(homePreviewHoldings).toList();
+        final canToggle = live.length > homePreviewHoldings;
         final gross =
             summary?.contributedCents ??
             p.items
@@ -97,13 +105,13 @@ class HomeHoldingsSummary extends StatelessWidget {
               ShehnatMetricGroup(
                 inline: true,
                 items: [
-                  if (!hideAmounts)
+                  if (!widget.hideAmounts)
                     ShehnatDisplayValue(
                       copy.infoContributions,
                       usdFromCents(gross),
                       numeric: true,
                     ),
-                  if (!hideAmounts && refunds != '0')
+                  if (!widget.hideAmounts && refunds != '0')
                     ShehnatDisplayValue(
                       copy.recordedRefunds,
                       usdFromCents(refunds),
@@ -145,6 +153,19 @@ class HomeHoldingsSummary extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
+                  ),
+                ),
+              if (canToggle)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const Key('home-shipments-toggle'),
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                    child: Text(
+                      _expanded
+                          ? copy.homeShowFewerShipments
+                          : copy.homeShowAllShipments,
                     ),
                   ),
                 ),
