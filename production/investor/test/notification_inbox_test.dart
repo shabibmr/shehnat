@@ -395,4 +395,121 @@ void main() {
       expect(cubit.state.cursor, isNull);
     },
   );
+  test(
+    'markAllRead marks only loaded unread notices and reloads state',
+    () async {
+      const newest = '00000000-0000-0000-0000-000000000003';
+      const middle = '00000000-0000-0000-0000-000000000002';
+      const oldest = '00000000-0000-0000-0000-000000000001';
+      final readIds = <String>{middle};
+      final posted = <String>[];
+      Map<String, dynamic> notice(String key) => {
+        ...row(readAt: readIds.contains(key) ? '2026-12-10T01:00:00Z' : null),
+        'id': key,
+      };
+      final client = ApiClient(
+        baseUrl: 'https://test.invalid',
+        token: 'token',
+        httpClient: MockClient((request) async {
+          if (request.method == 'POST') {
+            final match = RegExp(
+              r'/api/v1/me/notifications/([^/]+)/read',
+            ).firstMatch(request.url.path);
+            final target = match!.group(1)!;
+            posted.add(target);
+            readIds.add(target);
+            return http.Response(
+              jsonEncode({'id': target, 'readAt': '2026-12-10T01:00:00Z'}),
+              200,
+            );
+          }
+          final unread = [newest, middle, oldest]
+              .where((key) => !readIds.contains(key))
+              .length;
+          return http.Response(
+            jsonEncode({
+              'items': [notice(newest), notice(middle), notice(oldest)],
+              'nextCursor': null,
+              'unreadCount': '$unread',
+            }),
+            200,
+          );
+        }),
+      );
+      final cubit = InboxCubit(InvestorApi(client), current: () => true);
+      addTearDown(client.close);
+      addTearDown(cubit.close);
+      await cubit.refresh();
+      expect(cubit.state.unreadCount, '2');
+      await cubit.markAllRead();
+      expect(posted, [newest, oldest]);
+      expect(cubit.state.unreadCount, '0');
+      expect(cubit.state.items.every((item) => item.readAt != null), isTrue);
+      expect(cubit.state.error, isNull);
+    },
+  );
+  test(
+    'markAllRead ignores 404 for removed notice and reports non-404 failure',
+    () async {
+      const newer = '00000000-0000-0000-0000-000000000003';
+      const older = '00000000-0000-0000-0000-000000000002';
+      var failOlder = false;
+      final readIds = <String>{};
+      final removed = <String>{};
+      Map<String, dynamic> notice(String key) => {
+        ...row(readAt: readIds.contains(key) ? '2026-12-10T01:00:00Z' : null),
+        'id': key,
+      };
+      final client = ApiClient(
+        baseUrl: 'https://test.invalid',
+        token: 'token',
+        httpClient: MockClient((request) async {
+          if (request.method == 'POST') {
+            if (request.url.path.endsWith('/$newer/read')) {
+              removed.add(newer);
+              return http.Response('{"error":"not_found"}', 404);
+            }
+            if (failOlder) {
+              return http.Response('{"error":"unavailable"}', 503);
+            }
+            readIds.add(older);
+            return http.Response(
+              jsonEncode({'id': older, 'readAt': '2026-12-10T01:00:00Z'}),
+              200,
+            );
+          }
+          final items = [newer, older]
+              .where((key) => !removed.contains(key))
+              .map(notice)
+              .toList();
+          final unread = items.where((item) => item['read_at'] == null).length;
+          return http.Response(
+            jsonEncode({
+              'items': items,
+              'nextCursor': null,
+              'unreadCount': '$unread',
+            }),
+            200,
+          );
+        }),
+      );
+      final cubit = InboxCubit(InvestorApi(client), current: () => true);
+      addTearDown(client.close);
+      addTearDown(cubit.close);
+      await cubit.refresh();
+      await cubit.markAllRead();
+      expect(cubit.state.items.map((item) => item.id), [older]);
+      expect(cubit.state.items.single.readAt, isNotNull);
+      expect(cubit.state.unreadCount, '0');
+      expect(cubit.state.error, isNull);
+
+      removed.clear();
+      readIds.clear();
+      await cubit.refresh();
+      failOlder = true;
+      await cubit.markAllRead();
+      expect(cubit.state.unreadCount, isNull);
+      expect(cubit.state.error, isNotNull);
+    },
+  );
 }

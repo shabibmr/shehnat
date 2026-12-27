@@ -117,6 +117,12 @@ class _InboxView extends StatelessWidget {
             variant: ShehnatButtonVariant.secondary,
             onPressed: state.busy ? null : () => cubit.refresh(),
           ),
+          if (state.items.any((item) => item.readAt == null))
+            ScreenButton(
+              label: copy.markAllAsRead,
+              variant: ShehnatButtonVariant.secondary,
+              onPressed: state.busy ? null : cubit.markAllRead,
+            ),
           if (state.loading || state.busy)
             const InvestorLoading(showLabel: false),
           if (state.error != null)

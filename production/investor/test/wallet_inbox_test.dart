@@ -396,6 +396,55 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/portfolio');
   });
 
+  testWidgets('mark all as read button marks loaded unread notices', (
+    tester,
+  ) async {
+    final readIds = <String>{};
+    final posted = <String>[];
+    final fixture = InvestorFixture()
+      ..intercept = (request) async {
+        if (request.url.path == '/api/v1/me/notifications') {
+          Map<String, dynamic> item(String id, String notice, String at) => {
+            'id': id,
+            'created_at': at,
+            'delivered_at': at,
+            'read_at': readIds.contains(id) ? '2026-12-10T12:00:00Z' : null,
+            'notice': notice,
+          };
+          final items = [
+            item(_second, 'listing.funded', '2026-12-10T10:00:00Z'),
+            item(_first, 'listing.approved', '2026-12-08T10:00:00Z'),
+          ];
+          final unread = items.where((i) => i['read_at'] == null).length;
+          return _json({
+            'items': items,
+            'nextCursor': null,
+            'unreadCount': '$unread',
+          });
+        }
+        final match = RegExp(
+          r'^/api/v1/me/notifications/([^/]+)/read$',
+        ).firstMatch(request.url.path);
+        if (request.method == 'POST' && match != null) {
+          final id = match.group(1)!;
+          posted.add(id);
+          readIds.add(id);
+          return _json({'id': id, 'readAt': '2026-12-10T12:00:00Z'});
+        }
+        return null;
+      };
+    final router = await start(tester, fixture);
+    router.go('/profile/notifications');
+    await tester.pumpAndSettle();
+    final button = find.text('Mark all as read');
+    await reveal(tester, button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(posted, [_second, _first]);
+    expect(find.text('Mark all as read'), findsNothing);
+    expect(find.text('Unread: 0'), findsOneWidget);
+  });
+
   testWidgets('an activity row opens its own record page', (tester) async {
     final fixture = InvestorFixture()
       ..accountEvents = [

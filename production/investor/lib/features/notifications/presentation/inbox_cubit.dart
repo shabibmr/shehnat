@@ -97,34 +97,7 @@ final class InboxCubit extends Cubit<InboxState> {
         throw const FormatException('Invalid read receipt');
       }
       if(!_active||gen!=_generation)return;
-      // Re-read every loaded page. A mark on this device must not keep an older
-      // page's local unread marker after another device has already read it.
-      final merged=<String,InboxItem>{};
-      var before=null as String?;
-      var loaded=0;
-      var count='0';
-      do{
-        final page=InboxPage.fromJson(await api.notifications(before:before,unread:prior.unreadOnly));
-        if(!_active||gen!=_generation)return;
-        var previous=before?.toLowerCase();
-        for(final item in page.items){
-          final key=item.id.toLowerCase();
-          if(previous!=null&&key.compareTo(previous)>=0){
-            throw const FormatException('Non-advancing notification page');
-          }
-          if(prior.unreadOnly&&item.readAt!=null)throw const FormatException('Unexpected read item');
-          if(merged.containsKey(item.id))throw const FormatException('Repeated notification');
-          merged[item.id]=item;
-          previous=key;
-        }
-        if(before!=null&&page.nextCursor!=null&&page.nextCursor!.toLowerCase().compareTo(before.toLowerCase())>=0){
-          throw const FormatException('Non-advancing cursor');
-        }
-        before=page.nextCursor;
-        count=page.unreadCount;
-        loaded++;
-      }while(loaded<_loadedPages&&before!=null);
-      emit(InboxState(items:merged.values.toList(),cursor:before,unreadOnly:prior.unreadOnly,unreadCount:count));
+      await _reloadLoadedPages(gen,prior.unreadOnly);
     }catch(error){
       if(!_active||gen!=_generation)return;
       // The notice is gone on the server, so the list on screen is out of date.
@@ -137,5 +110,69 @@ final class InboxCubit extends Cubit<InboxState> {
       emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
         unreadOnly:prior.unreadOnly,unreadCount:null,error:InvestorStrings().readStatusNotConfirmedRefresh(safeSupportReference(error))));
     }
+  }
+
+  /// Marks every currently loaded unread notice read using the single-notice
+  /// endpoint until a bulk backend endpoint is available.
+  Future<void> markAllRead() async {
+    final prior=state;
+    final unreadIds=[for(final i in prior.items)if(i.readAt==null)i.id];
+    if(!_active||prior.busy||prior.loading||unreadIds.isEmpty)return;
+    final gen=++_generation;
+    emit(InboxState(items:prior.items,cursor:prior.cursor,unreadOnly:prior.unreadOnly,
+      unreadCount:prior.unreadCount,busy:true));
+    try{
+      for(final id in unreadIds){
+        try{
+          final result=await api.markNotificationRead(id);
+          final readAt=reqString(result,'readAt');
+          InboxItem.validateTimestamp(readAt);
+          if(reqString(result,'id')!=id){
+            throw const FormatException('Invalid read receipt');
+          }
+        }on ApiException catch(error){
+          if(error.status!=404)rethrow;
+        }
+        if(!_active||gen!=_generation)return;
+      }
+      await _reloadLoadedPages(gen,prior.unreadOnly);
+    }catch(error){
+      if(!_active||gen!=_generation)return;
+      final retain=!_denied(error);
+      if(!retain)_loadedPages=0;
+      emit(InboxState(items:retain?prior.items:const [],cursor:retain?prior.cursor:null,
+        unreadOnly:prior.unreadOnly,unreadCount:null,error:InvestorStrings().readStatusNotConfirmedRefresh(safeSupportReference(error))));
+    }
+  }
+
+  Future<void> _reloadLoadedPages(int gen,bool unread) async {
+    // Re-read every loaded page. A mark on this device must not keep an older
+    // page's local unread marker after another device has already read it.
+    final merged=<String,InboxItem>{};
+    var before=null as String?;
+    var loaded=0;
+    var count='0';
+    do{
+      final page=InboxPage.fromJson(await api.notifications(before:before,unread:unread));
+      if(!_active||gen!=_generation)return;
+      var previous=before?.toLowerCase();
+      for(final item in page.items){
+        final key=item.id.toLowerCase();
+        if(previous!=null&&key.compareTo(previous)>=0){
+          throw const FormatException('Non-advancing notification page');
+        }
+        if(unread&&item.readAt!=null)throw const FormatException('Unexpected read item');
+        if(merged.containsKey(item.id))throw const FormatException('Repeated notification');
+        merged[item.id]=item;
+        previous=key;
+      }
+      if(before!=null&&page.nextCursor!=null&&page.nextCursor!.toLowerCase().compareTo(before.toLowerCase())>=0){
+        throw const FormatException('Non-advancing cursor');
+      }
+      before=page.nextCursor;
+      count=page.unreadCount;
+      loaded++;
+    }while(loaded<_loadedPages&&before!=null);
+    emit(InboxState(items:merged.values.toList(),cursor:before,unreadOnly:unread,unreadCount:count));
   }
 }

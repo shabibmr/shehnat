@@ -56,6 +56,7 @@ mixin WalletStrings {
   String get noRecordedAccountHistory => 'No recorded account history';
   String get unreadOnly => 'Unread only';
   String get markAsRead => 'Mark as read';
+  String get markAllAsRead => 'Mark all as read';
   String recordedRequestStatus(String value) =>
       'Recorded request status: $value';
   String beneficiary(String value) => 'Beneficiary: $value';
