@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/widgets/card_quantities.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/portfolio_holding_row.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/portfolio_overview.dart';
@@ -27,7 +26,6 @@ class PortfolioPage extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final scope = c.watch<FinancialScope>();
-    final quantityStyle = Theme.of(c).textTheme.bodyMedium;
     return JourneyPage(
       id: 'INV-01',
       pullToRefresh: true,
@@ -49,14 +47,6 @@ class PortfolioPage extends StatelessWidget {
             hasMore: (value) => value.hasMore,
             builder: (json) {
               final items = json.items;
-              final cards = [
-                for (final card in items)
-                  (listingId: card.id, versionId: card.versionId),
-              ];
-              final indices = {
-                for (final (index, item) in items.indexed)
-                  (item.id, item.versionId): index,
-              };
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -82,15 +72,7 @@ class PortfolioPage extends StatelessWidget {
                           statement: showPostedStatement,
                         ),
                       ),
-                      tile: (h) => PortfolioHoldingRow(
-                        h,
-                        quantities: CardQuantities(
-                          cards,
-                          indices[(h.id, h.versionId)] ?? 0,
-                          hideEmpty: true,
-                          style: quantityStyle,
-                        ),
-                      ),
+                      tile: (h) => PortfolioHoldingRow(h),
                     ),
                 ],
               );

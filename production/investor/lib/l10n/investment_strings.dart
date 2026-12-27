@@ -78,6 +78,13 @@ mixin InvestmentStrings on CommonStrings {
   String get noMilestones => 'No milestones recorded for this shipment.';
   String get myShipments => 'My Shipments';
   String get shipmentTracking => 'Shipment tracking';
+  String holdingEta(int days) => switch (days) {
+    > 1 => 'ETA · $days days',
+    1 => 'ETA · 1 day',
+    0 => 'ETA · Today',
+    -1 => 'Delayed · 1 day',
+    _ => 'Delayed · ${-days} days',
+  };
   String get noMatchingHoldings =>
       'No matching holdings in the loaded records.';
   String listingGroup(ListingGroup group) => switch (group) {

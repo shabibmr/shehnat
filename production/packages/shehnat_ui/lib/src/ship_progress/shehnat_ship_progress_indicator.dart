@@ -23,6 +23,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.shipSize = 40,
     this.art = ShehnatArt.shipment,
     this.marker,
+    this.centerShip = false,
   }) : indeterminate = false,
        assert(shipSize > 0 && shipSize < double.infinity);
 
@@ -34,6 +35,7 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
     this.shipSize = 40,
     this.art = ShehnatArt.shipment,
     this.marker,
+    this.centerShip = false,
   }) : indeterminate = true,
        basisPoints = null,
        unavailableLabel = '',
@@ -50,6 +52,9 @@ class ShehnatShipProgressIndicator extends StatefulWidget {
 
   /// Optional custom marker widget replacing the vector [art] badge.
   final Widget? marker;
+
+  /// Vertically centers both the ship and progress track within the indicator.
+  final bool centerShip;
 
   @override
   State<ShehnatShipProgressIndicator> createState() =>
@@ -162,7 +167,10 @@ class _ShehnatShipProgressIndicatorState
                 final shipSize = math.min(widget.shipSize, width);
                 final isShip =
                     widget.marker == null && widget.art == ShehnatArt.shipment;
-                final containerHeight = isShip ? shipSize + 12 : shipSize + 4;
+                final centerTrack = !isShip || widget.centerShip;
+                final containerHeight = isShip && !widget.centerShip
+                    ? shipSize + 12
+                    : shipSize + 4;
                 return SizedBox(
                   width: width,
                   height: containerHeight,
@@ -228,9 +236,10 @@ class _ShehnatShipProgressIndicatorState
                                   math.pi /
                                   72;
                         final returning = widget.indeterminate && voyage >= .5;
-                        final shipBottom = isShip
+                        final shipBottom = isShip && !widget.centerShip
                             ? 8 - shipSize * .14 - bob
-                            : (containerHeight - shipSize) / 2;
+                            : (containerHeight - shipSize) / 2 +
+                                  (isShip ? 8 - bob : 0);
                         const hullAlignment = Alignment(0, .72);
                         final hullPivotY =
                             containerHeight -
@@ -253,7 +262,7 @@ class _ShehnatShipProgressIndicatorState
                           fillColor: const Color(0xFF0B5844),
                           waveColor: waveColor,
                           foreground: foreground,
-                          centerTrack: !isShip,
+                          centerTrack: centerTrack,
                           hullAngle: foreground ? angle : 0,
                           hullPivotY: foreground ? hullPivotY : 0,
                         );
