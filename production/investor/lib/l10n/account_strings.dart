@@ -378,4 +378,26 @@ mixin AccountStrings {
   String get settingsHideBalanceByDefault => 'Hide balance by default';
   String get settingsHideBalanceDescription =>
       'Mask wallet and Home balances when you open the app.';
+  String get accountReportsSection => 'Reports and statements';
+  String get accountStatement => 'Account statement';
+  String get myTrades => 'My trades';
+  String get gainsAndLossesReport => 'Gains and losses report';
+  String get profitAndLossStatement => 'Profit and loss account statement';
+  String get gainsAndLossesSummaryNote =>
+      'Per-trade posted settlement results returned by the server.';
+  String get profitAndLossSummaryNote =>
+      'Account-level summary of posted capital, profit or loss, and payouts.';
+  String get allocationCountLabel => 'Posted settlements';
+  String get netProfitOrLossLabel => 'Net profit or loss';
+  String get noTradesRecorded => 'No trades recorded yet.';
+  String get openPostedBreakdown => 'View gains and losses report';
+  String get openProfitAndLossStatement => 'View profit and loss statement';
+  String get gainsAndLossesLoadedFilterNote =>
+      'Filters apply only to the loaded posted settlements below.';
+  String get reportAllResults => 'All results';
+  String get reportGainsOnly => 'Gains only';
+  String get reportLossesOnly => 'Losses only';
+  String get reportNoMatchingRows => 'No loaded settlements match these filters.';
+  String get reportExportUnavailable =>
+      'Date-filtered and CSV/PDF exports are available for Account statement only.';
 }

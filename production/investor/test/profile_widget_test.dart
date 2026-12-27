@@ -132,6 +132,10 @@ void main(){
       (copy.bankAccounts,'WAL-04'),(copy.myDocuments,'PROF-DOCS'),(copy.kycDocuments,'REG-04'),
       ('Identity verification: Approved','REG-12'),('Equity','EQ-01'),('Activity','PROF-04'),
       ('Settings','PROF-05'),
+      (copy.accountStatement,'PROF-07'),
+      (copy.myTrades,'PROF-08'),
+      (copy.gainsAndLossesReport,'PROF-09'),
+      (copy.profitAndLossStatement,'PROF-10'),
     ]){
       final router=await start(tester,InvestorFixture()..equityEligible=true);
       router.go('/profile');await tester.pumpAndSettle();

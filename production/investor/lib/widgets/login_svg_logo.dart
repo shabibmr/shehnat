@@ -55,7 +55,7 @@ class HorizontalSvgLogo extends StatelessWidget {
     final logo = Semantics(
       key: const Key('horizontal-svg-logo'),
       image: true,
-      label: 'Shehnat Halal Investments',
+      label: InvestorStrings.brandTitle,
       child: SizedBox(
         width: height * aspectRatio,
         height: height,

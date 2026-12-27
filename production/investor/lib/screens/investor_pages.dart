@@ -19,6 +19,10 @@ import 'package:shehnat_investor/features/profile/presentation/profile_row.dart'
 import 'package:shehnat_investor/participation/journey_page.dart';
 export 'package:shehnat_investor/features/activity/presentation/activity_page.dart';
 export 'package:shehnat_investor/features/settings/presentation/settings_page.dart';
+export 'package:shehnat_investor/features/profile/presentation/reports/account_statement_page.dart';
+export 'package:shehnat_investor/features/profile/presentation/reports/my_trades_page.dart';
+export 'package:shehnat_investor/features/profile/presentation/reports/gains_and_losses_page.dart';
+export 'package:shehnat_investor/features/profile/presentation/reports/profit_and_loss_statement_page.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_event.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_state.dart';
@@ -263,6 +267,39 @@ class ProfilePage extends StatelessWidget {
                   ProfileRow(
                     label: copy.screenTitle('PROF-05'),
                     onTap: () => context.push('/profile/settings'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Material(
+            color: ShehnatTokens.of(context).surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(ShehnatRadius.card),
+              side: BorderSide(color: ShehnatTokens.of(context).line),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ShehnatSectionHeader(title: copy.accountReportsSection),
+                  ProfileRow(
+                    label: copy.accountStatement,
+                    onTap: () => context.push('/profile/account-statement'),
+                  ),
+                  ProfileRow(
+                    label: copy.myTrades,
+                    onTap: () => context.push('/profile/my-trades'),
+                  ),
+                  ProfileRow(
+                    label: copy.gainsAndLossesReport,
+                    onTap: () => context.push('/profile/gains-and-losses'),
+                  ),
+                  ProfileRow(
+                    label: copy.profitAndLossStatement,
+                    onTap: () => context.push('/profile/profit-and-loss'),
                   ),
                 ],
               ),

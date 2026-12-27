@@ -132,3 +132,11 @@ The 18 parent tasks in [TASKS.md](../TASKS.md) map to the redesign groups below.
 | INV-16 | Demo | IR-15, KEEP-11 |
 | INV-17 | Design and accessibility | IR-02, IR-16, IR-17, screen gate |
 | INV-18 | Release acceptance | IR-18 |
+
+## Account tab report routes (`PROF-07`–`PROF-10`)
+
+Additional runtime routes under `ScreenDestination.account` (separate from the 71-item product table):
+- `PROF-07` `/profile/account-statement` — reuses `WAL-01` `WalletSummaryHeader` and `WalletStatementView` (date range filter + CSV/PDF export).
+- `PROF-08` `/profile/my-trades` — reuses `PortfolioOverview`, `HoldingFilter`, and shared `PortfolioHoldingRow`, synced with `?group=`.
+- `PROF-09` `/profile/gains-and-losses` — `ShehnatSummaryCard` + per-trade posted returns breakdown with loaded-only UTC date/outcome filters. Server date-filtered/export endpoints for returns remain open.
+- `PROF-10` `/profile/profit-and-loss` — `ShehnatSummaryCard` account-level posted capital, profit/loss, payout, and settlement count summary. Server export remains open.

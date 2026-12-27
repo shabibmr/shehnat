@@ -201,6 +201,27 @@ GoRouter createInvestorRouter({
                   builder: (context, state) => const NotificationsPage(),
                 ),
                 GoRoute(
+                  path: 'account-statement',
+                  builder: (context, state) => const AccountStatementPage(),
+                ),
+                GoRoute(
+                  path: 'my-trades',
+                  builder: (context, state) => MyTradesPage(
+                    initialGroup: ListingGroup.fromQuery(
+                      state.uri.queryParameters['group'],
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: 'gains-and-losses',
+                  builder: (context, state) => const GainsAndLossesPage(),
+                ),
+                GoRoute(
+                  path: 'profit-and-loss',
+                  builder: (context, state) =>
+                      const ProfitAndLossStatementPage(),
+                ),
+                GoRoute(
                   path: 'equity',
                   builder: (context, state) => const EquityPage(),
                   routes: [

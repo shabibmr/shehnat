@@ -21,6 +21,10 @@ const routes = [
   '/profile/activity',
   '/profile/settings',
   '/profile/notifications',
+  '/profile/account-statement',
+  '/profile/my-trades',
+  '/profile/gains-and-losses',
+  '/profile/profit-and-loss',
   '/profile/equity',
 ];
 
