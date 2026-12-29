@@ -25,6 +25,36 @@ services:
       timeout: 8s
       retries: 8
       start_period: 20s
+  # Off unless started with --profile workers. Each needs its own database login.
+  worker:
+    profiles: ["workers"]
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.staging
+    command: ["node","dist/worker-main.js"]
+    env_file: ${WORKER_ENV_FILE:-worker.env}
+    environment:
+      SHEHNAT_RUNTIME_ENV: "staging"
+      SHEHNAT_WORKER_MODE: "staging"
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  push-worker:
+    profiles: ["workers"]
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.staging
+    command: ["node","dist/push-main.js"]
+    env_file: ${PUSH_ENV_FILE:-push.env}
+    environment:
+      SHEHNAT_RUNTIME_ENV: "staging"
+      SHEHNAT_PUSH_ENABLED: "true"
+      FCM_SERVICE_ACCOUNT_FILE: /run/secrets/fcm.json
+    volumes:
+      - ${FCM_SERVICE_ACCOUNT_HOST_FILE:-./fcm-service-account.json}:/run/secrets/fcm.json:ro
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
   scanner-update:
     build:
       context: ../backend

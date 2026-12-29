@@ -152,6 +152,12 @@ class DemoBackend extends http.BaseClient {
     ['me', 'bank-accounts', 'history'] => _bankHistory(e),
     ['me', 'activity'] => _activity(e),
     ['me', 'notifications'] => _notifications(e, q),
+    ['me', 'notification-preferences'] => <String, dynamic>{
+      'identity': true,
+      'investments': true,
+      'shipments': true,
+      'money': true,
+    },
     ['me', 'documents'] => _items([
       for (final d in e.list('documents').reversed.take(100))
         {
@@ -909,6 +915,10 @@ class DemoBackend extends http.BaseClient {
         body['version'] as int,
       ),
       ['me', 'notifications', final id, 'read'] => e.markRead(id),
+      // Demo Mode never registers a device; these change nothing.
+      ['me', 'push-devices'] ||
+      ['me', 'push-devices', 'remove'] ||
+      ['me', 'notification-preferences'] => <String, dynamic>{},
       ['me', 'party'] => e.rename(
         '${body['displayName']}',
         body['version'] as int,

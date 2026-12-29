@@ -26,6 +26,8 @@ import 'demo/demo_controls.dart';
 import 'demo/demo_app.dart';
 import 'demo/demo_tag.dart';
 import 'demo/demo_stores.dart';
+import 'features/notifications/presentation/notification_prompt.dart';
+import 'features/notifications/service/notification_coordinator.dart';
 import 'features/documents/pick_file.dart';
 import 'features/withdrawal/data/withdrawal_data.dart';
 import 'participation/data.dart';
@@ -45,6 +47,7 @@ class ShehnatInvestorApp extends StatefulWidget {
     this.demo,
     this.liveChanges,
     this.builder,
+    this.notifications,
   });
 
   final SessionRepository? sessionRepository;
@@ -57,6 +60,9 @@ class ShehnatInvestorApp extends StatefulWidget {
   /// Data that moved without a user command; true when wallet records moved.
   final Stream<bool>? liveChanges;
   final TransitionBuilder? builder;
+
+  /// Absent in tests and in Demo Mode.
+  final NotificationCoordinator? notifications;
 
   @override
   State<ShehnatInvestorApp> createState() => _AppState();
@@ -100,7 +106,10 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
                 tokenStore: SecureTokenStore(),
               )
             : const UnconfiguredSessionRepository());
-    _auth = AuthBloc(_repository);
+    _auth = AuthBloc(
+      _repository,
+      beforeSignOut: widget.notifications?.beforeSignOut,
+    );
     _replaceScope(null, null);
     // Update dependencies before notifying the router of a session change.
     _subscription = _auth.stream.listen(_onAuth);
@@ -110,6 +119,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
       entryLocation: _repository is GoogleSessionRepository ? '/login' : '/welcome',
     );
     _listenAccess();
+    widget.notifications?.attach(_openFromNotification);
     _liveSubscription = widget.liveChanges?.listen(
       (account) => _financial.refreshLive(account: account),
     );
@@ -122,6 +132,11 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _refreshAccess();
       _scheduleAccessRefresh();
+      final notifications = widget.notifications;
+      if (notifications != null) {
+        unawaited(notifications.refresh());
+        unawaited(notifications.checkInbox(show: false));
+      }
     } else {
       _accessRefreshTimer?.cancel();
       _accessRefreshTimer = null;
@@ -155,8 +170,30 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           _access.state is! AccessLoading) {
         _refreshAccess();
+        unawaited(widget.notifications?.checkInbox());
       }
     });
+  }
+
+  // After the frame, so the router has seen the new session first.
+  void _openFromNotification(String path) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _router.router.go(path);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _syncNotifications() {
+    final notifications = widget.notifications;
+    if (notifications == null) return;
+    final session = _session;
+    if (session == null) {
+      unawaited(notifications.sessionEnded());
+    } else if (_demoActive) {
+      notifications.pause();
+    } else {
+      unawaited(notifications.sessionStarted(session.accountId, _api.api));
+    }
   }
 
   void _replaceScope(
@@ -245,6 +282,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     });
     _listenAccess();
     _scheduleAccessRefresh();
+    // A restore in progress is not a sign-out.
+    if (session != null || _auth.state is! AuthLoading) _syncNotifications();
     unawaited(oldAccess.close());
     oldApi.close();
     unawaited(oldFinancial.close());
@@ -400,6 +439,10 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
           ),
         if (widget.demo case final demo?)
           RepositoryProvider<DemoControls>.value(value: demo),
+        if (widget.notifications case final notifications?)
+          RepositoryProvider<NotificationCoordinator>.value(
+            value: notifications,
+          ),
       ],
       child: MultiBlocProvider(
         providers: [
@@ -421,6 +464,12 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
               final media = MediaQuery.of(context);
               var body = widget.builder?.call(context, child) ?? child!;
               if (widget.demo != null) body = DemoTagged(child: body);
+              if (widget.notifications case final notifications?) {
+                body = NotificationPrompt(
+                  notifications: notifications,
+                  child: body,
+                );
+              }
               body = KeyboardFocusFrame(child: body);
               return media.size.width >= 360
                   ? body

@@ -26,6 +26,20 @@ mixin AccountStrings {
   String get reviewCommentsHide => 'Hide review comments';
   String get commentAuthorYou => 'You';
   String get commentAuthorTeam => 'Review team';
+  String get reminderIdExpiresInMonth => 'Your ID expires in 30 days';
+  String get reminderIdExpiresInWeek => 'Your ID expires in 7 days';
+  String get reminderFundingDateNear =>
+      'A deal you invested in reaches its funding date soon';
+  String get notificationPromptText =>
+      'Get updates about your investments and money.';
+  String get notificationPromptAllow => 'Allow';
+  String get notificationPromptLater => 'Not now';
+  String get notificationSettingsTitle => 'Notifications';
+  String get notificationGroupIdentity => 'Identity';
+  String get notificationGroupInvestments => 'Investments';
+  String get notificationGroupShipments => 'Shipments';
+  String get notificationGroupMoney => 'Money';
+  String get notificationSystemSettings => 'Device settings';
   String get demoMode => 'Demo Mode';
   String get demoModeDescription => 'Practice with virtual money';
   String get resetDemo => 'Reset demo';

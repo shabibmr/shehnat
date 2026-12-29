@@ -10,7 +10,7 @@ import 'auth_state.dart';
 
 /// Handles session events sequentially so restore cannot race with sign-out.
 final class AuthBloc extends Bloc<AuthEvent, AuthState> {
-  AuthBloc(this._repository) : super(const AuthInitial()) {
+  AuthBloc(this._repository, {this.beforeSignOut}) : super(const AuthInitial()) {
     on<AuthEvent>(
       _handle,
       transformer: (events, mapper) => events.asyncExpand(mapper),
@@ -29,6 +29,9 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   StreamSubscription<String?>? _identitySubscription;
+
+  /// Runs while the credential still works. It never blocks sign-out for long.
+  final Future<void> Function()? beforeSignOut;
 
   @override
   Future<void> close() async {
@@ -167,6 +170,11 @@ final class AuthBloc extends Bloc<AuthEvent, AuthState> {
     final generation = _identityGeneration;
     if (event is AuthSignOutRequested) {
       _logoutRequested = false;
+      try {
+        await beforeSignOut?.call().timeout(const Duration(seconds: 3));
+      } on Object {
+        // Sign-out goes ahead regardless.
+      }
       emit(const AuthLoading());
       await _finishLogout(emit);
       return;

@@ -1,5 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/notifications/presentation/notification_settings_card.dart';
+import 'package:shehnat_investor/features/notifications/service/notification_coordinator.dart';
 import 'package:shehnat_investor/features/settings/presentation/investor_preferences_cubit.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/participation/journey_page.dart';
@@ -38,6 +40,9 @@ class SettingsPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: ShehnatSpace.space2,
       children: [
+        if (context.read<NotificationCoordinator?>() case final notifications?
+            when notifications.supported)
+          NotificationSettingsCard(notifications: notifications),
         Material(
           color: t.surface,
           shape: RoundedRectangleBorder(
