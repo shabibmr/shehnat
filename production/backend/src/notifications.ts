@@ -30,10 +30,10 @@ export function projectNotificationInbox(value:unknown,before?:string,unread=fal
  if(!value||typeof value!=='object'||!('items' in value)||!Array.isArray(value.items)||value.items.length>50||!('nextCursor' in value)||!('unreadCount' in value)||typeof value.unreadCount!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(value.unreadCount))throw unavailable();
  if(before!==undefined&&(typeof before!=='string'||!validId(before.toLowerCase())))throw unavailable();
  let previous=before?.toLowerCase();
- const items:{id:string;created_at:string;delivered_at:string;read_at:string|null;notice:string}[]=[];
+ const items:{id:string;created_at:string;delivered_at:string;read_at:string|null;notice:string;record_id?:string}[]=[];
  for(const row of value.items){
-  if(!row||typeof row!=='object'||!validId(row.id)||(previous!==undefined&&row.id>=previous)||!timestamp(row.created_at)||!timestamp(row.delivered_at)||(row.read_at!==null&&!timestamp(row.read_at))||(unread&&row.read_at!==null)||typeof row.notice!=='string'||!notices.has(row.notice))throw unavailable();
-  items.push({id:row.id,created_at:row.created_at,delivered_at:row.delivered_at,read_at:row.read_at,notice:row.notice});
+  if(!row||typeof row!=='object'||!validId(row.id)||(previous!==undefined&&row.id>=previous)||!timestamp(row.created_at)||!timestamp(row.delivered_at)||(row.read_at!==null&&!timestamp(row.read_at))||(unread&&row.read_at!==null)||typeof row.notice!=='string'||!notices.has(row.notice)||(row.record_id!==undefined&&!validId(row.record_id)))throw unavailable();
+  items.push({id:row.id,created_at:row.created_at,delivered_at:row.delivered_at,read_at:row.read_at,notice:row.notice,...(row.record_id===undefined?{}:{record_id:row.record_id})});
   previous=row.id;
  }
  const next=value.nextCursor;

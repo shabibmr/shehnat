@@ -21,6 +21,7 @@ import {registerConfigurationTemplates} from './configuration-template-routes.js
 import {registerInvestorRead} from './investor-read.js';
 import {registerEquity} from './equity.js';
 import {registerNotifications} from './notifications.js';
+import {registerPush} from './push.js';
 import Fastify from 'fastify';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
@@ -160,6 +161,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerInvestorRead(app,pool,verify);
  registerEquity(app,pool,verify);
  registerNotifications(app,pool,verify);
+ registerPush(app,pool,verify);
  registerTreasury(app,pool,verify);
  registerAdminIam(app,pool,verify);
  registerAdminQueue(app,pool,verify);
