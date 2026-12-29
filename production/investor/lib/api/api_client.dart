@@ -535,6 +535,24 @@ class InvestorApi {
     ).toString(),
   );
 
+  Future<Map<String, dynamic>> registerPushDevice(
+    String token,
+    String platform,
+  ) => _client.sendJson('PUT', '/api/v1/me/push-devices', {
+    'token': token,
+    'platform': platform,
+  });
+
+  Future<Map<String, dynamic>> removePushDevice(String token) => _client
+      .sendJson('POST', '/api/v1/me/push-devices/remove', {'token': token});
+
+  Future<Map<String, dynamic>> notificationPreferences() =>
+      _client.getJson('/api/v1/me/notification-preferences');
+
+  Future<Map<String, dynamic>> setNotificationPreferences(
+    Map<String, bool> groups,
+  ) => _client.sendJson('PUT', '/api/v1/me/notification-preferences', groups);
+
   Future<Map<String, dynamic>> markNotificationRead(String id) =>
       _client.sendJson(
         'POST',

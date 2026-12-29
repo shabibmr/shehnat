@@ -28,6 +28,11 @@ void main() {
     );
     final calls = <String, Future<Object?> Function()>{
       'listingDetail': () => api.listingDetail(_id),
+      'registerPushDevice': () => api.registerPushDevice('t' * 20, 'android'),
+      'removePushDevice': () => api.removePushDevice('t' * 20),
+      'notificationPreferences': () => api.notificationPreferences(),
+      'setNotificationPreferences': () =>
+          api.setNotificationPreferences({'money': true}),
       'portfolio': () => api.portfolio(),
       'holding': () => api.holding(_id),
       'progress': () => api.progress(_id),

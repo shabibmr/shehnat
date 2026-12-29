@@ -1,4 +1,5 @@
 import 'package:shehnat_investor/l10n/investor_strings.dart';
+import 'package:shehnat_investor/features/notifications/data/notification_message.dart';
 import 'package:shehnat_investor/models/json_read.dart';
 
 final noticeLabels=<String,String>{
@@ -50,37 +51,37 @@ final class InboxItem {
   InboxItem.fromJson(Map<String,dynamic> json)
     : id=reqString(json,'id'), createdAt=reqString(json,'created_at'),
       deliveredAt=reqString(json,'delivered_at'), readAt=optString(json,'read_at'),
-      notice=reqString(json,'notice'), subject=optString(json,'subject') {
+      notice=reqString(json,'notice'), subject=optString(json,'subject'),
+      recordId=optString(json,'record_id') {
     if(!validId(id)||!noticeLabels.containsKey(notice))throw const FormatException('Invalid notification');
     validateTimestamp(createdAt);
     validateTimestamp(deliveredAt);
     if(readAt!=null)validateTimestamp(readAt!);
   }
-  const InboxItem._(this.id,this.createdAt,this.deliveredAt,this.readAt,this.notice,this.subject);
+  const InboxItem._(this.id,this.createdAt,this.deliveredAt,this.readAt,this.notice,this.subject,this.recordId);
   final String id,createdAt,deliveredAt,notice;
   final String? readAt;
   /// The shipment the notice is about. Only the demo sends it so far.
   final String? subject;
+
+  /// The listing the notice is about, when the server names one.
+  final String? recordId;
   static bool validId(String value)=>RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(value);
   String get label=>noticeLabels[notice]!;
-  /// The one page a notice opens. Fixed here: the server sends no link, and
-  /// everything else stays in the inbox.
-  String? get target=>switch(notice){
-    'contribution.refunded'=>'/wallet',
-    'listing.funded'=>'/portfolio',
-    _ when notice.startsWith('kyc.')=>'/kyc/status',
-    _ when notice.startsWith('withdrawal.')=>'/wallet/withdraw',
-    _ when notice.startsWith('wallet.topup_')=>'/wallet/add',
-    _ when notice.startsWith('shipment.')=>'/portfolio',
-    _=>null,
-  };
+  /// The page this notice opens; null where the inbox itself is all there is.
+  String? get target {
+    final path=NotificationMessage(notice:notice,recordId:recordId).destination;
+    if(path!=notificationInboxPath)return path;
+    // Without a record id, a list page is still better than nowhere.
+    return notice=='listing.funded'||notice.startsWith('shipment.')?'/portfolio':null;
+  }
   static void validateTimestamp(String value) {
     final parsed=DateTime.tryParse(value);
     if(parsed==null||!parsed.isUtc)throw const FormatException('Invalid notification timestamp');
   }
   InboxItem read(String time){
     validateTimestamp(time);
-    return InboxItem._(id,createdAt,deliveredAt,time,notice,subject);
+    return InboxItem._(id,createdAt,deliveredAt,time,notice,subject,recordId);
   }
 }
 

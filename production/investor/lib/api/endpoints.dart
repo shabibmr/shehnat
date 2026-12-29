@@ -250,6 +250,30 @@ const investorEndpoints = <ApiEndpoint>[
     EndpointStatus.live,
     'Notifications',
   ),
+  ApiEndpoint(
+    'PUT',
+    '/api/v1/me/push-devices',
+    EndpointStatus.live,
+    'Notifications',
+  ),
+  ApiEndpoint(
+    'POST',
+    '/api/v1/me/push-devices/remove',
+    EndpointStatus.live,
+    'Notifications',
+  ),
+  ApiEndpoint(
+    'GET',
+    '/api/v1/me/notification-preferences',
+    EndpointStatus.live,
+    'Settings',
+  ),
+  ApiEndpoint(
+    'PUT',
+    '/api/v1/me/notification-preferences',
+    EndpointStatus.live,
+    'Settings',
+  ),
   ApiEndpoint('GET', '/api/v1/me/activity', EndpointStatus.live, 'Home'),
   ApiEndpoint('GET', '/api/v1/me/equity', EndpointStatus.live, 'Equity'),
   ApiEndpoint(
