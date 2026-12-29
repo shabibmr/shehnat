@@ -2,19 +2,23 @@
 
 ## Listing
 
-A funded offer to finance one export trade — backed by a Sales Order (from a Buyer) and a Purchase Order (from a vendor) that the Deal Broker already holds — made of one or more Shipments. It has a funding target, a funding completion date, a status and an escrow. It settles once, when every Shipment is sold, using the summed cost of goods and the summed sale price.
+A funded offer to finance one single-container export trade of one Product — backed by a Sales Order (from a Buyer) and a Purchase Order (from a vendor) that the Deal Broker already holds. Each Listing covers strictly **one Container** (one Shipment) and **one Product**. Multi-container contracts are listed as separate Listings. It has a funding target, a funding completion date, a status and an escrow, and settles once its Shipment is sold (or written off).
+
+## Product
+
+The single physical commodity lot traded in a Listing's container, specified by the Deal Broker with: product name, category, HS code, grade/specification, quantity and unit of measure, packaging, container type and temperature/handling requirement, Incoterm, origin port, destination port, and required certificates, alongside cost of goods and expected sale price (from which unit buy and unit sell prices are derived).
 
 ## Sales Order
 
-The buyer's order confirming the purchase of the goods in an export trade, already held by the Deal Broker before posting the Listing.
+The buyer's order confirming the purchase of the Product in an export trade, already held by the Deal Broker before posting the Listing.
 
 ## Purchase Order
 
-The vendor/supplier order for procuring the goods in an export trade, already held by the Deal Broker before posting the Listing.
+The vendor/supplier order for procuring the Product in an export trade, already held by the Deal Broker before posting the Listing.
 
 ## Shipment
 
-One container within a Listing, with its own Stage, Step plan, cost of goods and sale price. The Deal Broker declares the number of Shipments when creating the Listing, and it is fixed once the Listing is approved. The Listing's overall Stage is the least advanced Shipment's Stage. Goods are bought only once the Listing is fully funded. Each Shipment has a planned start (days after full funding), so Shipments may run in parallel.
+The single physical container of a Listing (1:1 with Listing), carrying one Product with its Stage, Step plan, cost of goods and sale price. Goods are bought only once the Listing is fully funded.
 
 A Shipment that won't be sold to its Buyer (lost, seized, rejected or unpaid) goes through Write-off or Resale, whichever ops proposes and a second staff member approves case by case.
 
@@ -28,13 +32,13 @@ Selling a Shipment's goods to a new Buyer after the original Buyer rejected or f
 
 ## Funding target
 
-The total budget of a Listing's trade in US dollars (USD 1,000 – 10,000,000): the sum of every Shipment's expected cost of goods and every planned Step cost, so it always matches the plan the Deal Broker submits together with the Investor share. The Deal Broker also declares an expected sale price per Shipment, which reviewers check against the market; expected profit is derived from these, never entered. The Deal Broker deposit counts toward it, and Investors (and, if needed, the treasury) fund the rest. It is fixed once the Listing is approved.
+The total budget of a Listing's trade in US dollars (USD 1,000 – 10,000,000): the sum of every Shipment's expected cost of goods and every planned Step cost, so it always matches the plan the Deal Broker submits together with the Investor share. The Deal Broker also declares an expected sale price per Shipment, which reviewers check against the market; expected profit is derived from these, never entered. The Broker contribution counts toward it, and Investors (and, if needed, the treasury) fund the rest. It is fixed once the Listing is approved.
 
 _Avoid_: shipping budget, total budget (as separate terms; they mean the Funding target).
 
 ## Investor share
 
-The % of net profit (profit after the Service fee) that goes to capital, declared by the Deal Broker when creating a Listing, together with the Funding target: a whole number from 40% to 95%. The Deal Broker keeps the rest as the Deal Broker share. For example, at 40% the Deal Broker share is 60%, and the 40% pool is divided pro-rata over every Contribution (Investors, the Deal Broker deposit and any treasury money). Investors see it before they invest, and it is fixed once the Listing is approved.
+The % of net profit (profit after the Service fee) that goes to capital, declared by the Deal Broker when creating a Listing, together with the Funding target: a whole number from 40% to 95%. The Deal Broker keeps the rest as the Deal Broker share. For example, at 40% the Deal Broker share is 60%, and the 40% pool is divided pro-rata over every Contribution (Investors, the Broker contribution and any treasury money). Investors see it before they invest, and it is fixed once the Listing is approved.
 
 _Avoid_: profit share, investors' cut.
 
@@ -44,21 +48,21 @@ Any capital put into a Listing, from an Investor, the Deal Broker or the Platfor
 
 _Avoid_: capital provider contribution, company contribution.
 
-## Deal Broker deposit
+## Broker contribution
 
-The Deal Broker's own Contribution, 20% to 90% of the Listing's funding target. It counts toward the target. After the Listing is approved, the Deal Broker pays it from their Wallet, and the Listing goes live in the same step. There is no bank transfer, finance confirmation or "deposit sent" flag. It can be waived when the Buyer is a Shareholder (see Deposit waiver).
+The Deal Broker's own Contribution, 20% to 90% of the Listing's funding target, which counts toward the target. For regular Listings, the Deal Broker must have this amount available in their Wallet to submit the Listing for review (checked without holding the cash during review). On reviewer approval, the system automatically transfers the Broker contribution from the Deal Broker's Wallet to the Listing's escrow and takes the Listing straight to Live. If the Wallet balance is short at approval, the Listing is automatically Returned to the Deal Broker to top up and resubmit. It can be waived when the Buyer is a Shareholder (see Deposit waiver).
+
+_Avoid_: Deal Broker deposit, manager capital, company capital.
 
 ## Deposit waiver
 
-A staff decision that the Deal Broker pays no Deal Broker deposit, allowed only when the Buyer is a Shareholder. Owner or finance set it during the Listing review, and it is locked once the Listing is approved. In place of the deposit, the treasury puts in a stand-in Contribution (20% of the funding target by default, a setting of its own) when the Listing goes live. Investors fund the rest, and any balance still unfunded once the Listing is Overdue is filled from the treasury in the usual way. All or nothing: the Deal Broker pays the full deposit or none. The Deal Broker still receives the Deal Broker share, but earns nothing on capital.
+A staff decision that the Deal Broker pays no Broker contribution, allowed only on eligible Equity Shareholder trades. Owner or finance set it during the Listing review, and it is locked once the Listing is approved. In the Deal Broker App, nothing related to Equity, Shareholders, or Deposit waivers is ever shown unless the authenticated user is designated as an Equity Shareholder. In place of the Broker contribution, the treasury puts in a stand-in Contribution (20% of the funding target by default, a setting of its own) when the Listing goes live. Investors fund the rest, and any balance still unfunded once the Listing is Overdue is filled from the treasury in the usual way. All or nothing: the Deal Broker pays the full contribution or none. The Deal Broker still receives the Deal Broker share, but earns nothing on capital.
 
 _Avoid_: manager capital waiver, zero-deposit listing.
 
-_Avoid_: company capital, manager capital.
-
 ## Deal Broker share
 
-The Deal Broker's performance cut of net profit (100 minus the Investor share %), paid only when net profit is above zero. Separate from the profit the Deal Broker earns on their Deal Broker deposit as a Contribution.
+The Deal Broker's performance cut of net profit (100 minus the Investor share %), paid only when net profit is above zero. Separate from the profit the Deal Broker earns on their Broker contribution as a Contribution.
 
 ## Service fee
 
@@ -82,7 +86,7 @@ A country on the configurable blocked list. People and businesses living or regi
 
 ## Cycle
 
-The planned length of a Listing from full funding to the last Shipment's Goods sold: the latest Shipment's planned start plus its planned Step durations. It is derived from the Step plan, never entered. A Listing past its Cycle is Late.
+The planned length of a Listing from full funding to Goods sold: the sum of its planned Step durations. It is derived from the Step plan, never entered. A Listing past its Cycle is Late.
 
 ## Late
 
@@ -168,9 +172,9 @@ A person or business, anywhere, who lists a trade on Shehnat and puts in their o
 
 _Avoid_: Manager, Company (both are legacy names still used in the code, API and database for the same concept, not separate roles).
 
-## Exposure limit
+## Exposure limit *(Retired — see ADR 0026)*
 
-The most a single Deal Broker may have at stake on Shehnat at once: the sum of the Funding targets of their Listings in review, approved or Live. A platform-wide default applies (a setting), and the owner can set a different limit for an individual Deal Broker. It is checked when a Listing is submitted and again when it is approved.
+Previously, the maximum sum of Funding targets a single Deal Broker could have in review, approved, or Live at once. **Replaced by the Wallet-backed Broker contribution** (see ADR 0026): there is no platform- or owner-assigned exposure cap; a Deal Broker's capacity is gated by having the required 20%–90% Broker contribution available in their Wallet at submission and approval.
 
 ## Shareholder
 
@@ -198,7 +202,11 @@ _Open question_: a Shariah board may treat the Shareholder share as a hidden dis
 
 ## Step plan
 
-The ordered list of Steps a Shipment goes through (for example Ordering, Advances, Purchase, Payments, Transportation, Clearance, Receipts, Invoicing). It starts from a standard template, the Deal Broker adjusts it when submitting the Listing, and the reviewer approves or edits it as part of the Listing review. Every Shipment in a Listing gets its own copy of the approved plan. It is locked once the Listing is live; later changes are proposed by the Deal Broker or ops, approved by a reviewer (and by finance for any cost change), and recorded in the timeline. A Stage already reached never goes backwards. Each Stage from Goods purchased to Goods sold must have at least one Step tagged with it.
+The ordered list of Steps a Listing's Shipment goes through (for example Supplier PO & Goods Purchase, Quality Inspection, Port Loading, Ocean Freight, Customs Clearance, Buyer Delivery & Sale Proceeds). When a Deal Broker creates or edits a Draft Listing:
+1. If a previous platform-wide approved or settled Listing moved the **same Category from the same Origin country to the same Destination country**, the Step plan is **auto-created** from that route (copying steps, owners, Stage tags, required document codes, durations, and reference Step costs as editable defaults).
+2. Otherwise, it pre-fills from the **"Usual Steps for Export of Products"** default template.
+
+In Draft, the Deal Broker has full freedom to modify step names, owners, Stage tags, durations, costs, and to add, remove, or reorder Steps, provided **every Stage from `1` (Goods purchased) to `5` (Goods sold) keeps at least one tagged Step**. The reviewer checks and approves (or edits via Revised terms) the Step plan during Listing review. Once Live, it is locked; later changes require reviewer approval (plus finance approval if any cost changes), and a Stage already reached never goes backwards.
 
 ## Step
 
@@ -220,7 +228,7 @@ _Avoid_: expense (implies the Deal Broker pays and is reimbursed).
 
 ## Sale proceeds
 
-The money a Buyer pays for a Shipment, paid to Shehnat and credited to the Listing's escrow. A shortfall against the invoice is recorded with a reason. Sale proceeds stay in escrow until Settlement, except that finance may approve using them to pay a later Shipment's costs instead of an Overrun fill.
+The money a Buyer pays for a Listing's Shipment, paid to Shehnat and credited to the Listing's escrow. A shortfall against the invoice is recorded with a reason. Sale proceeds stay in escrow until Settlement.
 
 _Avoid_: revenue, sale price (that is the figure Settlement uses, equal to the proceeds received).
 
