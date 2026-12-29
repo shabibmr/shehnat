@@ -65,10 +65,10 @@
 - On the web there is no in-page pop-up; the browser notification appears from the service worker.
 - App icon badge is set on iOS when a local notification is shown; Android launchers manage their own.
 - `firebase_messaging` is pinned to 17.1.0 to match the Firebase iOS SDK used by `firebase_auth`.
-- Shipment and expense notices are still addressed to the listing's Deal Broker only; investors do not receive them yet.
+- Shipment notices go to the Deal Broker and, through migration 235, to every investor with unrefunded money in the deal. Expense notices still go to the Deal Broker only.
 
 ## To switch on (staging)
-- Apply migration 234.
+- Apply migrations 234 and 235.
 - Create a worker login in `shehnat_outbox_worker` and another in `shehnat_push_worker`.
 - Provide `worker.env` (`WORKER_DATABASE_URL`), `push.env` (`PUSH_DATABASE_URL`) and the FCM service account file.
 - Start with `docker compose --profile workers up -d`.
