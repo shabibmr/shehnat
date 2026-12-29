@@ -133,7 +133,8 @@ class NotificationCoordinator extends ChangeNotifier {
     await _guard(() async {
       if (await _permitted()) {
         _promptNeeded = false;
-        await _register(await push?.token());
+        // On iOS the token can be late; reminders must not wait for it.
+        await _guard(() async => _register(await push?.token()));
         await _scheduleReminders(api);
       } else {
         _promptNeeded = !(prefs.getBool(_askedKey) ?? false);

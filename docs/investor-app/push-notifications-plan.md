@@ -57,3 +57,19 @@
 - Nothing is deployed to staging or the live web site as part of this.
 - Merging into `ui-by-claude` also adds this to PR #229 (into `manual-test`).
 - The untracked folders in the `ui-by-claude` checkout stay untouched.
+
+## As built
+- Code: `production/investor/lib/features/notifications/`, `production/backend/src/{push,push-worker,fcm}.ts`, migration 234.
+- Funding date reminders cover deals the investor has money in (there is no follow feature).
+- Permission is handled inside the push and local services, not a separate service.
+- On the web there is no in-page pop-up; the browser notification appears from the service worker.
+- App icon badge is set on iOS when a local notification is shown; Android launchers manage their own.
+- `firebase_messaging` is pinned to 17.1.0 to match the Firebase iOS SDK used by `firebase_auth`.
+- Shipment and expense notices are still addressed to the listing's Deal Broker only; investors do not receive them yet.
+
+## To switch on (staging)
+- Apply migration 234.
+- Create a worker login in `shehnat_outbox_worker` and another in `shehnat_push_worker`.
+- Provide `worker.env` (`WORKER_DATABASE_URL`), `push.env` (`PUSH_DATABASE_URL`) and the FCM service account file.
+- Start with `docker compose --profile workers up -d`.
+- App builds: add `FIREBASE_VAPID_KEY` to the web options; upload the APNs key in Firebase.
