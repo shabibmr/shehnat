@@ -115,11 +115,12 @@
           var check = L.verify(Store.state.entries);
           ledger = panel("Ledger", check.ok ? "OK" : "Ledger does not balance.");
         }
-        stage.innerHTML = "<div class=\"column\"><h1>Queue</h1>" + lead + next +
+        stage.innerHTML = "<div class=\"column staff-queue\"><h1>Queue</h1><div class=\"staff-queue-work stack\">" + lead + next +
+          "<a href=\"#/queue-list\" data-go=\"#/queue-list\">Open the queue</a></div><aside class=\"staff-queue-summary stack\" aria-label=\"Platform summary\">" +
           UI.kpis([["Live", String(live.length)], ["Raised", L.formatUsd(raised)],
             ["Overdue", "<a href=\"#/overdue\" data-go=\"#/overdue\">" + overdueN + "</a>"], ["Late", String(lateN)]]) +
           UI.fold("Platform", UI.kpis([["Treasury", L.formatUsd(Store.bal("platform:treasury"))], ["Reserve", L.formatUsd(Store.bal("platform:reserve"))]]) + ledger) +
-          "<a href=\"#/queue-list\" data-go=\"#/queue-list\">Open the queue</a></div>";
+          "</aside></div>";
       }
     });
 
@@ -861,3 +862,4 @@
   }
   root.ShehnatStaff = { register: register };
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
