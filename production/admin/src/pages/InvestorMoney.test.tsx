@@ -55,10 +55,10 @@ describe('add investment', () => {
   const entry: InvestmentDetail = {
     id, partyId: id, partyNumber: 'P-1', partyName: 'Shown', partyLegalName: 'Legal', listingId: id, listingNumber: 'L-1', dealName: 'Rice', amountCents: '2500000', status: 'pending', version: 1,
     recordedAt: '2027-01-01T00:00:00Z', recordedByYou: false, recordedByName: 'A', decidedByName: null, consentSignedOn: '2027-01-01', consentMimeType: 'application/pdf', walletBalanceCents: '1', decidedAt: null,
-    decisionReason: null, transactionId: null, ownerApprovalRequired: true, enabled: true, canDecide: true, canApprove: false, blockedReason: null,
+    decisionReason: null, transactionId: null, enabled: true, canDecide: true, canApprove: true, blockedReason: null,
   };
   it('says why the current person cannot approve', () => {
-    expect(render(<InvestmentFacts entry={entry} />)).toContain('Only the owner can approve');
+    expect(render(<InvestmentFacts entry={entry} />)).not.toContain('role="status"');
     expect(render(<InvestmentFacts entry={{ ...entry, recordedByYou: true, canDecide: false }} />)).toContain('A different staff member');
     expect(render(<InvestmentFacts entry={{ ...entry, blockedReason: 'wallet_too_low' }} />)).toContain('The Wallet does not hold this amount');
   });

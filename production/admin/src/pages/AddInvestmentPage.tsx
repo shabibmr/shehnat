@@ -133,7 +133,6 @@ function RecordForm({ investor, options, listing, onListing, onChangeInvestor }:
               />
               <label className="field"><span className="label">Amount (USD)</span><input inputMode="decimal" maxLength={20} value={amount} disabled={save.isPending} onChange={(e) => { setAmount(e.target.value); changed(); }} /></label>
               {amount && problem && <p role="alert" className="error-text">{problem}</p>}
-              {!problem && cents && BigInt(cents) >= BigInt(options.ownerApprovalCents) && <p className="muted">This amount needs the owner’s approval.</p>}
               <p className="muted">The signed consent must name the investor, this deal and the exact amount, and say that the investor accepts these terms and the risk of loss.</p>
               <label className="field"><span className="label">Date signed</span><input type="date" value={signedOn} disabled={save.isPending} onChange={(e) => { setSignedOn(e.target.value); changed(); }} /></label>
               <label className="field"><span className="label">Signed consent (PDF, JPEG or PNG, up to 5 MiB)</span><input key={String(done)} type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={save.isPending} onChange={(e) => { setFile(e.target.files?.[0] ?? null); changed(false); }} /></label>
@@ -192,8 +191,7 @@ export function InvestmentFacts({ entry: x }: { entry: InvestmentDetail }) {
   const note = x.status !== 'pending' ? null
     : x.recordedByYou ? 'You recorded this entry. A different staff member must approve or reject it.'
     : !x.enabled ? 'Recording and approving investments is switched off.'
-    : x.blockedReason ? `It cannot be approved now: ${codeMessage(x.blockedReason)}`
-    : x.ownerApprovalRequired && !x.canApprove ? 'Only the owner can approve this amount.' : null;
+    : x.blockedReason ? `It cannot be approved now: ${codeMessage(x.blockedReason)}` : null;
   return (
     <>
       <Rows

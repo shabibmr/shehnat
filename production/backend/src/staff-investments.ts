@@ -19,13 +19,13 @@ const receipt=object({id:string,status,version,replayed:boolean});
 const item={id:string,partyId:string,partyNumber:string,partyName:string,listingNumber:string,dealName:string,amountCents:string,recordedAt:string,recordedByYou:boolean};
 const file={schema:{type:'string',format:'binary'}};
 const responses={
- options:{200:object({enabled:boolean,ownerApprovalCents:string,investor:{...object({partyId:string,partyNumber:string,displayName:string,legalName:string,walletBalanceCents:string,blockedReason:nullable}),nullable:true},
+ options:{200:object({enabled:boolean,investor:{...object({partyId:string,partyNumber:string,displayName:string,legalName:string,walletBalanceCents:string,blockedReason:nullable}),nullable:true},
   deals:{type:'array',items:object({listingId:string,listingVersionId:string,number:string,name:string,brokerName:string,targetCents:string,remainingCents:string,minimumCents:string,investorProfitPct:string,cycleDays:integer,ruleCode:string,ruleRevision:integer,ownDeal:boolean})}}),...errors},
  consent:{201:object({documentVersionId:string}),...errors},
  record:{200:receipt,201:receipt,...errors},
  list:{200:object({items:{type:'array',items:object(item)},nextCursor:nullable}),...errors},
  detail:{200:object({...item,partyLegalName:string,listingId:string,status,version,recordedByName:string,decidedByName:nullable,consentSignedOn:string,consentMimeType:string,walletBalanceCents:string,decidedAt:nullable,decisionReason:nullable,
-  transactionId:nullable,ownerApprovalRequired:boolean,enabled:boolean,canDecide:boolean,canApprove:boolean,blockedReason:nullable}),...errors},
+  transactionId:nullable,enabled:boolean,canDecide:boolean,canApprove:boolean,blockedReason:nullable}),...errors},
  decision:{200:receipt,...errors},
  download:{200:{content:{'application/pdf':file,'image/jpeg':file,'image/png':file}},...errors},
 };
@@ -33,7 +33,7 @@ const blocked=['party_not_eligible','investment_restricted','id_expired','deal_n
 
 function fail(e:unknown):never{
  const {code,message}=e as {code?:string;message?:string};
- if(code==='42501')throw new ApiError(403,['independent_approval_required','owner_approval_required'].includes(message??'')?message!:'forbidden');
+ if(code==='42501')throw new ApiError(403,message==='independent_approval_required'?message:'forbidden');
  if(code==='P0002')throw new ApiError(404,'not_found');
  if(code==='55000')throw new ApiError(503,'financial_execution_disabled');
  if(code==='22023')throw new ApiError(400,'invalid_request');

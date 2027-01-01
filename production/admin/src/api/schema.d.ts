@@ -14950,7 +14950,6 @@ export interface paths {
                             id: string;
                             listingId: string;
                             listingNumber: string;
-                            ownerApprovalRequired: boolean;
                             partyId: string;
                             partyLegalName: string;
                             partyName: string;
@@ -15596,7 +15595,6 @@ export interface paths {
                                 partyNumber: string;
                                 walletBalanceCents: string;
                             } | null;
-                            ownerApprovalCents: string;
                         };
                     };
                 };

@@ -13,6 +13,7 @@ void main() {
     expect(open('listing.approved'), '/opportunities/$id');
     expect(open(NotificationMessage.funding), '/opportunities/$id');
     expect(open('listing.funded'), '/portfolio/$id');
+    expect(open('listing.staff_funded'), '/portfolio/$id');
     expect(open('shipment.delay_reported'), '/portfolio/$id');
     expect(open('expense.closed'), '/portfolio/$id');
     expect(open('wallet.topup_credited'), '/wallet/add');

@@ -78,7 +78,9 @@ class NotificationMessage {
       'listing.approved' ||
       'listing.review_closed' ||
       funding => forRecord('/opportunities'),
-      'listing.funded' || 'listing.withdrawn' => forRecord('/portfolio'),
+      'listing.funded' ||
+      'listing.staff_funded' ||
+      'listing.withdrawn' => forRecord('/portfolio'),
       'contribution.refunded' => '/wallet',
       idExpiry => '/kyc/status',
       _ => switch (notice.split('.').first) {

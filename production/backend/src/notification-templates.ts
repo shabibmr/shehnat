@@ -17,6 +17,7 @@ export const notificationTemplateCodes=Object.freeze(Object.keys(templates));
 
 /** In-app only additions. Do not extend the external-provider allowlist implicitly. */
 const inAppOnly={
+ 'listing.staff_funded':'Our staff added an investment for you',
  'kyc.renewal_due':'Your ID expires soon. Renew it to keep investing',
  'shipment.amendment_applied':'Shipment plan amendment applied',
  'shipment.delay_reported':'Shipment delay reported',
