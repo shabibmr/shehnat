@@ -25,6 +25,11 @@ import {StaffDirectoryPage} from './pages/StaffDirectoryPage';
 import {DealBrokersPage} from './pages/DealBrokersPage';
 import {AuditLogPage} from './pages/AuditLogPage';
 import {StaffNotificationsPage} from './pages/StaffNotificationsPage';
+import { SectionPage } from './pages/SectionPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { MastersPage } from './pages/MastersPage';
+import { AccountingPage } from './pages/AccountingPage';
+import { ReportsPage } from './pages/ReportsPage';
 
 // A fresh cache for each mounted authorized session; never share prior staff data.
 function StaffSession({owner}:{owner:string}){
@@ -69,6 +74,13 @@ export function App() {
       <Routes>
         <Route element={<Protected />}>
           <Route index element={<AdminLanding />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="masters" element={<MastersPage />} />
+          {['/investors','/brokers','/opportunities','/shipments-payouts','/treasury-desk','/users-access','/documents'].map(
+            (to) => <Route key={to} path={to} element={<SectionPage to={to} />} />,
+          )}
+          <Route path="accounting" element={<AccountingPage />} />
+          <Route path="reports" element={<ReportsPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="kyc/:id" element={<KycReviewPage />} />
           <Route path="deal-broker-registrations/:id" element={<ManagerReviewPage />} />

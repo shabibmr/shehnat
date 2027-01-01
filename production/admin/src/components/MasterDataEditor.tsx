@@ -51,7 +51,7 @@ function Editor({kind}:{kind:MasterKind}){
   </>}{mutation.error&&<ErrorNote error={mutation.error}/>}
  </Card>;
 }
-function ExposureEditor({setting}:{setting:Setting|undefined}){
+export function ExposureEditor({setting}:{setting:Setting|undefined}){
  const qc=useQueryClient(),[value,setValue]=useState(''),[reason,setReason]=useState(''),[version,setVersion]=useState<number|null>(null);
  const stale=version!==null&&version!==setting?.version;
  const cents=positiveExposure(value);
@@ -65,4 +65,4 @@ function ExposureEditor({setting}:{setting:Setting|undefined}){
  <button type="submit" className="btn btn-primary" disabled={!cents||!validReason(reason)||stale||mutation.isPending}>Save exposure</button>
  </form>}{mutation.error&&<ErrorNote error={mutation.error}/>}</Card>;
 }
-export function MasterDataEditor({setting}:{setting:Setting|undefined}){return <><ExposureEditor setting={setting}/><Editor kind="country-restrictions"/><Editor kind="prohibited-goods"/><Editor kind="product-categories"/><Editor kind="expense-categories"/></>;}
+export function MasterDataEditor(){return <><Editor kind="country-restrictions"/><Editor kind="prohibited-goods"/><Editor kind="product-categories"/><Editor kind="expense-categories"/></>;}

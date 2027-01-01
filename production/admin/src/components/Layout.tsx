@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import {overrun} from '../api/overrun';
-import { Navigate, NavLink, Outlet, useOutletContext } from 'react-router';
+import { Navigate, NavLink, Outlet } from 'react-router';
 import { useAuth, useMe } from '../auth/auth';
 
 import {staffIdentity} from '../api/staffIdentity';
@@ -9,12 +9,12 @@ import {humanize} from '../lib/format';
 import '../styles/staff-identity.css';
 import { visibleAdminNavigation } from '../lib/adminNavigation';
 import { Loading } from './ui';
+import { useAdmin, type AdminContext } from '../pages/SectionPage';
 
-type LandingContext = { pending: boolean; firstRoute: string | undefined };
 export function AdminLanding() {
-  const {pending, firstRoute} = useOutletContext<LandingContext>();
+  const {pending, sections} = useAdmin();
   if (pending) return <Loading label="Checking available workspaces" />;
-  return firstRoute ? <Navigate to={firstRoute} replace /> : <p role="status">No Admin workspace is available for this account.</p>;
+  return sections.length ? <Navigate to="/dashboard" replace /> : <p role="status">No Admin workspace is available for this account.</p>;
 }
 
 export function Layout() {
@@ -25,11 +25,10 @@ export function Layout() {
   // Share the first inbox page with the notifications screen; no extra polling.
   const inbox=useQuery({queryKey:['staff-notifications',me.id,false,null],queryFn:()=>notificationPage(false,null),enabled:me.accountType==='staff',retry:false});
   const unread=inbox.isSuccess&&!inbox.error?inbox.data.unreadCount:null;
-  const visible = visibleAdminNavigation(me, cap.error ? undefined : cap.data);
-  if(identity.isSuccess&&identity.data.roles.includes('owner')){
-    visible.push({to:'/staff-directory',label:'Staff directory'},{to:'/deal-brokers',label:'Deal Brokers'},{to:'/audit-log',label:'Audit log'});
-  }
-  if(me.accountType==='staff')visible.push({to:'/notifications',label:'Notifications'});
+  const ownerRole = identity.isSuccess && identity.data.roles.includes('owner');
+  const sections = visibleAdminNavigation(me, cap.error ? undefined : cap.data, ownerRole);
+  if(me.accountType==='staff')sections.push({to:'/notifications',label:'Notifications',items:[]});
+  const linkClass=({ isActive }: {isActive: boolean}) => `nav-link ${isActive ? 'is-active' : ''}`;
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -41,11 +40,20 @@ export function Layout() {
         </div>
         <nav aria-label="Main">
           <ul>
-            {visible.map((n) => (
-              <li key={n.to}>
-                <NavLink to={n.to} className={({ isActive }) => `nav-link ${isActive ? 'is-active' : ''}`}>
-                  {n.label}{n.to==='/notifications'&&unread!==null&&unread!=='0'&&<span className="staff-nav-unread"> · {unread} unread</span>}
+            {sections.map((section) => (
+              <li key={section.to}>
+                <NavLink to={section.to} className={linkClass}>
+                  {section.label}{section.to==='/notifications'&&unread!==null&&unread!=='0'&&<span className="staff-nav-unread"> · {unread} unread</span>}
                 </NavLink>
+                {section.items.length > 0 && (
+                  <ul className="nav-sub">
+                    {section.items.map((item) => (
+                      <li key={item.to}>
+                        <NavLink to={item.to} className={linkClass}>{item.label}</NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
@@ -64,7 +72,7 @@ export function Layout() {
         </div>
       </aside>
       <main id="main" className="main">
-        <Outlet context={{pending: identity.isPending || cap.isPending, firstRoute: visible[0]?.to} satisfies LandingContext} />
+        <Outlet context={{pending: identity.isPending || cap.isPending, sections, ownerRole} satisfies AdminContext} />
       </main>
     </div>
   );

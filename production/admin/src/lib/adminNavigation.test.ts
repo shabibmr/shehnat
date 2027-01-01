@@ -1,35 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import { visibleAdminNavigation } from './adminNavigation';
 
-const paths = (permissions: string[], owner = false, cap?: {operations?: boolean; finance?: boolean}, accountType = 'staff') =>
-  visibleAdminNavigation({accountType, permissions, canReopenRegistrations:owner}, cap).map(item => item.to);
+type Options = {permissions?: string[]; reopen?: boolean; cap?: {operations?: boolean; finance?: boolean}; accountType?: string; ownerRole?: boolean};
+const sections = ({permissions = [], reopen = false, cap, accountType = 'staff', ownerRole = false}: Options = {}) =>
+  visibleAdminNavigation({accountType, permissions, canReopenRegistrations: reopen}, cap, ownerRole);
+const screens = (options?: Options) => sections(options).flatMap(section => section.items.map(item => item.to));
 
-describe('permission-aware Admin navigation', () => {
-  it('does not advertise routes for permissions a staff member lacks', () => {
-    expect(paths([])).toEqual([]);
-    expect(paths(['application.review'])).toEqual(['/approvals']);
-    expect(paths(['listing.review'])).toEqual(['/listings']);
+describe('Admin app structure', () => {
+  it('lists every section for any staff member, in order', () => {
+    expect(sections().map(section => section.label)).toEqual([
+      'Dashboard', 'Masters', 'Investors', 'Brokers', 'Opportunities', 'Shipments & Payouts',
+      'Treasury', 'Accounting', 'Users & Access', 'Documents', 'Reports',
+    ]);
+  });
+  it('does not advertise screens for permissions a staff member lacks', () => {
+    expect(screens()).toEqual([]);
+    expect(screens({permissions: ['application.review']})).toEqual(['/approvals']);
+    expect(screens({permissions: ['listing.review']})).toEqual(['/listings']);
   });
   it('offers bank accounts only with the bank permission', () => {
-    expect(paths(['bank.verify'])).toEqual(['/bank-accounts']);
-    expect(paths(['treasury.manage'])).toEqual(['/treasury','/manual-topups']);
+    expect(screens({permissions: ['bank.verify']})).toEqual(['/bank-accounts']);
+    expect(screens({permissions: ['treasury.manage']})).toEqual(['/treasury', '/manual-topups']);
   });
   it('requires both the server owner flag and endpoint permission for owner links', () => {
-    expect(paths(['application.approve','settings.manage'])).toEqual(['/settings']);
-    expect(paths(['application.approve'],true)).toEqual(['/rejected-registrations']);
-    expect(paths(['settings.manage'],true)).toEqual(['/shareholders','/settings']);
-    expect(paths([],true)).toEqual([]);
+    expect(screens({permissions: ['application.approve', 'settings.manage']})).toEqual(['/settings']);
+    expect(screens({permissions: ['application.approve'], reopen: true})).toEqual(['/rejected-registrations']);
+    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/settings', '/shareholders']);
+    expect(screens({reopen: true})).toEqual([]);
   });
-  it('requires an explicit capability for financial workbenches and hides them if unavailable', () => {
-    expect(paths([],false,{operations:false,finance:false})).toEqual([]);
-    expect(paths([],false,{finance:true})).toEqual(['/overrun','/sales-proceeds']);
-    expect(paths([],false,{operations:true})).toEqual(['/overrun','/sales-proceeds']);
+  it('offers owner-role screens only to the owner role', () => {
+    expect(screens({ownerRole: true})).toEqual(['/deal-brokers', '/staff-directory', '/audit-log']);
+  });
+  it('requires an explicit capability for financial workbenches', () => {
+    expect(screens({cap: {operations: false, finance: false}})).toEqual([]);
+    expect(screens({cap: {finance: true}})).toEqual(['/sales-proceeds', '/overrun']);
+    expect(screens({cap: {operations: true}})).toEqual(['/sales-proceeds', '/overrun']);
   });
   it('does not expose staff navigation to a customer', () => {
-    expect(paths(['application.review','settings.manage'],true,{finance:true},'customer')).toEqual([]);
-  });
-  it('recomputes after revocation instead of retaining previous permissions', () => {
-    expect(paths(['application.review','listing.review'])).toEqual(['/approvals','/listings']);
-    expect(paths(['listing.review'])).toEqual(['/listings']);
+    expect(sections({permissions: ['application.review'], reopen: true, ownerRole: true, accountType: 'customer'})).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import { ConfigurationCatalogue } from '../components/ConfigurationCatalogue';
 import { ConfigurationProposals } from '../components/ConfigurationProposals';
 import { ConfigurationTemplates } from '../components/ConfigurationTemplates';
 import { useMe } from '../auth/auth';
-import { MasterDataEditor } from '../components/MasterDataEditor';
+import { ExposureEditor } from '../components/MasterDataEditor';
 import { useQuery } from '@tanstack/react-query';
 import { api, type Setting } from '../api/endpoints';
 import { Card, Empty, ErrorNote, Loading, Page } from '../components/ui';
@@ -30,8 +30,8 @@ export function SettingsPage() {
 
   return (
     <Page title="Settings">
-      <p className="muted">Owner-managed lists and exposure settings. Financial rule changes require a separate approval process.</p>
-      {owner && q.isSuccess && <MasterDataEditor setting={q.data.items.find(s=>s.key==='manager.default_exposure_limit')}/> }
+      <p className="muted">Owner-managed exposure and configuration settings. Lists are under Masters. Financial rule changes require a separate approval process.</p>
+      {owner && q.isSuccess && <ExposureEditor setting={q.data.items.find(s=>s.key==='manager.default_exposure_limit')}/> }
       {owner&&<><ConfigurationCatalogue/><ConfigurationProposals/><ConfigurationTemplates/></>}
       {q.isPending ? (
         <Loading />

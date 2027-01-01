@@ -4,24 +4,92 @@ import type { Me } from '../api/endpoints';
 // Match the permissions on app.ts and listings.ts, not inferred roles or email domains.
 type Identity = Pick<Me, 'accountType' | 'permissions' | 'canReopenRegistrations'>;
 type Capabilities = { operations?: boolean; finance?: boolean };
-type NavItem = { to: string; label: string };
-export function visibleAdminNavigation(me: Identity, cap?: Capabilities): NavItem[] {
+export type NavItem = { to: string; label: string };
+export type NavSection = {
+  to: string;
+  label: string;
+  items: NavItem[];
+  /** What this section still lacks, shown on its page so nothing looks finished when it is not. */
+  missing?: string[];
+};
+
+// Every section is listed for every staff member; only the screens inside are permission-gated.
+export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRole = false): NavSection[] {
   if (me.accountType !== 'staff') return [];
   const has = (permission: string) => me.permissions.includes(permission);
-  const items: NavItem[] = [];
-  if (has('application.review')) items.push({to:'/approvals', label:'Review queue'});
-  if (has('listing.review')) items.push({to:'/listings', label:'Listings in review'});
-  if (me.canReopenRegistrations === true && has('application.approve')) {
-    items.push({to:'/rejected-registrations', label:'Rejected registrations'});
-  }
-  if (me.canReopenRegistrations === true && has('settings.manage')) {
-    items.push({to:'/shareholders', label:'Shareholders'});
-  }
-  if (cap?.operations === true || cap?.finance === true) {
-    items.push({to:'/overrun', label:'Overrun funding'}, {to:'/sales-proceeds', label:'Sales and proceeds'});
-  }
-  if (has('treasury.manage')) items.push({to:'/treasury', label:'Treasury and withdrawals'}, {to:'/manual-topups', label:'Bank top-ups'});
-  if (has('bank.verify')) items.push({to:'/bank-accounts', label:'Bank accounts'});
-  if (has('settings.manage')) items.push({to:'/settings', label:'Settings'});
-  return items;
+  const reopen = me.canReopenRegistrations === true;
+  const financial = cap?.operations === true || cap?.finance === true;
+  const when = (allowed: boolean, to: string, label: string): NavItem[] => (allowed ? [{ to, label }] : []);
+  return [
+    {
+      to: '/dashboard',
+      label: 'Dashboard',
+      items: when(has('application.review'), '/approvals', 'Review queue'),
+    },
+    {
+      to: '/masters',
+      label: 'Masters',
+      items: when(has('settings.manage'), '/settings', 'Settings'),
+      missing: ['Port master: there is no port table or API yet.'],
+    },
+    {
+      to: '/investors',
+      label: 'Investors',
+      items: [
+        ...when(has('bank.verify'), '/bank-accounts', 'Bank accounts'),
+        ...when(reopen && has('application.approve'), '/rejected-registrations', 'Rejected registrations'),
+      ],
+      missing: ['Investor directory and profile: the staff API for them is not built yet. KYC is reviewed from the Review queue.'],
+    },
+    {
+      to: '/brokers',
+      label: 'Brokers',
+      items: when(ownerRole, '/deal-brokers', 'Deal Brokers'),
+    },
+    {
+      to: '/opportunities',
+      label: 'Opportunities',
+      items: when(has('listing.review'), '/listings', 'Listings in review'),
+      missing: ['Listings outside review (live, completed, rejected): the staff list API returns only those in review.'],
+    },
+    {
+      to: '/shipments-payouts',
+      label: 'Shipments & Payouts',
+      items: financial
+        ? [{ to: '/sales-proceeds', label: 'Sales and proceeds' }, { to: '/overrun', label: 'Overrun funding' }]
+        : [],
+      missing: ['A list of all shipments: open a shipment from its listing. Withdrawal payouts are handled under Treasury.'],
+    },
+    {
+      to: '/treasury-desk',
+      label: 'Treasury',
+      items: [
+        ...when(has('treasury.manage'), '/treasury', 'Treasury and withdrawals'),
+        ...when(has('treasury.manage'), '/manual-topups', 'Bank top-ups'),
+        ...when(reopen && has('settings.manage'), '/shareholders', 'Shareholders'),
+      ],
+    },
+    {
+      to: '/accounting',
+      label: 'Accounting',
+      items: [],
+      missing: ['Journal entries, account statements and trial balance: there is no staff API for them yet.'],
+    },
+    {
+      to: '/users-access',
+      label: 'Users & Access',
+      items: [
+        ...when(ownerRole, '/staff-directory', 'Staff directory'),
+        ...when(ownerRole, '/audit-log', 'Audit log'),
+      ],
+      missing: ['Editing role permissions: there is no API for it. New staff are added with the operator command.'],
+    },
+    {
+      to: '/documents',
+      label: 'Documents',
+      items: [],
+      missing: ['A central document library: documents are opened inside each KYC, registration, listing or shipment screen.'],
+    },
+    { to: '/reports', label: 'Reports', items: [] },
+  ];
 }

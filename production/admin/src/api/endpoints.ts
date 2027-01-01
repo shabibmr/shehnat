@@ -81,6 +81,7 @@ export interface MasterEdit {id?:string;version?:number;name:string;active:boole
 export type ShareholderCandidate = ReadResponse<'/api/v1/staff/shareholder-candidates'>['items'][number];
 export type ShareholderReview = ReadResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>;
 export const api = {
+  managementOverview:()=>request<paths['/api/v1/staff/reports/management-overview']['get']['responses'][200]['content']['application/json']>('GET','/api/v1/staff/reports/management-overview'),
   shareholders:(offset:number)=>request<ReadResponse<'/api/v1/staff/shareholder-candidates'>>('GET',`/api/v1/staff/shareholder-candidates?offset=${offset}`),
   setShareholder:(id:string,version:number,active:boolean,reason:string)=>request<paths['/api/v1/staff/shareholders/{id}']['patch']['responses'][200]['content']['application/json']>('PATCH',`/api/v1/staff/shareholders/${id}`,{version,active,reason}),
   recordEquityCapital:(id:string,body:PostBody<'/api/v1/staff/shareholders/{id}/capital'>)=>request<PostResponse<'/api/v1/staff/shareholders/{id}/capital'>>('POST',`/api/v1/staff/shareholders/${id}/capital`,body),
