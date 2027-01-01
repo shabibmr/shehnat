@@ -195,6 +195,9 @@ const versioned={version:1,reason};
 // the current actor's domain capability in SQL rather than a generic staff
 // guard. The SQL mock below tests delegation, not the actual role policy.
 const delegated=[
+  read('/opportunities','staff_required'),
+  read('/active-deals','staff_required'),
+  read('/shipments','staff_required'),
   read('/deal-brokers','staff_required'),
   read('/deal-brokers/'+target,'staff_required'),
   read('/deal-brokers/'+target+'/documents','staff_required'),

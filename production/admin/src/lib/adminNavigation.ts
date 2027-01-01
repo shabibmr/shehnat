@@ -52,16 +52,25 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
     {
       to: '/opportunities',
       label: 'Opportunities',
-      items: when(has('listing.review'), '/listings', 'Listings in review'),
-      missing: ['Listings outside review (live, completed, rejected): the staff list API returns only those in review.'],
+      items: [
+        ...when(ownerRole, '/posted-opportunities', 'Posted Opportunities'),
+        ...when(ownerRole, '/active-deals', 'Active deals'),
+        ...when(has('listing.review'), '/listings', 'Listings in review'),
+      ],
+      missing: ownerRole ? undefined : ['Listings outside review (live, completed, rejected): only the owner can list them.'],
     },
     {
       to: '/shipments-payouts',
       label: 'Shipments & Payouts',
-      items: financial
-        ? [{ to: '/sales-proceeds', label: 'Sales and proceeds' }, { to: '/overrun', label: 'Overrun funding' }]
-        : [],
-      missing: ['A list of all shipments: open a shipment from its listing. Withdrawal payouts are handled under Treasury.'],
+      items: [
+        ...when(ownerRole, '/shipments', 'Current shipments'),
+        ...when(financial, '/sales-proceeds', 'Sales and proceeds'),
+        ...when(financial, '/overrun', 'Overrun funding'),
+      ],
+      missing: [
+        ...(ownerRole ? [] : ['A list of all shipments: only the owner can list them. Open a shipment from its listing.']),
+        'Withdrawal payouts are handled under Treasury.',
+      ],
     },
     {
       to: '/treasury-desk',

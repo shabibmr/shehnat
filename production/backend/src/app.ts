@@ -53,6 +53,7 @@ import {registerAdminBatch2ReadModels} from './admin-batch2-read-models.js';
 import {registerTreasury} from './treasury.js';
 import {registerAdminIam} from './admin-iam.js';
 import {registerAdminQueue} from './admin-queue.js';
+import {registerAdminBrokerDeals} from './admin-broker-deals.js';
 import {registerAdminDealBrokers} from './admin-deal-brokers.js';
 import {registerAdminAuditInbox} from './admin-audit-inbox.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
@@ -165,6 +166,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerTreasury(app,pool,verify);
  registerAdminIam(app,pool,verify);
  registerAdminQueue(app,pool,verify);
+ registerAdminBrokerDeals(app,pool,verify);
  registerAdminDealBrokers(app,pool,verify);
  registerAdminAuditInbox(app,pool,verify);
  registerSettlementDiagnostics(app,pool,verify);

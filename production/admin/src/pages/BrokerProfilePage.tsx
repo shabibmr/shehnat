@@ -9,9 +9,10 @@ import {EvidencePreview} from '../components/EvidencePreview';
 import {Page,Card,Empty,Loading,ErrorNote,Status} from '../components/ui';
 import {bytes,dateTime,humanize,usd,usdToCents} from '../lib/format';
 import {createReviewCommandLock} from '../lib/reviewCommandLock';
+import {OpportunityList,ShipmentList} from './BrokerDealPages';
 import '../styles/deal-brokers.css';
 
-const tabs={overview:'Overview',documents:'Documents',bank:'Bank accounts',history:'History'} as const;
+const tabs={overview:'Overview',listings:'Listings',shipments:'Shipments',documents:'Documents',bank:'Bank accounts',history:'History'} as const;
 type Tab=keyof typeof tabs;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const blockerText:Record<string,string>={
@@ -203,6 +204,8 @@ export function BrokerProfilePage(){
   <Actions profile={profile} refreshing={q.isFetching}/>
   <nav className="broker-tabs" aria-label="Deal Broker sections">{Object.entries(tabs).map(([key,label])=><NavLink key={key} to={`/deal-brokers/${profile.partyId}/${key}`}>{label}</NavLink>)}</nav>
   {current==='overview'&&<Overview profile={profile}/>}
+  {current==='listings'&&<Card><OpportunityList brokerId={profile.partyId}/></Card>}
+  {current==='shipments'&&<Card><ShipmentList brokerId={profile.partyId}/></Card>}
   {current==='documents'&&<Documents partyId={profile.partyId}/>}
   {current==='bank'&&<Bank partyId={profile.partyId}/>}
   {current==='history'&&<History partyId={profile.partyId}/>}

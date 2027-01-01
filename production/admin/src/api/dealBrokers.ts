@@ -16,17 +16,17 @@ export interface BrokerFilters{q:string;status:string;kycStatus:string;countryId
 // The version pair a command was reviewed against.
 export interface BrokerVersions{id:string;profileVersion:number;roleVersion:number}
 const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
-const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+export const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const version=(v:unknown):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=2147483647;
 const cents=(v:unknown):v is string=>typeof v==='string'&&/^[0-9]{1,18}$/.test(v);
-const nullableText=(v:unknown):v is string|null=>v===null||typeof v==='string';
+export const nullableText=(v:unknown):v is string|null=>v===null||typeof v==='string';
 function invalid():never{throw new Error('Invalid Deal Broker response');}
-const total=(v:unknown):v is string=>typeof v==='string'&&/^[0-9]{1,30}$/.test(v);
-const text=(v:unknown):v is string=>typeof v==='string';
-const time=(v:unknown):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v));
-const flag=(v:unknown):v is boolean=>typeof v==='boolean';
-const whole=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
-const optional=(check:(v:unknown)=>boolean)=>(v:unknown)=>v===null||check(v);
+export const total=(v:unknown):v is string=>typeof v==='string'&&/^[0-9]{1,30}$/.test(v);
+export const text=(v:unknown):v is string=>typeof v==='string';
+export const time=(v:unknown):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+export const flag=(v:unknown):v is boolean=>typeof v==='boolean';
+export const whole=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+export const optional=(check:(v:unknown)=>boolean)=>(v:unknown)=>v===null||check(v);
 // Every listed field must be present and well formed before it reaches a screen.
 function shape(v:unknown,checks:Record<string,(v:unknown)=>boolean>):Record<string,unknown>{
  if(!record(v)||Object.entries(checks).some(([key,check])=>!check(v[key])))return invalid();
@@ -67,7 +67,7 @@ export function decodeProfile(v:unknown):BrokerProfile{
  (p.restrictions as unknown[]).forEach(r=>shape(r,{type:text,reason:text,effectiveFrom:time,effectiveTo:optional(time)}));
  return p as unknown as BrokerProfile;
 }
-function rows<T>(checks:Record<string,(v:unknown)=>boolean>,key='id'){
+export function rows<T>(checks:Record<string,(v:unknown)=>boolean>,key='id'){
  return (v:unknown)=>{
   if(!record(v)||!Array.isArray(v.items))return invalid();
   const decoded=page({...v,items:v.items},item=>{const row=shape(item,{...checks,[key]:uuid});return {id:row[key] as string,row:row as T};});
