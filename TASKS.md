@@ -3,6 +3,10 @@
 Last updated: 2026-12-11. Reviewed main commit: `dacf65487bdb69d2d7fedb2ebf82f2f2d8e1e874`. Original baseline commit: `4c90dcf477c964e311323bea558df5839329938c`.
 This is the consolidated engineering backlog, not a production release certificate. Update it after every implementation and verified CI run. Preserve Demo/, MockUI/, accepted business requirements and migration history.
 
+## Current Admin workspace scope — 2027-01-01
+
+The owner-defined Admin redesign is tracked in [production/admin/TASKS.md](production/admin/TASKS.md): 61 ADW tasks across five delivery milestones. Previous ADM-specific checkpoints and the prior 102-task register are historical/reconciliation references, not duplicate active redesign tasks. This scope revision does not close, delete or waive existing backend/platform/security/financial requirements, accepted behavior or release gates; their applicability is governed by the new Admin register and this platform tracker.
+
 ## Status convention
 - [x] means the specifically named deliverable is implemented or authored; where it says tested, the corresponding test result was verified.
 - [ ] means remaining work, including validation of authored features. A checked implementation item does not imply security, policy or production acceptance.
