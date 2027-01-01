@@ -153,6 +153,10 @@ M1 establishes navigation and access; M2 and nonconflicting M3 slices may be dev
 - [ ] **ADW-060** — P0 — **Positive and negative workflow verification.** Verify all scoped hubs, drilldowns, role denials, entity creation, Admin evidence upload, independent investment and shortfall boundary/queue removal; concurrency, idempotency, consent, immutable receipts and closed-gate tests.
 - [ ] **ADW-061** — P0 — **Combined acceptance.** Validate responsive Admin, accessibility, exact candidate CI and required PG17/18/browser integration. Separate staging synthetic UAT and owner sign-off; do not deploy, modify live DB or activate financial gates without authorization.
 
+## ADW-001 reconciliation checkpoint
+
+[Checkpoint 01 — pinned source inventory and individual ADM/ADW traceability](docs/ADW-001-SOURCE-RECONCILIATION.md) records 61 ADW and 102 legacy IDs. ADW-001 remains open: semantic comparison of divergent files, exact contract/SQL/test evidence and outstanding policy/release dependencies require verification. No feature completion inferred.
+
 ## Legacy disposition (reference only; not additional tasks)
 
 Every prior ADM-001–102 identity remains accessible via the immutable link above. The ranges below show where relevant work should be reused or verified; items outside the 2027-01-01 scope are marked rather than silently treated as new requirements.
