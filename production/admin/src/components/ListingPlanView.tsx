@@ -101,7 +101,7 @@ function ShipmentCard({ shipment: s }: { shipment: Shipment }) {
         <Row label="Container">{s.container_description ?? '—'}</Row>
         <Row label="Goods">
           {s.items.length
-            ? s.items.map((it) => `${it.description} (${it.quantity} ${it.unit})`).join('; ')
+            ? s.items.map((it) => `${it.description} (${it.quantity} ${it.unit})${it.product_name ? ` · product list: ${it.product_name}` : ''}`).join('; ')
             : '—'}
         </Row>
       </dl>

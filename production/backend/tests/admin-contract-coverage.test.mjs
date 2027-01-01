@@ -260,7 +260,7 @@ test('listing and funding contracts preserve original snapshots, nullable values
     terms_snapshot:{historical:{amount:'9007199254740993',approved:false}},created_by:id,created_at:date};
   const detail={listing,plan,shipments:[{id,shipment_number:1,name:'Synthetic',planned_start_days:0,
     expected_goods_cost_cents:'100000',expected_sale_cents:'9007199254740993',container_description:null,
-    items:[{id,description:'Goods',quantity:'1.000000',unit:'box'}],steps:[{id,sequence_no:1,name:'Step',owner_kind:'manager',
+    items:[{id,description:'Goods',quantity:'1.000000',unit:'box',product_id:id,product_name:'Synthetic dates'}],steps:[{id,sequence_no:1,name:'Step',owner_kind:'manager',
       planned_duration_days:5,planned_cost_cents:'0',stage_no:null,verification_required:false,status:'pending',requirements:[]}]}],
     parties:[{role_code:'buyer',counterparty_name:null,country_id:null}],evidence:[],
     totals:{calculated_target_cents:'100000',calculated_sale_cents:'9007199254740993',calculated_cycle_days:'5'},
