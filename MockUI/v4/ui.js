@@ -412,4 +412,3 @@
   };
   root.ShehnatUI = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
-

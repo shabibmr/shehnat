@@ -862,4 +862,3 @@
   }
   root.ShehnatStaff = { register: register };
 })(typeof globalThis !== "undefined" ? globalThis : this);
-
