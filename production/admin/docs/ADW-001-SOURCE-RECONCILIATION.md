@@ -230,3 +230,17 @@ Migrations 226_admin_kyc_compliance, 227_adm040_approval_history_pagination and 
 ### Acceptance status
 
 ADW-001 remains PARTIAL. Next pass: exhaustive Admin changed-blob comparison, effective SQL definition and grant history, generated contracts and tests across affected domains, per-PR path reconciliation, exact runtime verification. Do not close ADW-001 based on static observations or start ADW-002 on the documentation-only PR. No production paths changed.
+
+## Checkpoint 03 — exhaustive Admin source inventory and PR path overlap
+
+Pinned refs unchanged from checkpoint 02. Recursive Admin src trees were not truncated: target 189 blobs, main 173 blobs, 161 identical, 12 modified, 16 target-only, zero main-only. This is exhaustive blob inventory, not exhaustive semantic acceptance.
+
+Modified paths (relative to production/admin/src): api/client.ts, api/endpoints.ts, api/schema.d.ts, components/ApprovalHistory.tsx, components/CancellationWorkspace.tsx, components/ShipmentAmendmentCommands.tsx, components/TreasuryOverview.tsx, components/TreasuryRequestActions.tsx, lib/treasuryPolicy.ts, pages/KycReviewPage.tsx, pages/OverrunPage.tsx, pages/TreasuryPage.tsx.
+
+Target-only paths: api/settlementDiagnostics.ts and .test.ts; components/TreasurySettlementDiagnostics.tsx; lib/cancellationEvidence.ts and .test.ts; lib/overrunOutcomeEvidence.ts and .test.ts; lib/treasuryEvidence.ts and .test.ts; lib/treasuryQueueRecovery.ts and .test.ts; lib/treasuryRecovery.ts and .test.ts; lib/useTreasuryQueueRecovery.ts; lib/withdrawalPolicy.ts and .test.ts.
+
+Additional semantic findings from prior iteration: endpoints.ts difference is comment-only; CancellationWorkspace adds session-bound queries, validated evidence, persistent intent and committed readback; ShipmentAmendmentCommands adds accessible change label; TreasuryOverview adds independent snapshot comparisons and principal diagnostics explicitly not certified reconciliation; TreasuryRequestActions adds fresh fingerprint, persistent intent, receipt and execution readback. Preserve these. Remaining individual helper/test semantics and generated schema verification open.
+
+Exact PR changed-path lists retrieved: #121 50 total/17 Admin src, #122 25/22, #124 38/22, #126 1/0, #183 111/60, #206 6/6, #207 11/11, #241 4/0, #243 1/0. #122 covers 22 of 28 divergent paths; #183 includes all those paths plus schema and ShipmentAmendmentCommands. #121 and #124 also touch generated schema. #206 and #207 both touch ManagerReviewPage.tsx; trading evidence reconciliation remains separate. #121/#183 touch migrations 184/185; #124/#183 touch 149/150/170. No path lease inferred from overlap. Demo PRs do not change Admin src. Compare exact PR head blobs and obtain ownership dispositions before implementation.
+
+Effective SQL grant history, generated contract parity, remaining semantic review and runtime tests remain unverified. ADW-001 remains open; no production changes or ADW-002 start.
