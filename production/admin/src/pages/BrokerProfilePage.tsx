@@ -114,10 +114,11 @@ function Overview({profile}:{profile:BrokerProfile}){
    ['Registration number',trading.registrationNumber??'None (individual trader)'],['Activities',trading.activities],
    ['Years of experience',trading.yearsOfExperience],['Previous shipments (declared)',trading.previousShipmentCount],['Approved on',dateTime(trading.approvedAt)],
   ]}/></Card>
+  {party.idExpired&&<p role="alert" className="error-text">The approved ID expired on {party.idExpiryDate}. New listings are blocked until a renewal is approved.</p>}
   <Card title="Person"><Fields rows={[
    ['Party number',party.partyNumber],['Name',party.displayName],['Email',party.email],['Account status',humanize(party.userStatus)],
    ['Nationality',country(party.nationalityId)],['Residence',country(party.residenceCountryId)],
-   ['KYC verified on',dateTime(party.kycVerifiedAt)],['Registered on',dateTime(party.createdAt)],
+   ['KYC verified on',dateTime(party.kycVerifiedAt)],['ID valid until',party.idExpiryDate??'Not recorded'],['Registered on',dateTime(party.createdAt)],
   ]}/></Card>
   <Card title="Exposure"><Fields rows={[['Limit',usd(exposure.limitCents)],['Used',usd(exposure.usedCents)],['Available',usd(exposure.availableCents)]]}/></Card>
   <Card title="Listings by status">{counts.length?<Fields rows={counts.map(([status,n])=>[humanize(status),n])}/>:<Empty>No listings yet.</Empty>}</Card>
@@ -160,7 +161,7 @@ function Bank({partyId}:{partyId:string}){
 // Only an application still waiting for a decision has a review page to open.
 function reviewPath(type:string,status:string,id:string){
  if(status!=='submitted'&&status!=='under_review')return null;
- return type==='manager_registration'?`/deal-broker-registrations/${id}`:type==='identity_kyc'?`/kyc/${id}`:null;
+ return type==='manager_registration'?`/deal-broker-registrations/${id}`:type==='identity_kyc'?`/kyc/${id}`:type==='kyc_renewal'?`/kyc-renewals/${id}`:null;
 }
 
 function History({partyId}:{partyId:string}){

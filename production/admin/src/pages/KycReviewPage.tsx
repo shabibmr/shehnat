@@ -31,6 +31,7 @@ const knownFields = new Set([
   'sourceOfFunds',
   'idType',
   'idNumber',
+  'idExpiryDate',
   'documentVersionIds',
   'acknowledged',
 ]);
@@ -80,12 +81,18 @@ export function KycReviewPage() {
   const k = q.data;
   const checkPending = addCheck.isPending || decide.isPending || q.isFetching;
   const checkDisabled = !hasCheckDetails || checkPending;
+  const renewal = k.applicationType === 'kyc_renewal';
 
   return (
-    <Page title={`Identity review: ${k.displayName ?? 'Unnamed applicant'}`}>
+    <Page title={`${renewal ? 'Identity renewal' : 'Identity review'}: ${k.displayName ?? 'Unnamed applicant'}`}>
       <p className="muted">
         Application revision {k.revision}. Every view and document download is recorded in the audit log.
       </p>
+      {renewal && (
+        <p className="muted">
+          Approving replaces the identity details on record. Rejecting or returning leaves the current approval as it is.
+        </p>
+      )}
       <div className="grid-2">
         <Card title="Submitted details">
           <dl className="details">
@@ -97,6 +104,8 @@ export function KycReviewPage() {
               ['Source of funds', snapshotText(k.submission.sourceOfFunds) ?? '—'],
               ['ID type', idTypes[snapshotText(k.submission.idType) ?? ''] ?? humanize(snapshotText(k.submission.idType))],
               ['ID number', snapshotText(k.submission.idNumber) ?? '—'],
+              ['ID valid until', snapshotText(k.submission.idExpiryDate) ?? '—'],
+              ...(renewal ? [['Current approved ID valid until', k.previousExpiryDate ?? 'Not recorded']] : []),
               ['Declaration accepted', k.submission.acknowledged === true ? 'Yes' : 'No'],
             ].map(([label, value]) => (
               <div key={label} className="details-row">
@@ -229,6 +238,7 @@ export function KycReviewPage() {
           draftKey={`kyc:${id}`}
           pending={decide.isPending || addCheck.isPending || q.isFetching}
           error={decide.error ?? undefined}
+          rejectNote={renewal ? 'This renewal is closed. The applicant can send a new one. To ask for changes to this one, choose Return for changes instead.' : undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}
         />
       </Card>

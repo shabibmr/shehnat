@@ -165,6 +165,8 @@ export function reviewPath(r: Pick<ApprovalRequest, 'id' | 'subject_type'>): str
   switch (r.subject_type) {
     case 'identity_kyc':
       return `/kyc/${r.id}`;
+    case 'kyc_renewal':
+      return `/kyc-renewals/${r.id}`;
     case 'manager_registration':
       return `/deal-broker-registrations/${r.id}`;
     case 'listing_review':

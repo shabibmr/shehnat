@@ -1,7 +1,7 @@
 import {snapshotText,snapshotNumber} from '../lib/snapshot';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { api, type DealBrokerRegistration, type DecisionAction } from '../api/endpoints';
 import { useCountryName } from '../api/reference';
 import { Card, DecisionForm, Details, Empty, ErrorNote, Loading, Page } from '../components/ui';
@@ -41,6 +41,7 @@ export function ManagerReviewPage() {
   const [override, setOverride] = useState(false);
   const [tradingVerified, setTradingVerified] = useState(false);
   const [docError, setDocError] = useState<unknown>(null);
+  const [brokerId, setBrokerId] = useState<{ request: string; party: string } | null>(null);
   const limitCents = limit.trim() ? usdToCents(limit) : undefined;
 
   const canOverride = q.data?.canOverrideExposureLimit === true;
@@ -60,12 +61,24 @@ export function ManagerReviewPage() {
         ...(v.action === 'approve' ? { tradingVerified } : {}),
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await qc.invalidateQueries({ queryKey: ['approvals'] });
       clearDrafts(`dealbroker:${id}`);
-      navigate('/approvals');
+      // The owner gets the new broker's profile; this review is closed to everyone now.
+      if (result.partyId) setBrokerId({ request: id, party: result.partyId });
+      else navigate('/approvals');
     },
   });
+
+  if (brokerId?.request === id) return (
+    <Page title="Deal Broker approved">
+      <p role="status">The registration is approved and the Deal Broker can now list opportunities.</p>
+      <p>
+        <Link className="btn btn-primary" to={`/deal-brokers/${brokerId.party}/overview`}>Open broker profile</Link>{' '}
+        <Link className="btn btn-secondary" to="/approvals">Back to the review queue</Link>
+      </p>
+    </Page>
+  );
 
   if (q.isPending) return <Page title="Deal Broker registration"><Loading /></Page>;
   if (q.error) return <Page title="Deal Broker registration"><ErrorNote error={q.error} /></Page>;

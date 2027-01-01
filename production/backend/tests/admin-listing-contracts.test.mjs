@@ -16,7 +16,7 @@ test('listing response schemas preserve exact wire projections and raw evidence 
  const app=Fastify();fixtures.forEach(([key,value],i)=>app.get('/fixture/'+i,{schema:{response:schemas[key]}},async()=>value));
  const mime=['application/pdf','image/jpeg','image/png'];const bytes=Buffer.from([0,1,128,255,13,10]);
  mime.forEach((m,i)=>app.get('/bytes/'+i,{schema:{response:schemas.binary}},async(req,reply)=>reply.type(m).send(bytes)));
- const kyc={applicationId:id,revision:1,version:2,displayName:null,submission:{},documents:[],checks:[{id,notes:'Scoped note',created_at:date,check_type:'identity',result:'pass',status:'completed',reviewed_by:id,reviewed_at:date,expires_at:null}]};
+ const kyc={applicationId:id,applicationType:'identity_kyc',previousExpiryDate:null,revision:1,version:2,displayName:null,submission:{},documents:[],checks:[{id,notes:'Scoped note',created_at:date,check_type:'identity',result:'pass',status:'completed',reviewed_by:id,reviewed_at:date,expires_at:null}]};
  app.get('/kyc',{schema:{response:adminReviewResponses.kycDetail}},async()=>kyc);
  try{for(const [i,[key,value]] of fixtures.entries()){const r=await app.inject('/fixture/'+i);assert.equal(r.statusCode,200,key+' '+r.body);assert.deepEqual(r.json(),value,key)}
  for(const [i,m] of mime.entries()){const r=await app.inject('/bytes/'+i);assert.equal(r.statusCode,200);assert.equal(r.headers['content-type'],m);assert.deepEqual(r.rawPayload,bytes)}

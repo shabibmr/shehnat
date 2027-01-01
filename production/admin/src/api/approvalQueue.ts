@@ -6,6 +6,9 @@ type QueueQuery=NonNullable<QueueOperation['parameters']['query']>;
 export type QueueSubjectType=NonNullable<QueueQuery['type']>;
 import type {AssignmentFilter} from '../lib/reviewQueueFilter';
 export const queueSubjectTypes:QueueSubjectType[]=['identity_kyc','investor_registration','manager_registration','kyc_renewal','listing_review','treasury_funding'];
+// The Brokers menu shows the same queue limited to Deal Broker work.
+export const brokerQueueTypes:QueueSubjectType[]=['identity_kyc','manager_registration','kyc_renewal','listing_review'];
+export type QueueScope=NonNullable<QueueQuery['scope']>;
 export type QueueCursor=NonNullable<QueueResponse['nextCursor']>;
 const record=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -28,8 +31,9 @@ export function decodeApprovalQueuePage(v:unknown):QueueResponse{
  if(nextCursor){const last=items.at(-1);if(!last||last.id!==nextCursor.id||last.requested_at!==nextCursor.requestedAt)return invalid();}
  return {items,hasMore:v.hasMore,nextCursor};
 }
-export async function approvalQueuePage(type:string,assignment:AssignmentFilter,cursor:QueueCursor|null){
+export async function approvalQueuePage(type:string,assignment:AssignmentFilter,cursor:QueueCursor|null,scope?:QueueScope){
  const query=new URLSearchParams({assignment,limit:'100'});
+ if(scope)query.set('scope',scope);
  if(type)query.set('type',type);
  if(cursor){query.set('afterAt',cursor.requestedAt);query.set('afterId',cursor.id);}
  return decodeApprovalQueuePage(await request<unknown>('GET','/api/v1/staff/approval-queue?'+query));

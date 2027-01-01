@@ -123,6 +123,7 @@ export function DecisionForm({
   draftKey,
   approvalError,
   approvalReasonRequired = false,
+  rejectNote = 'Rejecting cannot be undone by the applicant. To ask for changes, choose Return for changes instead.',
 }: {
   onSubmit: (action: DecisionAction, reason: string | undefined) => void;
   pending: boolean;
@@ -132,6 +133,7 @@ export function DecisionForm({
   draftKey: string;
   approvalError?: string;
   approvalReasonRequired?: boolean;
+  rejectNote?: string;
 }) {
   const [action, setAction] = useState<DecisionAction | null>(null);
   const [reason, setReason] = useDraft(`${draftKey}:reason`);
@@ -160,8 +162,7 @@ export function DecisionForm({
       {action === 'return' && <p className="muted">The applicant can correct the submission and submit a new revision.</p>}
       {action === 'reject' && (
         <div className="status status-warning">
-          <span className="status-word">Final</span> Rejecting cannot be undone by the applicant. To ask for changes,
-          choose Return for changes instead.
+          <span className="status-word">Final</span> {rejectNote}
         </div>
       )}
       {extra}

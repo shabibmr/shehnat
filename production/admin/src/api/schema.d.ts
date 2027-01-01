@@ -9453,6 +9453,7 @@ export interface paths {
                     afterId?: string;
                     assignment?: "all" | "mine" | "unassigned" | "other";
                     limit?: string;
+                    scope?: "broker";
                     type?: "identity_kyc" | "investor_registration" | "manager_registration" | "kyc_renewal" | "listing_review" | "treasury_funding";
                 };
                 header?: never;
@@ -13147,6 +13148,8 @@ export interface paths {
                                 createdAt: string;
                                 displayName: string;
                                 email: string;
+                                idExpired: boolean;
+                                idExpiryDate: string | null;
                                 kycVerifiedAt: string | null;
                                 nationalityId: string | null;
                                 partyNumber: string;
@@ -15537,6 +15540,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             applicationId: string;
+                            /** @enum {string} */
+                            applicationType: "identity_kyc" | "kyc_renewal";
                             checks: ({
                                 check_type: string;
                                 created_at?: string | null;
@@ -15560,6 +15565,7 @@ export interface paths {
                             } & {
                                 [key: string]: unknown;
                             })[];
+                            previousExpiryDate: string | null;
                             revision: number;
                             submission: {
                                 [key: string]: unknown;
@@ -18833,6 +18839,7 @@ export interface paths {
                         "application/json": {
                             exposureLimitCents?: string | null;
                             managerActivated?: boolean;
+                            partyId?: string;
                             status: string;
                             version: number;
                         } & {

@@ -12,7 +12,7 @@ const id='01900000-0000-7000-8000-000000000001';
 
 const row:Broker={id,name:null,limit:'100000000',profileVersion:1,roleVersion:1,status:'suspended',partyNumber:'P-1',displayName:'Synthetic person',email:'broker@example.invalid',countryId:null,kycStatus:'expired',used:'4200',liveListings:3,approvedAt:null};
 const profile:BrokerProfile={partyId:id,profileVersion:1,roleVersion:1,roleStatus:'active',kycStatus:'approved',
- party:{partyNumber:'P-1',displayName:'Synthetic person',email:'broker@example.invalid',userStatus:'active',nationalityId:null,residenceCountryId:null,kycVerifiedAt:null,createdAt:'2026-12-01T00:00:00Z'},
+ party:{partyNumber:'P-1',displayName:'Synthetic person',email:'broker@example.invalid',userStatus:'active',nationalityId:null,residenceCountryId:null,kycVerifiedAt:null,createdAt:'2026-12-01T00:00:00Z',idExpiryDate:null,idExpired:false},
  trading:{name:'Synthetic trading',registrationCountryId:null,registrationNumber:null,activities:'Rice export',yearsOfExperience:6,previousShipmentCount:14,approvedAt:'2026-12-02T00:00:00Z'},
  exposure:{limitCents:'150000000',usedCents:'42000000',availableCents:'108000000'},listingCounts:{live:2},
  restrictions:[{type:'listing_block',reason:'Synthetic reason',effectiveFrom:'2026-12-03T00:00:00Z',effectiveTo:null}],
@@ -50,6 +50,11 @@ describe('Deal Broker profile',()=>{
  it('shows the header, tabs and overview',()=>{
   const html=render(`/deal-brokers/${id}/overview`,opened(profile));
   for(const text of ['Synthetic trading','P-1','Synthetic reason','Rice export','None (individual trader)','USD 420,000.00','USD 1,080,000.00',`href="/deal-brokers/${id}/documents"`,`href="/deal-brokers/${id}/bank"`,`href="/deal-brokers/${id}/history"`])expect(html).toContain(text);
+ });
+ it('warns that an expired ID blocks new listings',()=>{
+  expect(render(`/deal-brokers/${id}/overview`,opened(profile))).not.toContain('New listings are blocked');
+  const html=render(`/deal-brokers/${id}/overview`,opened({...profile,party:{...profile.party,idExpiryDate:'2026-12-31',idExpired:true}}));
+  expect(html).toContain('The approved ID expired on 2026-12-31. New listings are blocked until a renewal is approved.');
  });
  it('disables Suspend and lists why',()=>{
   const html=render(`/deal-brokers/${id}/overview`,opened(profile));

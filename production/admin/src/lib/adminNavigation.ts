@@ -44,7 +44,10 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
     {
       to: '/brokers',
       label: 'Brokers',
-      items: when(ownerRole, '/deal-brokers', 'Deal Brokers'),
+      items: [
+        ...when(ownerRole, '/deal-brokers', 'Deal Brokers'),
+        ...when(has('application.review'), '/brokers/approvals', 'Pending approvals'),
+      ],
     },
     {
       to: '/opportunities',

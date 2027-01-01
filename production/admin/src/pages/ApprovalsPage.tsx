@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type AssignmentFilter } from '../lib/reviewQueueFilter';
-import { approvalQueuePage, queueSubjectTypes, type QueueCursor } from '../api/approvalQueue';
+import { approvalQueuePage, brokerQueueTypes, queueSubjectTypes, type QueueCursor, type QueueScope } from '../api/approvalQueue';
 import { dateTime } from '../lib/format';
 import '../styles/review-queue.css';
 import { validReviewerSelection } from '../lib/reviewPolicy';
@@ -10,15 +10,15 @@ import { api, reviewPath, subjectLabel, type ApprovalRequest } from '../api/endp
 import { useMe } from '../auth/auth';
 import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 
-export function ApprovalsPage() {
+export function ApprovalsPage({scope}:{scope?:QueueScope}) {
   const me = useMe();
   const qc = useQueryClient();
   const [typeFilter, setTypeFilter] = useState('');
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('all');
   const [cursors, setCursors] = useState<(QueueCursor|null)[]>([null]);
   const cursor = cursors[cursors.length-1] ?? null;
-  const q = useQuery({queryKey:['approvals','page',me.id,typeFilter,assignmentFilter,cursor],
-    queryFn:()=>approvalQueuePage(typeFilter,assignmentFilter,cursor),retry:false});
+  const q = useQuery({queryKey:['approvals','page',me.id,typeFilter,assignmentFilter,cursor,...(scope?[scope]:[])],
+    queryFn:()=>approvalQueuePage(typeFilter,assignmentFilter,cursor,scope),retry:false});
   const visibleRows = q.data?.items ?? [];
   const [selection, setSelection] = useState<{id:string;version:number}|null>(null);
   const [reviewer,setReviewer] = useState('');
@@ -42,19 +42,19 @@ export function ApprovalsPage() {
 
   return (
     <Page
-      title="Review queue"
+      title={scope === 'broker' ? 'Pending broker approvals' : 'Review queue'}
       actions={
         <button type="button" className="btn btn-secondary" onClick={() => { resetPage(); void qc.invalidateQueries({queryKey:['approvals']}); }} disabled={busy}>
           {q.isFetching ? 'Refreshing…' : 'Refresh'}
         </button>
       }
     >
-      <p className="muted">Pending approvals you are eligible to review, oldest first. Assign one to yourself to open it.</p>
+      <p className="muted">{scope === 'broker' ? 'Pending Deal Broker approvals you are eligible to review: registrations, identity checks and renewals, and listings.' : 'Pending approvals you are eligible to review.'} Oldest first. Assign one to yourself to open it.</p>
       <section className="card review-queue-filters" aria-label="Review queue filters">
         <label className="field"><span className="label">Request type</span>
           <select value={typeFilter} onChange={e => { setTypeFilter(e.target.value); resetPage(); }}>
             <option value="">All types</option>
-            {queueSubjectTypes.map(type => <option key={type} value={type}>{subjectLabel(type)}</option>)}
+            {(scope === 'broker' ? brokerQueueTypes : queueSubjectTypes).map(type => <option key={type} value={type}>{subjectLabel(type)}</option>)}
           </select>
         </label>
         <label className="field"><span className="label">Assignment</span>

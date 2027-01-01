@@ -6,7 +6,7 @@ const identity={id:staff,email:'owner@example.invalid',displayName:'Synthetic ow
 const row={party_id:broker,trading_name:'Synthetic Trading',exposure_limit_cents:'150000000',profile_version:1,role_version:1,role_status:'active',
  party_number:'P-000123',display_name:'Synthetic Person',email:'broker@example.invalid',registration_country_id:null,kyc_status:'approved',exposure_used_cents:'42000000',live_listing_count:2,approved_at:'2026-12-02T00:00:00Z'};
 const profile={partyId:broker,profileVersion:1,roleVersion:1,roleStatus:'active',kycStatus:'approved',
- party:{partyNumber:'P-000123',displayName:'Synthetic Person',email:'broker@example.invalid',userStatus:'active',nationalityId:null,residenceCountryId:null,kycVerifiedAt:'2026-12-01T00:00:00Z',createdAt:'2026-11-01T00:00:00Z'},
+ party:{partyNumber:'P-000123',displayName:'Synthetic Person',email:'broker@example.invalid',userStatus:'active',nationalityId:null,residenceCountryId:null,kycVerifiedAt:'2026-12-01T00:00:00Z',createdAt:'2026-11-01T00:00:00Z',idExpiryDate:null,idExpired:false},
  trading:{name:'Synthetic Trading',registrationCountryId:null,registrationNumber:null,activities:'Rice export',yearsOfExperience:6,previousShipmentCount:14,approvedAt:'2026-12-02T00:00:00Z'},
  exposure:{limitCents:'150000000',usedCents:'42000000',availableCents:'108000000'},listingCounts:{live:2,completed:5},restrictions:[],
  actions:{canSuspend:true,suspendBlockers:[],canReactivate:false,reactivateBlockers:[]}};

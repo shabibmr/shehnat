@@ -84,6 +84,9 @@ export function App() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="kyc/:id" element={<KycReviewPage />} />
+          <Route path="kyc-renewals/:id" element={<KycReviewPage />} />
+          {/* The key keeps filters and pages apart from the general review queue. */}
+          <Route path="brokers/approvals" element={<ApprovalsPage key="broker" scope="broker" />} />
           <Route path="deal-broker-registrations/:id" element={<ManagerReviewPage />} />
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
