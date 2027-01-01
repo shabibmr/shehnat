@@ -8,6 +8,7 @@ final noticeLabels=<String,String>{
   'kyc.approved':InvestorStrings().identityCheckApproved,
   'kyc.rejected':InvestorStrings().identityCheckRejected,
   'kyc.returned':InvestorStrings().identityCheckReturned,
+  'kyc.renewal_due':InvestorStrings().idRenewalDue,
   'manager.submitted':InvestorStrings().managerApplicationSubmitted,
   'manager.approved':InvestorStrings().managerApplicationApproved,
   'manager.rejected':InvestorStrings().managerApplicationRejected,

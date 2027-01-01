@@ -36,10 +36,13 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
       to: '/investors',
       label: 'Investors',
       items: [
+        ...when(has('application.review') || has('treasury.manage'), '/investors/directory', 'Investor directory'),
+        ...when(has('application.review'), '/investors/renewals', 'KYC renewals'),
+        ...when(has('application.review'), '/investors/new', 'Create investor'),
+        ...when(has('treasury.manage'), '/investments', 'Add investment'),
         ...when(has('bank.verify'), '/bank-accounts', 'Bank accounts'),
         ...when(reopen && has('application.approve'), '/rejected-registrations', 'Rejected registrations'),
       ],
-      missing: ['Investor directory and profile: the staff API for them is not built yet. KYC is reviewed from the Review queue.'],
     },
     {
       to: '/brokers',

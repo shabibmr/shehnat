@@ -29,6 +29,16 @@ import { SectionPage } from './pages/SectionPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { MastersPage } from './pages/MastersPage';
 import { AccountingPage } from './pages/AccountingPage';
+import { InvestorCreatePage } from './pages/InvestorCreatePage';
+import { AddInvestmentPage } from './pages/AddInvestmentPage';
+import { InvestorInvestmentsPage } from './pages/InvestorInvestmentsPage';
+import { InvestorKycPage } from './pages/InvestorKycPage';
+import { InvestorReportsPage } from './pages/InvestorReportsPage';
+import { InvestorTransactionsPage } from './pages/InvestorTransactionsPage';
+import { InvestorPage } from './pages/InvestorPage';
+import { InvestorRenewalsPage } from './pages/InvestorRenewalsPage';
+import { InvestorsPage } from './pages/InvestorsPage';
+import { InvestorsDashboardPage } from './pages/InvestorsDashboardPage';
 import { ReportsPage } from './pages/ReportsPage';
 
 // A fresh cache for each mounted authorized session; never share prior staff data.
@@ -76,9 +86,19 @@ export function App() {
           <Route index element={<AdminLanding />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="masters" element={<MastersPage />} />
-          {['/investors','/brokers','/opportunities','/shipments-payouts','/treasury-desk','/users-access','/documents'].map(
+          {['/brokers','/opportunities','/shipments-payouts','/treasury-desk','/users-access','/documents'].map(
             (to) => <Route key={to} path={to} element={<SectionPage to={to} />} />,
           )}
+          <Route path="investors" element={<InvestorsDashboardPage />} />
+          <Route path="investors/directory" element={<InvestorsPage />} />
+          <Route path="investors/renewals" element={<InvestorRenewalsPage />} />
+          <Route path="investors/new" element={<InvestorCreatePage />} />
+          <Route path="investors/:id" element={<InvestorPage />} />
+          <Route path="investors/:id/kyc" element={<InvestorKycPage />} />
+          <Route path="investors/:id/investments" element={<InvestorInvestmentsPage />} />
+          <Route path="investors/:id/transactions" element={<InvestorTransactionsPage />} />
+          <Route path="investors/:id/reports" element={<InvestorReportsPage />} />
+          <Route path="investments" element={<AddInvestmentPage />} />
           <Route path="accounting" element={<AccountingPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />

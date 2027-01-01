@@ -164,6 +164,7 @@ export function subjectLabel(t: SubjectType): string {
 export function reviewPath(r: Pick<ApprovalRequest, 'id' | 'subject_type'>): string | null {
   switch (r.subject_type) {
     case 'identity_kyc':
+    case 'kyc_renewal':
       return `/kyc/${r.id}`;
     case 'manager_registration':
       return `/deal-broker-registrations/${r.id}`;

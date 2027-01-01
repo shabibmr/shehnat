@@ -138,6 +138,22 @@ const messages: Record<string, string> = {
   bank_country_restricted: 'Banking in this country is restricted.',
   invalid_bank_proof: 'The proof document is missing or no longer valid.',
   party_not_eligible: 'This party is not currently eligible for this action.',
+  id_expired: 'The investor’s ID has expired. They must renew KYC before investing.',
+  investment_restricted: 'This investor has a restriction that blocks investing.',
+  deal_not_open: 'This deal is not open for investment now.',
+  deal_terms_changed: 'The deal terms changed after this was recorded. Reject it and get a new consent.',
+  own_deal: 'A Deal Broker cannot invest in their own deal as an investor.',
+  amount_outside_limits: 'The amount is below the minimum or above what is left in the deal.',
+  wallet_too_low: 'The Wallet does not hold this amount.',
+  invalid_investment_consent: 'The consent file was not accepted or is already used. Attach it again.',
+  consent_confirmation_required: 'Confirm that you checked the signed consent.',
+  email_in_use: 'An account with this email already exists. Look for it in the Investor directory.',
+  kyc_preparation_closed: 'KYC cannot be prepared for this investor right now. Reload to see why.',
+  kyc_eligibility_failed: 'These details are not eligible: check the age (18 or over) and the countries.',
+  document_storage_unavailable: 'Document storage is not available. The file was not saved.',
+  unsafe_document: 'The virus scan refused this file. It was not saved.',
+  scanner_unavailable: 'The virus scanner is not available. The file was not saved.',
+  file_signature_mismatch: 'The file content does not match its type. Choose a real PDF, JPEG or PNG.',
   session_changed: 'Your staff session changed. Reload and try again.',
   staff_management_blocked: 'This staff change is blocked. Resolve pending assignments or role requirements first.',
   broker_lifecycle_blocked: 'This Deal Broker change is blocked by current commitments or eligibility requirements.',
@@ -145,6 +161,9 @@ const messages: Record<string, string> = {
   rate_limited: 'Too many requests. Wait a minute and try again.',
   internal_error: 'Something went wrong on the server.',
 };
+
+/** The message for a code the server returned inside a normal answer, such as why an action is blocked. */
+export const codeMessage = (code: string): string => (Object.hasOwn(messages, code) ? messages[code]! : 'The server refused this.');
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) {

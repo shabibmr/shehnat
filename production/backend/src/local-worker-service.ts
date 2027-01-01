@@ -11,7 +11,7 @@ export function dispatchLocalEvent(pool:Pick<Pool,'query'>,signal?:AbortSignal):
 /** Explicit service entry function; caller provisions an isolated restricted pool. No automatic launch. */
 export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSignal,report:(status:string)=>void,observeQueue?:(sample:QueueHealth)=>void,maxFailedCycles?:number){
  if(maxFailedCycles!==undefined&&(!Number.isInteger(maxFailedCycles)||maxFailedCycles<1||maxFailedCycles>100))throw Error('invalid worker supervision budget');
- let nextQueueSample=0,failedCycles=0;
+ let nextQueueSample=0,nextReminders=0,failedCycles=0;
  while(!signal.aborted){
   let delay=0,discard=false,failed=false;
   let client:PoolClient;
@@ -46,6 +46,9 @@ export async function runLocalWorker(pool:Pick<Pool,'connect'>,signal:AbortSigna
     stage='financial';const financial=await dispatchFinancialNotice(client,signal);report('financial_'+financial);
     if(signal.aborted)break;
     stage='domain';const domain=await dispatchDomainNotice(client,signal);report('domain_'+domain);
+    if(signal.aborted)break;
+    // Hourly is enough: each reminder is sent once per ID date.
+    if(performance.now()>=nextReminders){await client.query('SELECT public.kyc_send_renewal_reminders()');nextReminders=performance.now()+3600000}
     failed=[registration,local,financial,domain].some(s=>s==='failed'||s==='lease_lost');
     if(failed)delay=2000;
     else if(!delivered&&registration==='idle'&&local==='idle'&&financial==='idle'&&domain==='idle')delay=1000;

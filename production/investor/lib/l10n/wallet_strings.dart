@@ -304,6 +304,7 @@ mixin WalletStrings {
   String get identityCheckApproved => 'Identity check approved';
   String get identityCheckRejected => 'Identity check rejected';
   String get identityCheckReturned => 'Identity check returned';
+  String get idRenewalDue => 'Your ID expires soon. Renew it';
   String get managerApplicationSubmitted => 'Manager application submitted';
   String get managerApplicationApproved => 'Manager application approved';
   String get managerApplicationRejected => 'Manager application rejected';

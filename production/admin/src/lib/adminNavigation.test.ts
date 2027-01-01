@@ -15,12 +15,12 @@ describe('Admin app structure', () => {
   });
   it('does not advertise screens for permissions a staff member lacks', () => {
     expect(screens()).toEqual([]);
-    expect(screens({permissions: ['application.review']})).toEqual(['/approvals']);
+    expect(screens({permissions: ['application.review']})).toEqual(['/approvals', '/investors/directory', '/investors/renewals','/investors/new']);
     expect(screens({permissions: ['listing.review']})).toEqual(['/listings']);
   });
   it('offers bank accounts only with the bank permission', () => {
     expect(screens({permissions: ['bank.verify']})).toEqual(['/bank-accounts']);
-    expect(screens({permissions: ['treasury.manage']})).toEqual(['/treasury', '/manual-topups']);
+    expect(screens({permissions: ['treasury.manage']})).toEqual(['/investors/directory', '/investments', '/treasury', '/manual-topups']);
   });
   it('requires both the server owner flag and endpoint permission for owner links', () => {
     expect(screens({permissions: ['application.approve', 'settings.manage']})).toEqual(['/settings']);
