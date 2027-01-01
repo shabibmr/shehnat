@@ -218,6 +218,15 @@
     var mode = document.getElementById("mode");
     var bar = document.getElementById("actionbar");
     var u = Store.user();
+    var shell = document.querySelector(".shell");
+    var staff = !!u && ["owner", "reviewer", "ops", "finance"].indexOf(u.role) !== -1 && !!def && def.auth !== "public";
+    if (shell) {
+      shell.classList.toggle("staff-layout", staff);
+      shell.classList.remove("staff-rail");
+      if (staff) shell.dataset.staffScreen = def.id;
+      else delete shell.dataset.staffScreen;
+    }
+    document.body.classList.toggle("staff-layout", staff);
     if (!def || def.chrome === "none") {
       mast.hidden = true; mode.hidden = true; bar.hidden = true; return;
     }
@@ -228,7 +237,6 @@
     var mid = title ? "<h1 class=\"mast-title\">" + esc(title) + "</h1>" : "<span></span>";
     mast.innerHTML = backBtn + mid + search;
     var task = typeof def.task === "function" ? def.task(params) : def.task;
-    var shell = document.querySelector(".shell");
     if (task) {
       mode.hidden = true;
       bar.hidden = false;
@@ -240,7 +248,6 @@
     } else {
       bar.hidden = true; mode.hidden = false;
       mode.innerHTML = nav(u, def.section);
-      var staff = ["owner", "reviewer", "ops", "finance"].indexOf(u.role) !== -1;
       if (shell) shell.classList.toggle("staff-rail", staff);
     }
   }
