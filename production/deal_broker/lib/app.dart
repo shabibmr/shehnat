@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWid
 import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import 'core/ui/broker_ledger.dart';
 import 'features/access/domain/access_repository.dart';
 import 'features/access/data/broker_access_repository.dart';
 import 'features/onboarding/domain/registration.dart';
@@ -395,18 +396,31 @@ class _ApprovedProfilePageState extends State<_ApprovedProfilePage> {
       body:loading?const Center(child:CircularProgressIndicator()):value==null?
         Center(child:Text(_label(context,'Approved profile unavailable','الملف المعتمد غير متاح'))):
         ListView(padding:const EdgeInsets.all(24),children:[
-          Text(value['trading_name'] as String),
-          Text(_label(context,'Role: active','الدور: نشط')),
-          if(value['registration_number'] is String)Text(_label(context,'Registration number: ${value['registration_number']}','رقم التسجيل: ${value['registration_number']}')),
-          if(value['trading_activities'] is String)Text(_label(context,'Activities: ${value['trading_activities']}','الأنشطة: ${value['trading_activities']}')),
-          if(value['years_of_experience'] is int)Text(_label(context,'Years of experience: ${value['years_of_experience']}','سنوات الخبرة: ${value['years_of_experience']}')),
-          if(value['previous_shipment_count'] is int)Text(_label(context,'Previous shipments: ${value['previous_shipment_count']}','الشحنات السابقة: ${value['previous_shipment_count']}')),
-          if(value['version'] is int)Text(_label(context,'Profile version: ${value['version']}','نسخة الملف: ${value['version']}')),
-          if(approvedExposureUsd(value['exposure_limit']) case final String amount)
-            Text(_label(context,'Approved exposure limit: $amount','حد التعرض المعتمد: $amount'))
-          else Text(_label(context,'Approved exposure limit unavailable','حد التعرض المعتمد غير متاح')),
-          Text(_label(context,'Used and available exposure unavailable','التعرض المستخدم والمتاح غير متاح')),
-          Text(_label(context,'Profile amendments require an authorized workflow.','تعديل الملف يتطلب إجراء معتمداً.')),
+          BrokerHeroCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(_label(context,'Listing capacity model (ADR 0026)','نموذج سعة الصفقات (ADR 0026)'),
+              style:Theme.of(context).textTheme.labelSmall?.copyWith(color:BrokerLedgerColors.goldOnBrand)),
+            const SizedBox(height:6),
+            Text(value['trading_name'] as String,
+              style:Theme.of(context).textTheme.headlineSmall?.copyWith(color:Colors.white,fontWeight:FontWeight.w700)),
+            const SizedBox(height:6),
+            Text(_label(context,'Role: active','الدور: نشط'),
+              style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:Colors.white.withValues(alpha:0.85))),
+          ])),
+          const SizedBox(height:ShehnatSpace.space2),
+          ShehnatPanel(title:_label(context,'Trading profile','الملف التجاري'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            if(value['registration_number'] is String)BrokerKvRow(label:_label(context,'Registration number','رقم التسجيل'),value:value['registration_number'] as String),
+            if(value['trading_activities'] is String)BrokerKvRow(label:_label(context,'Activities','الأنشطة'),value:value['trading_activities'] as String),
+            if(value['years_of_experience'] is int)BrokerKvRow(label:_label(context,'Years of experience','سنوات الخبرة'),value:'${value['years_of_experience']}'),
+            if(value['previous_shipment_count'] is int)BrokerKvRow(label:_label(context,'Previous shipments','الشحنات السابقة'),value:'${value['previous_shipment_count']}'),
+            if(value['version'] is int)BrokerKvRow(label:_label(context,'Profile version','نسخة الملف'),value:'v${value['version']}'),
+            if(approvedExposureUsd(value['exposure_limit']) case final String amount)
+              BrokerKvRow(label:_label(context,'Approved exposure limit','حد التعرض المعتمد'),value:amount,showDivider:false)
+            else BrokerKvRow(label:_label(context,'Approved exposure limit','حد التعرض المعتمد'),value:_label(context,'Unavailable','غير متاح'),showDivider:false),
+          ])),
+          const SizedBox(height:ShehnatSpace.space2),
+          ShehnatCallout(message:_label(context,'Used and available exposure unavailable','التعرض المستخدم والمتاح غير متاح')),
+          const SizedBox(height:ShehnatSpace.space1),
+          ShehnatCallout(message:_label(context,'Profile amendments require an authorized workflow.','تعديل الملف يتطلب إجراء معتمداً.')),
         ]),
     );
   }
