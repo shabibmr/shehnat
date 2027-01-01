@@ -8,8 +8,13 @@ mixin AccountStrings {
       'Unable to load more receipts. Retry or refresh.';
   String get consentHistoryLoadMore => 'Load more acceptance receipts';
   String get consentHistoryRefresh => 'Refresh consent history';
-  String consentReceiptTitle(String code, String revision) =>
-      '$code — revision $revision';
+  String consentReceiptTitle(String code, String revision) => switch (code) {
+    'terms_of_service' || 'terms' => 'Terms of Service',
+    'privacy_notice' || 'privacy_policy' || 'privacy' => 'Privacy Policy',
+    'investor_terms' => 'Investor Terms',
+    'risk_disclosure' => 'Risk Disclosure',
+    _ => code.split('_').map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1)).join(' '),
+  };
   String consentAccepted(String instant) => 'Accepted $instant';
   String get reviewCommentsTitle => 'Review comments';
   String get reviewCommentsFailed => 'Unable to load review comments.';
@@ -21,6 +26,20 @@ mixin AccountStrings {
   String get reviewCommentsHide => 'Hide review comments';
   String get commentAuthorYou => 'You';
   String get commentAuthorTeam => 'Review team';
+  String get reminderIdExpiresInMonth => 'Your ID expires in 30 days';
+  String get reminderIdExpiresInWeek => 'Your ID expires in 7 days';
+  String get reminderFundingDateNear =>
+      'A deal you invested in reaches its funding date soon';
+  String get notificationPromptText =>
+      'Get updates about your investments and money.';
+  String get notificationPromptAllow => 'Allow';
+  String get notificationPromptLater => 'Not now';
+  String get notificationSettingsTitle => 'Notifications';
+  String get notificationGroupIdentity => 'Identity';
+  String get notificationGroupInvestments => 'Investments';
+  String get notificationGroupShipments => 'Shipments';
+  String get notificationGroupMoney => 'Money';
+  String get notificationSystemSettings => 'Device settings';
   String get demoMode => 'Demo Mode';
   String get demoModeDescription => 'Practice with virtual money';
   String get resetDemo => 'Reset demo';
@@ -31,7 +50,7 @@ mixin AccountStrings {
   String get requiredLegalDocumentsAreUnavailable =>
       'Legal documents are unavailable, so you cannot submit yet.';
   String get refreshLegalDocuments => 'Refresh legal documents';
-  String get selectAPdfJpegOr => 'Select a PDF, JPEG or PNG file up to 5 MiB.';
+  String get selectAPdfJpegOr => 'Select a PDF, JPEG or PNG file up to 5 MB.';
   String get applicationSubmittedAwaitTheReview =>
       'Application submitted. Await the review decision.';
   String get submissionIsNotApprovalRefresh =>
@@ -49,13 +68,11 @@ mixin AccountStrings {
   String get noIdentityApplicationHasBeen =>
       'No identity application has been submitted.';
   String get legalDocuments => 'Legal documents';
-  String revisionLabel(String value) => 'Revision $value';
   String nationality(String value) => 'Nationality: $value';
   String countryOfResidence(String value) => 'Country of residence: $value';
   String identityDocument(String value) => 'Identity document: $value';
   String get reviewYourApplication => 'Review your application';
   String get personalDetails => 'Personal details';
-  String revisionWithStatus(String p1, String p2) => 'Revision $p1 · $p2';
   String statusLabel(String p1) => 'Status: $p1';
   String get startIdentityVerification => 'Start identity verification';
   String get nationalityLabel => 'Nationality';
@@ -64,16 +81,29 @@ mixin AccountStrings {
   String scanned(String p1, String p2) => '$p1: $p2 — scanned';
   String reuse(String p1) => 'Reuse $p1';
   String upload(String p1) => 'Upload $p1';
-  String iAcceptRevision(String p1, String p2) => 'I accept $p1, revision $p2';
+  String iAcceptRevision(String p1, String p2) => 'I accept $p1';
   String get reviewIdentityVerification => 'Review identity verification';
-  String revisionAccepted(String p1, String p2) =>
-      '$p1 — revision $p2 accepted';
+  String revisionAccepted(String p1, String p2) => '$p1 — accepted';
   String get editApplication => 'Edit application';
   String get submitIdentityVerification => 'Submit identity verification';
   String get refreshVerificationStatus => 'Refresh verification status';
   String get displayName => 'Display name';
-  String get saveDisplayName => 'Save display name';
-  String get refreshPersonalDetails => 'Refresh personal details';
+  String get editDisplayName => 'Edit display name';
+  String get cancel => 'Cancel';
+  String get save => 'Save';
+  String get sectionIdentity => 'Identity';
+  String get sectionContactAndAddress => 'Contact and address';
+  String get sectionFinancialBackground => 'Financial background';
+  String get sectionAccountInfo => 'Account info';
+  String get accountStatus => 'Account status';
+  String get preferredLanguage => 'Preferred language';
+  String get accountType => 'Account type';
+  String get equityAccess => 'Equity access';
+  String get eligible => 'Eligible';
+  String get notEligible => 'Not eligible';
+  String get readOnly => 'Read-only';
+  String get displayNameEditHint => 'Press Done or Save to update.';
+  String get aboutVerifiedDetails => 'About verified details';
   String get enterADisplayNameOf =>
       'Enter a display name of 1 to 200 characters.';
   String get displayNameUpdated => 'Display name updated.';
@@ -103,7 +133,7 @@ mixin AccountStrings {
   String get kycDocumentInventoryScope => 'Your uploaded documents.';
   String get kycFilterDocuments => 'Filter by document type';
   String get welcomeRisk =>
-      'Investment returns are uncertain. Some or all contributed capital may be lost.';
+      'Investment returns are uncertain. Some or all invested capital may be lost.';
   String get authWorking => 'Session check in progress.';
   String get authUnavailable =>
       'Sign-in is not available right now. Contact support.';
@@ -146,11 +176,9 @@ mixin AccountStrings {
   String identityVerification(String p1) => 'Identity verification: $p1';
   String get setUpVerifiedBankAccounts => 'Set up verified bank accounts';
   String get refreshStatus => 'Refresh status';
-  String get refreshVerification => 'Refresh verification';
   String get bankAccounts => 'Bank accounts';
   String get kycDocuments => 'KYC documents';
   String get kycStatus => 'KYC status';
-  String get equityDashboard => 'Equity dashboard';
   String get signOut => 'Sign out';
   String get notSubmitted => 'Not submitted';
   String get draft => 'Draft';
@@ -178,7 +206,7 @@ mixin AccountStrings {
   String get accountRestrictedBody =>
       'Your account is restricted, so verification cannot be changed here. Contact support.';
   String get resubmissionIsUnavailableContactSupport =>
-      'Resubmission is unavailable. Contact support for exceptional owner reopening.';
+      'Your application cannot be resubmitted here. Please contact support for help.';
   String get identityVerificationCompleted =>
       'Identity verification completed.';
   String get noSubmissionActionIsAvailable =>
@@ -193,9 +221,9 @@ mixin AccountStrings {
   String get lastName => 'Last name';
   String get dateOfBirth => 'Date of birth';
   String get idExpiryDate => 'ID expiry date';
-  String get idExpiryDateYyyyMm => 'ID expiry date (YYYY-MM-DD)';
+  String get idExpiryDateDdMm => 'ID expiry date (DD-MM-YYYY)';
   String get enterTheIdExpiryDate =>
-      'Enter the ID expiry date as YYYY-MM-DD.';
+      'Enter the ID expiry date as DD-MM-YYYY.';
   String get thisIdHasExpired =>
       'This ID has expired. Use an ID that is still valid.';
   String get mobileNumber => 'Mobile number';
@@ -227,7 +255,7 @@ mixin AccountStrings {
       'Acceptance is recorded only when your complete identity verification application is submitted.';
   String get selectAnIdentityDocumentType =>
       'Select an identity document type.';
-  String get dateOfBirthYyyyMm => 'Date of birth (YYYY-MM-DD)';
+  String get dateOfBirthDdMm => 'Date of birth (DD-MM-YYYY)';
   String get mobileNumberCountryCode => 'Mobile number (+country code)';
   String get addressLineOptional => 'Address line 2 (optional)';
   String get regionOptional => 'Region (optional)';
@@ -342,13 +370,6 @@ mixin AccountStrings {
   String get kycStepWaiting => 'Complete the steps above first';
   String kycNextStep(String step) => 'Next: $step';
 
-  String get accountVerification => 'Identity and verification';
-  String get accountMoney => 'Payout details';
-  String get accountDocuments => 'Documents and legal';
-  String get accountMessages => 'Messages';
-  String get accountShareholder => 'Shareholder';
-  String get accountActivity => 'Recent activity';
-  String get accountSession => 'Session';
 
   String get uploadedDocuments => 'Uploaded documents';
   String get uploadedDocumentsScope =>
@@ -363,4 +384,43 @@ mixin AccountStrings {
   String get investmentAgreements => 'Investment agreements';
   String get investmentAgreementsMissing =>
       'Separate agreement files are not available in the app yet. The terms you accepted are listed under recorded acceptance receipts.';
+  String get settingsAppearance => 'Appearance';
+  String get settingsThemeMode => 'Theme';
+  String get settingsThemeLight => 'Light';
+  String get settingsThemeDark => 'Dark';
+  String get settingsPrivacy => 'Privacy';
+  String get settingsHideBalanceByDefault => 'Hide balance by default';
+  String get settingsHideBalanceDescription =>
+      'Mask wallet and Home balances when you open the app.';
+  String get accountReportsSection => 'Reports and statements';
+  String get accountStatement => 'Account Statement';
+  String get periodFrom => 'From';
+  String get periodTo => 'To';
+  String get statementDate => 'Date';
+  String get statementDescription => 'Description';
+  String get statementShipment => 'Shipment';
+  String get statementProfitLoss => 'Profit / Loss';
+  String get statementReceived => 'Received';
+  String get totalAdded => 'Total Added';
+  String get totalGains => 'Total Gains';
+  String profitAndLossPeriod(String from, String to) => '$from to $to';
+  String get lessCapitalInvested => 'Less capital invested';
+  String get returnOnCapital => 'Return on capital';
+  String get byMonth => 'By month';
+  String get totalLosses => 'Total Losses';
+  String get totalProfit => 'Total Profit';
+  String get totalReceived => 'Total Received';
+  String get statementResult => 'Gain / Loss';
+  String get totalWithdrawn => 'Total Withdrawn';
+  String get myTrades => 'My Trades';
+  String get gainsAndLossesReport => 'Gains & Losses Report';
+  String get profitAndLossStatement => 'Profit & Loss Account Statement';
+  String get allocationCountLabel => 'Posted settlements';
+  String get netProfitOrLossLabel => 'Net profit or loss';
+  String get noTradesRecorded => 'No trades recorded yet.';
+  String get openPostedBreakdown => 'View Gains & Losses Report';
+  String get openProfitAndLossStatement => 'View Profit & Loss Statement';
+  String get reportNoMatchingRows => 'No settlements in this period.';
+  String get reportExportUnavailable =>
+      'Date-filtered and CSV/PDF exports are available for Account statement only.';
 }

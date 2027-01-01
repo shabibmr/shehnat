@@ -263,7 +263,7 @@ void main(){
   final list=find.descendant(of:find.byKey(const Key('screen-REG-04')),matching:find.byType(ListView));
   for(final (section,title) in [
     (KycSection.personal,'Identity and contact information'),(KycSection.financial,'Financial background'),
-    (KycSection.evidence,'Identity evidence'),(KycSection.legal,'Current legal revisions'),
+    (KycSection.evidence,'Identity evidence'),(KycSection.legal,'Legal agreements'),
   ]){
     final row=find.byKey(ValueKey('kyc-step-${section.name}'));
     await tester.scrollUntilVisible(row,-300,scrollable:find.descendant(of:list,matching:find.byType(Scrollable)).first);

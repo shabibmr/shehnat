@@ -13,7 +13,6 @@ import 'package:shehnat_investor/features/discovery/presentation/bloc/discovery_
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
     show
-        BlocBuilder,
         BlocConsumer,
         BlocProvider,
         ReadContext,
@@ -34,8 +33,8 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 import 'data.dart' show PortfolioData;
 import 'journey_page.dart';
 
-class ShipmentsPage extends StatelessWidget {
-  const ShipmentsPage({super.key});
+class OpportunitiesPage extends StatelessWidget {
+  const OpportunitiesPage({super.key});
   @override
   Widget build(BuildContext c) {
     final authBloc = c.watch<AuthBloc>();
@@ -70,6 +69,9 @@ class ShipmentsPage extends StatelessWidget {
   }
 }
 
+/// Ascending orders for Explore; [newest] keeps the server's order.
+enum _Sort { newest, cycle }
+
 class _DiscoveryView extends StatefulWidget {
   const _DiscoveryView();
   @override
@@ -79,6 +81,7 @@ class _DiscoveryView extends StatefulWidget {
 class _DiscoveryViewState extends State<_DiscoveryView> {
   final _search = TextEditingController();
   bool _showFilters = false;
+  _Sort _sort = _Sort.newest;
   late final ReadBloc<PortfolioData> _portfolio;
 
   // Explore hides what the investor already holds, so it needs every page of
@@ -114,10 +117,23 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
         builder: (c, holdings) => _explore(c, holdings),
       );
 
+  // A sort is only right over every page, not only the loaded ones.
+  void _readAllListings(DiscoveryState state) {
+    if (_sort != _Sort.newest &&
+        !state.loading &&
+        !state.loadingMore &&
+        !state.pageFailed &&
+        !state.refreshFailed &&
+        (state.data?.hasMore ?? false)) {
+      context.read<DiscoveryBloc>().add(const DiscoveryMoreRequested());
+    }
+  }
+
   Widget _explore(
     BuildContext c,
     ReadState<PortfolioData> holdings,
-  ) => BlocBuilder<DiscoveryBloc, DiscoveryState>(
+  ) => BlocConsumer<DiscoveryBloc, DiscoveryState>(
+    listener: (_, state) => _readAllListings(state),
     builder: (c, state) {
       final bloc = c.read<DiscoveryBloc>();
       final data = state.data;
@@ -138,6 +154,9 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
           for (final item in data.listings)
             if (!held.contains(item.id.toLowerCase())) item,
       ];
+      if (_sort == _Sort.cycle) {
+        listings.sort((a, b) => a.cycleDays.compareTo(b.cycleDays));
+      }
       void change({
         String? query,
         String? category,
@@ -187,11 +206,37 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
       return JourneyPage(
         id: 'SHP-01',
         title: InvestorStrings.of(context).navExplore,
+        pullToRefresh: true,
         refresh: () {
           bloc.add(const DiscoveryRefreshRequested());
           _portfolio.add(const ReadRequested(silent: true));
         },
         actions: [
+          if (options != null)
+            PopupMenuButton<_Sort>(
+              key: const Key('discovery-sort'),
+              tooltip: InvestorStrings.of(context).sortOpportunities,
+              icon: const Icon(Icons.sort),
+              initialValue: _sort,
+              onSelected: (sort) {
+                setState(() => _sort = sort);
+                _readAllListings(bloc.state);
+              },
+              itemBuilder: (context) {
+                final copy = InvestorStrings.of(context);
+                return [
+                  for (final (value, label) in [
+                    (_Sort.newest, copy.sortNewest),
+                    (_Sort.cycle, copy.sortByCycle),
+                  ])
+                    CheckedPopupMenuItem(
+                      value: value,
+                      checked: value == _sort,
+                      child: Text(label),
+                    ),
+                ];
+              },
+            ),
           if (options != null)
             IconButton(
               key: const Key('discovery-filters'),
@@ -294,15 +339,6 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
               ),
             ],
             if (data != null && !checking) ...[
-              Text(
-                InvestorStrings.of(context)
-                    .opportunitiesShown('${listings.length}'),
-              ),
-              if (data.hasMore)
-                Text(
-                  InvestorStrings.of(context)
-                      .moreMatchingOpportunitiesAreAvailable,
-                ),
               if (listings.isEmpty)
                 ShehnatEmptyState(
                   illustration: ShehnatArt.shipment,
@@ -333,10 +369,14 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
                             listingId: item.id,
                             child: OpportunityCard(
                               item,
-                              quantities: CardQuantities([
-                                for (final card in listings)
-                                  (listingId: card.id, versionId: null),
-                              ], index),
+                              quantities: CardQuantities(
+                                [
+                                  for (final card in listings)
+                                    (listingId: card.id, versionId: null),
+                                ],
+                                index,
+                                hideEmpty: true,
+                              ),
                               categoryName:
                                   data.options.categories[item.categoryId],
                               origin:

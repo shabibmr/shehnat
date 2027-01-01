@@ -15,5 +15,6 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_s
 part 'widget_parts/investor_loading.dart';
 part 'widget_parts/investor_notice.dart';
 part 'widget_parts/investor_read_view.dart';
+part 'widget_parts/quiet_loading.dart';
 
 

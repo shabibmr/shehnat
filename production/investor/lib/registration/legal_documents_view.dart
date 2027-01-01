@@ -47,7 +47,7 @@ class _LegalContent extends StatelessWidget {
                     // Without its own key it reads the page's saved scroll offset.
                     key: PageStorageKey('legal-${doc.id}'),
                     title: Text(doc.title),
-                    subtitle: Text(InvestorStrings.of(context).revisionWithStatus('${doc.revision}', doc.accepted ? InvestorStrings.of(context).infoAccepted : InvestorStrings.of(context).infoNotYetAccepted)),
+                    subtitle: Text(doc.accepted ? InvestorStrings.of(context).infoAccepted : InvestorStrings.of(context).infoNotYetAccepted),
                     children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(doc.body, key: PageStorageKey('legal-text-${doc.id}')))],
                   ))),
                 Text(value.accepted ? InvestorStrings.of(context).currentVersionsAcceptedOnThe :

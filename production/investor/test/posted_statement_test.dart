@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/features/portfolio/presentation/posted_allocation_figures.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
@@ -6,7 +8,6 @@ import 'package:shehnat_investor/participation/data.dart';
 import 'package:shehnat_investor/theme/shehnat_theme.dart';
 
 import 'participation_fixtures.dart';
-import 'information_assertions.dart';
 
 String _token(String digit) => List.filled(64, digit).join();
 
@@ -165,12 +166,11 @@ void main() {
         ),
       ),
     );
-    expectMetric(tester, 'Posted capital', r'$50.00', count: 1);
-    expectMetric(tester, 'Posted profit / loss', r'-$1.01', count: 1);
-    expectMetric(tester, 'Recorded payout', r'$48.99', count: 2);
-    expectMetric(tester, 'Profit / loss', r'-$1.01', count: 1);
-    expect(find.text('Posted settlement'), findsOneWidget);
-    expectMetric(tester, 'Capital', r'$50.00', count: 1);
+    // The total and the one row.
+    expect(find.text(r'Capital $50.00 · Loss $1.01'), findsNWidgets(2));
+    expect(find.text(r'$48.99'), findsNWidgets(2));
+    expect(find.text('10-12-2026'), findsOneWidget);
+    expect(find.byType(PostedAllocationFigures), findsOneWidget);
 
     await tester.pumpWidget(
       _wrap(
@@ -187,20 +187,18 @@ void main() {
       ),
       findsOneWidget,
     );
-    expectMetric(tester, 'Posted capital', r'$50.00', count: 1);
-    expectMetric(tester, 'Recorded payout', r'$48.99', count: 1);
-    expect(find.text('Profit / loss'), findsNothing);
-    expect(find.text('Posted settlement'), findsNothing);
-    expect(find.text('Capital'), findsNothing);
+    expect(find.text(r'Capital $50.00 · Loss $1.01'), findsOneWidget);
+    expect(find.text(r'$48.99'), findsOneWidget);
+    expect(find.byType(PostedAllocationFigures), findsNothing);
   });
 
   testWidgets('authoritative allocations survive an empty legacy page',(tester)async{
     await tester.pumpWidget(_wrap(PostedSettlementView(
       summary:_summary(),returns:_page(digit:null,items:[]),showHistory:true)));
     expect(find.text('No posted settlements'),findsNothing);
-    expectMetric(tester,'Posted capital',r'$50.00',count:1);
-    expectMetric(tester,'Recorded payout',r'$48.99',count:1);
-    expect(find.text('Posted settlement'),findsNothing);
+    expect(find.text(r'Capital $50.00 · Loss $1.01'), findsOneWidget);
+    expect(find.text(r'$48.99'), findsOneWidget);
+    expect(find.byType(PostedAllocationFigures), findsNothing);
     expect(tester.takeException(),isNull);
   });
 
@@ -213,17 +211,35 @@ void main() {
       profit: '0',
       payout: '0',
     );
+    Widget view({required bool showEmpty}) => _wrap(
+      PostedSettlementView(
+        summary: summary,
+        returns: _page(items: const <Map<String, dynamic>>[]),
+        showHistory: true,
+        showEmpty: showEmpty,
+      ),
+    );
+    // Nothing to show takes no space, except on the screen opened for it.
+    await tester.pumpWidget(view(showEmpty: false));
+    expect(find.byType(Text), findsNothing);
+    await tester.pumpWidget(view(showEmpty: true));
+    expect(find.text('No posted settlements'), findsOneWidget);
+    expect(find.textContaining('\$0.00'), findsNothing);
+  });
+
+  testWidgets('a result with no profit or loss names only the capital', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _wrap(
-        PostedSettlementView(
-          summary: summary,
-          returns: _page(items: const <Map<String, dynamic>>[]),
-          showHistory: true,
+        const PayoutFigures(
+          payoutCents: '5000',
+          capitalCents: '5000',
+          profitLossCents: '0',
         ),
       ),
     );
-    expect(find.text('No posted settlements'), findsNWidgets(2));
-    expect(find.textContaining('\$0.00'), findsNothing);
+    expect(find.text(r'Capital $50.00'), findsOneWidget);
   });
 }
 

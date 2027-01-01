@@ -6,22 +6,32 @@ String signedDollars(String amount) =>
 /// Copy used by more than one stream, or by shared screens.
 mixin CommonStrings {
   /// A recorded code such as `photo_id` as a readable label: "Photo ID".
-  String recordLabel(String code) {
-    final words = [
-      for (final word in code.split('_'))
-        switch (word) { 'id' => 'ID', 'topup' => 'top-up', _ => word },
-    ].join(' ');
-    return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
-  }
+  String recordLabel(String code) => switch (code) {
+    'photo_id' => 'Photo ID',
+    'proof_of_address' => 'Proof of address',
+    'topup' => 'Top-up',
+    'contribution' => 'Invested',
+    'approved' => 'Approved',
+    'pending' => 'Pending',
+    'rejected' => 'Rejected',
+    'returned_for_correction' => 'Returned for correction',
+    'individual' => 'Individual',
+    'corporate' => 'Corporate',
+    _ => () {
+      final words = [
+        for (final word in code.split('_'))
+          switch (word) { 'id' => 'ID', 'topup' => 'top-up', 'contribution' => 'invested', _ => word },
+      ].join(' ');
+      return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
+    }(),
+  };
 
   String get withdrawalBalance => 'Withdrawal holds';
   String get complianceBalance => 'Compliance holds';
-  String journalCode(String code) => 'Ledger code · $code';
   String get viewActiveHoldings => 'View active holdings';
   String get viewCompletedHoldings => 'View completed holdings';
   String get viewCancelledHoldings => 'View cancelled holdings';
   String get viewPostedSettlements => 'View posted settlements';
-  String get postedStatementTitle => 'Posted settlement summary';
   String postedAllocationCount(String count) => 'Posted allocations: $count';
   String milestone(int stage, String recordedAt) =>
       'Stage $stage recorded $recordedAt';
@@ -43,11 +53,11 @@ mixin CommonStrings {
   String get verification => 'View verification status';
   String get amountUnavailable => 'Amount unavailable';
   String portfolioGross(String amount) =>
-      'Recorded contributions · ${signedDollars(amount)}';
+      'Invested · ${signedDollars(amount)}';
   String portfolioRefunded(String amount) =>
       'Recorded refunds · ${signedDollars(amount)}';
   String portfolioNet(String amount) =>
-      'Net contributed capital · ${signedDollars(amount)}';
+      'Net invested capital · ${signedDollars(amount)}';
   String activeHoldingCount(String count) => 'Active holdings: $count';
   String completedHoldingCount(String count) => 'Completed holdings: $count';
   String remainingStatusCount(String count) =>
@@ -79,10 +89,10 @@ mixin CommonStrings {
   String transferReference(String value) => 'Transfer reference: $value';
   String availableBalance(String value) => 'Available balance · $value';
   String allocation(String value) => 'Allocation: $value';
-  String contribution(String value) => 'Contribution: $value';
+  String contribution(String value) => 'Invested: $value';
   String delivered(String value) => 'Delivered: $value';
   String treasuryStandInUsd(String value) =>
-      'Treasury stand-in · ${signedDollars(value)}';
+      'Platform contribution · ${signedDollars(value)}';
   String fundingTargetUsd(String value) => 'Funding target · ${signedDollars(value)}';
   String withdrawalHoldsUsd(String value) =>
       'Withdrawal holds · ${signedDollars(value)}';
@@ -90,22 +100,15 @@ mixin CommonStrings {
       'Compliance holds · ${signedDollars(value)}';
   String holdingsShown(String value) => 'Holdings shown: $value';
   String contributionReference(String value) =>
-      'Contribution reference: $value';
+      'Invested reference: $value';
   String walletDebitUsd(String value) => 'Wallet debit · ${signedDollars(value)}';
   String collectionStatus(String value) => 'Collection status · $value';
-  String get exploreOpportunities => 'Explore opportunities';
+  String get exploreOpportunities => 'Explore Opportunities';
   String stage(String value) => 'Stage $value';
   String get pdfAndImages => 'PDF and images';
   String get addFunds => 'Add funds';
   String usdAmount(String p1) => signedDollars(p1);
   String get withdraw => 'Withdraw';
-  String holdingRowDetails(
-    String p1,
-    String p2,
-    String p3,
-    String p4,
-    String p5,
-  ) => '$p1 · $p2 · $p3\n$p4 · version $p5';
   String postedCapitalUsd(String p1) => 'Posted capital · ${signedDollars(p1)}';
   String postedProfitLossUsd(String p1) =>
       'Posted profit / loss · ${signedDollars(p1)}';
@@ -126,8 +129,8 @@ mixin CommonStrings {
       'Account restrictions apply. Check the current verification record.';
   String get companionStatusAction => 'View your verification';
   String get homeOpenHolding => 'View recorded holding';
-  String get homeContributionLabel => 'Contributions after refunds';
-  String get homeGrossLabel => 'Recorded contributions';
+  String get homeContributionLabel => 'Invested after refunds';
+  String get homeGrossLabel => 'Invested';
   String get homeRefundLabel => 'Recorded refunds';
   String get homeActiveTitle => 'Active holdings';
   String get homeNoActiveLoaded => 'No active holdings.';
@@ -150,14 +153,13 @@ mixin CommonStrings {
   String get homePostedProfit => 'Posted profit / loss';
   String get homePostedCapital => 'Posted capital';
   String get homePostedPayout => 'Recorded allocation payout';
-  String get homePostedUnavailable => 'Posted settlement summary unavailable';
-  String get navExplore => 'Explore';
-  String get navInvestments => 'Investments';
+  String get navExplore => 'Opportunities';
+  String get navInvestments => 'Shipments';
   String get navYou => 'You';
   String get kycSingleEvidenceSelected => 'Uploaded';
   String get kycReviewPending => 'Review still required';
   String get kycEvidenceMissing => 'Not uploaded';
-  String get kycEvidenceGuide => 'Upload a PDF, JPEG or PNG up to 5 MiB.';
+  String get kycEvidenceGuide => 'Upload a PDF, JPEG or PNG up to 5 MB.';
   String get kycFilePicking => 'Selecting and checking file';
   String get kycProcessing => 'Processing request. Await the recorded result.';
   String get kycFinancialGuide =>
@@ -183,25 +185,23 @@ mixin CommonStrings {
       'Minimum participation · ${signedDollars(p1)}';
   String get availableWalletBalance => 'Available wallet balance';
   String netContributedCapitalUsd(String p1) =>
-      'Net contributed capital · ${signedDollars(p1)}';
+      'Net invested capital · ${signedDollars(p1)}';
   String holdingsWithOtherListingStatuses(String p1) =>
       'Holdings with other listing statuses: $p1';
   String get noOpportunitiesAvailable => 'No opportunities available';
   String get browseShipmentsShortcut => 'Browse shipments';
   String get openPortfolioShortcut => 'Open portfolio';
   String investorShareOfNetProfit(String p1) =>
-      'Investor share · $p1% of net profit allocated across contributions';
+      'Investor share · $p1% of net profit allocated across invested capital';
   String expectedSaleProceedsUsd(String p1) =>
       'Expected sale proceeds · ${signedDollars(p1)}';
   String labelUsdAmount(String p1, String p2) => '$p1 · ${signedDollars(p2)}';
   String availableWalletBalanceUsd(String p1) =>
       'Available wallet balance · ${signedDollars(p1)}';
   String remainingFundingUsd(String p1) => 'Remaining funding · ${signedDollars(p1)}';
-  String financialRulesRevisionLine(String p1, String p2) =>
-      'Financial rules · $p1, revision $p2';
   String get iHaveReviewedTheTerms =>
       'I have reviewed the terms and understand that capital is at risk.';
-  String contributedUsd(String p1) => 'Contributed · ${signedDollars(p1)}';
+  String contributedUsd(String p1) => 'Invested · ${signedDollars(p1)}';
   String collectionClosed(String p1) => 'Collection closed · $p1';
   String expectedShipmentSaleUsd(String p1) =>
       'Expected shipment sale · ${signedDollars(p1)}';
@@ -221,7 +221,6 @@ mixin CommonStrings {
   String get withdrawalsRestricted => 'Withdrawals restricted';
   String get fundingTarget => 'Funding target';
   String get dealAmount => 'Deal Amount (total planned trade cost)';
-  String dealAmountUsd(String value) => 'Deal Amount (total planned trade cost) · USD $value';
   String get startingInvestor => 'Starting Investor';
   String get investorCouldNotStartCheck =>
       'Investor could not start. Check your connection and try again.';
@@ -233,7 +232,7 @@ mixin CommonStrings {
   String get investmentDetail => 'Investment detail';
   String get returnedForCorrection => 'Returned for correction';
   String get rejected => 'Rejected';
-  String ledger(String p1) => 'Ledger $p1';
+  String ledger(String p1) => 'Reference $p1';
   String get verified => 'Verified';
   String get signInToContinue => 'Sign in to continue.';
   String shareholderReserveSplit(String shareholder, String reserve) =>
@@ -267,7 +266,7 @@ mixin CommonStrings {
   String get theApprovedTermsChangedRefresh =>
       'The approved terms changed. Refresh and review the current terms before a new investment.';
   String get thisOlderRequestHasNo =>
-      'This older request has no recorded review. No new investment can be posted; contact support to reconcile it.';
+      'This earlier request could not be verified. Please contact support before investing again.';
   String get theSavedRequestDoesNot =>
       'The saved request does not match the recorded investment. Contact support to reconcile it.';
   String get theContributionCouldNotBe =>
@@ -301,7 +300,7 @@ mixin CommonStrings {
     'SHP-01' => 'Shipments',
     'SHP-03' => 'Shipment detail',
     'SHP-11' => 'Invest',
-    'INV-01' => 'Investments',
+    'INV-01' => 'My Shipments',
     'INV-03' => 'Investment detail',
     'WAL-01' => 'Wallet',
     'WAL-02' => 'Add funds',
@@ -309,6 +308,13 @@ mixin CommonStrings {
     'WAL-05' => 'Withdraw',
     'PROF-01' => 'Account',
     'PROF-02' => 'Notifications',
+    'PROF-04' => 'Activity',
+    'PROF-05' => 'Settings',
+    'PROF-06' => 'Personal details',
+    'PROF-07' => 'Account Statement',
+    'PROF-08' => 'My Trades',
+    'PROF-09' => 'Gains & Losses Report',
+    'PROF-10' => 'Profit & Loss Account Statement',
     'EQ-01' => 'Equity',
     'EQ-07' => 'Treasury profit',
     'EQ-04' => 'Equity capital',
@@ -332,6 +338,13 @@ mixin CommonStrings {
     'WAL-05' => 'Withdraw to a verified bank account.',
     'PROF-01' => 'Your details, verification and notifications.',
     'PROF-02' => 'Your notifications.',
+    'PROF-04' => 'Your recent activity.',
+    'PROF-05' => 'Appearance and balance display preferences.',
+    'PROF-06' => 'Your profile and verified identity details.',
+    'PROF-07' => 'Your wallet balance and dated statement.',
+    'PROF-08' => 'Your investments and holdings.',
+    'PROF-09' => 'Per-trade posted gains and losses.',
+    'PROF-10' => 'Account-level profit and loss summary statement.',
     'EQ-01' => 'Your shareholder information.',
     'EQ-07' => 'Your profit distributions.',
     'EQ-04' => 'Your capital balance and history.',
@@ -358,7 +371,6 @@ mixin CommonStrings {
       'Recorded received sales · ${signedDollars(a)}';
   String stageRecorded(String a, String b) => 'Stage $a recorded $b';
   String created(String a) => 'Created: $a';
-  String get today => 'Today';
   String get cardProfitShare => 'profit share';
   String get kycTitle => 'Complete your KYC';
   String get kycBody => 'Verify your identity to use this.';
@@ -371,7 +383,6 @@ mixin CommonStrings {
   String get kycUpdateAction => 'Update KYC';
   String get kycCheckTitle => 'KYC not approved';
   String get kycCheckBody => 'Check your KYC status for details.';
-  String get yesterday => 'Yesterday';
   String get homeAvailable => 'Available';
   String homeProfitShare(String pct) => '$pct% profit share';
 }

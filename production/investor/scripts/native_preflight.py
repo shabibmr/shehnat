@@ -16,6 +16,8 @@ COMMON = ("API_BASE_URL", *FIREBASE)
 IOS = ("FIREBASE_IOS_CLIENT_ID", "FIREBASE_IOS_BUNDLE_ID")
 TARGET = ("INVESTOR_ENVIRONMENT", "INVESTOR_APPROVED_API_ORIGIN",
           "INVESTOR_APPROVED_FIREBASE_PROJECT")
+# Public web push key. Optional: without it the web build has no push.
+WEB_PUSH_KEY = "FIREBASE_VAPID_KEY"
 BUNDLE_ID = "com.shehnat.shehnatInvestor"
 SMOKE_ORIGIN = "https://investor-api.invalid"
 SMOKE_PROJECT = "investor-testing"
@@ -67,11 +69,14 @@ def validate(platform, options, ios_settings=None):
         value = options.get(name)
         if not isinstance(value, str) or not value or value != value.strip():
             errors.append(f"{name}: missing or invalid string")
-    if set(options) - set(required):
+    optional = (WEB_PUSH_KEY,) if platform == "web" else ()
+    if set(options) - set(required) - set(optional):
         errors.append("Unexpected build options; use only the public configuration template.")
     if errors:
         return errors
 
+    if options.get(WEB_PUSH_KEY) and not re.fullmatch(r"B[A-Za-z0-9_-]{86}", str(options[WEB_PUSH_KEY])):
+        errors.append("FIREBASE_VAPID_KEY: invalid public web push key")
     environment, approved_origin, approved_project = (options[name] for name in TARGET)
     origin = options["API_BASE_URL"]
     project = options["FIREBASE_PROJECT_ID"]

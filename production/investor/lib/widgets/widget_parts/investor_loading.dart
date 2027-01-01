@@ -5,6 +5,9 @@ class InvestorLoading extends StatelessWidget {
   final bool more, showLabel;
   @override
   Widget build(BuildContext context) {
+    if (context.dependOnInheritedWidgetOfExactType<QuietLoading>() != null) {
+      return const SizedBox.shrink();
+    }
     final copy = InvestorStrings.of(context);
     final label = more ? copy.loadingMore : copy.loading;
     final still = MediaQuery.disableAnimationsOf(context);

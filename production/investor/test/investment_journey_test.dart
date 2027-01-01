@@ -1,3 +1,5 @@
+import 'package:shehnat_investor/widgets/shared.dart' show DetailKpiTile;
+import 'package:shehnat_investor/features/portfolio/presentation/payout_figures.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -28,15 +30,39 @@ void main() {
     final router = await start(tester, f);
     router.go(_invest);
     await tester.pumpAndSettle();
-    expect(find.text('Step 1 of 3 · Choose your amount'), findsOneWidget);
+    expect(find.text('Step 1 of 2 · Choose your amount'), findsOneWidget);
+    expect(find.textContaining('You may fund the exact remainder'), findsNothing);
     expect(find.byType(Checkbox), findsNothing);
+    final portfolioArt = tester
+        .widgetList<ShehnatIllustration>(
+          find.descendant(
+            of: find.byKey(const Key('screen-SHP-11')),
+            matching: find.byType(ShehnatIllustration),
+          ),
+        )
+        .where((widget) => widget.art == ShehnatArt.portfolio);
+    expect(portfolioArt, isEmpty);
     await capture(tester, 'invest-1-amount');
 
     await _enter(tester, '50.00');
-    expect(find.text('Step 1 of 3 · Choose your amount'), findsNothing);
-    expect(find.text('Step 2 of 3 · Review and confirm'), findsOneWidget);
+    expect(find.text('Step 1 of 2 · Choose your amount'), findsNothing);
+    expect(find.text('Step 2 of 2 · Review and confirm'), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
     await capture(tester, 'invest-2-review');
+    const cards = [
+      'Wallet balance', 'Your investment', 'Product', 'Quantity', 'Source',
+      'Destination', 'Deal amount', 'Profit offered', 'Est. start date',
+      'Completion date',
+    ];
+    final at = [for (final c in cards) tester.getTopLeft(find.text(c))];
+    for (var i = 1; i < at.length; i++) {
+      // Two to a row, in the order asked for.
+      expect(
+        i.isOdd ? at[i].dx > at[i - 1].dx : at[i].dy > at[i - 1].dy,
+        isTrue,
+        reason: cards[i],
+      );
+    }
     await reveal(tester, find.byType(Checkbox));
     expect(find.text('If the trade makes a profit'), findsOneWidget);
     expect(find.text('If the trade makes a loss'), findsOneWidget);
@@ -50,7 +76,7 @@ void main() {
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
     await click(tester, 'Confirm investment');
-    expect(find.text('Step 3 of 3 · Recorded'), findsOneWidget);
+    expect(find.text('Investment confirmed'), findsOneWidget);
     await capture(tester, 'invest-3-recorded');
   });
 
@@ -106,7 +132,7 @@ void main() {
 
     f.contributionResponse!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Step 3 of 3 · Recorded'), findsOneWidget);
+    expect(find.text('Investment confirmed'), findsOneWidget);
     expect(f.postedKeys, hasLength(1));
     expect(f.writes, 1);
     expect(f.store.entries, isEmpty);
@@ -170,7 +196,6 @@ void main() {
     await tester.pumpAndSettle();
     f.contributionResponse!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('Step 3 of 3 · Recorded'), findsNothing);
     expect(find.text('Investment confirmed'), findsNothing);
     expect(f.store.entries.keys.single, 'account-1:$fixtureListingId');
     expect(f.store.entries.values.single.key, f.postedKeys.single);
@@ -182,12 +207,49 @@ void main() {
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
     await capture(tester, 'holding-top');
+    final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+    await tester.ensureVisible(payoutsTab);
+    await tester.tap(payoutsTab);
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Settled to you'));
     expect(find.text(r'$48.99'), findsOneWidget);
-    expect(find.text(r'-$1.01'), findsOneWidget);
-    expect(find.text('Loss'), findsOneWidget);
+    expect(find.textContaining(r'Loss $1.01'), findsOneWidget);
     expect(find.text('Pending settlement'), findsNothing);
     await capture(tester, 'holding-settled');
+  });
+
+  testWidgets('a holding lists the shipment, then the money in it', (tester) async {
+    final f = InvestorFixture();
+    final router = await start(tester, f);
+    router.go('/portfolio/$fixtureListingId?versionId=version-1');
+    await tester.pumpAndSettle();
+    await capture(tester, 'holding-overview');
+    const cards = [
+      'Product', 'Quantity', 'Deal amount', 'Sales amount', 'Source',
+      'Destination', 'Invested', 'Invested date', 'Contribution',
+      'Start date', 'Current stage', 'Cost till now', 'Health',
+    ];
+    final at = [
+      for (final c in cards)
+        tester.getTopLeft(
+          find.descendant(
+            of: find.byType(DetailKpiTile, skipOffstage: false),
+            matching: find.text(c, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        ),
+    ];
+    for (var i = 1; i < at.length; i++) {
+      // Two to a row in each group of cards, in the order asked for.
+      final beside = i < 6 ? i.isOdd : (i - 6).isOdd;
+      expect(
+        beside ? at[i].dx > at[i - 1].dx : at[i].dy > at[i - 1].dy,
+        isTrue,
+        reason: cards[i],
+      );
+    }
+    // $50 of a $2,500 deal.
+    expect(find.text('2%', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('an unsettled holding is pending with no amount', (tester) async {
@@ -195,8 +257,12 @@ void main() {
     final router = await start(tester, f);
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
+    final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+    await tester.ensureVisible(payoutsTab);
+    await tester.tap(payoutsTab);
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Pending settlement'));
-    expect(find.text('Recorded payout'), findsNothing);
+    expect(find.byType(PayoutFigures), findsNothing);
   });
 
   testWidgets('an unavailable holding shows no figures and offers a retry', (tester) async {
@@ -242,11 +308,19 @@ void main() {
     router.go('/portfolio/$fixtureListingId?versionId=version-1');
     await tester.pumpAndSettle();
     // Money collected for the shipment is not the investor's settlement.
+    final payoutsTab = find.byKey(const Key('holding-tab-payouts'));
+    await tester.ensureVisible(payoutsTab);
+    await tester.tap(payoutsTab);
+    await tester.pumpAndSettle();
     expect(find.text('Pending settlement'), findsOneWidget);
+    expect(find.byType(PayoutFigures), findsNothing);
+    final trackingTab = find.byKey(const Key('holding-tab-tracking'));
+    await tester.ensureVisible(trackingTab);
+    await tester.tap(trackingTab);
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('Only recorded milestones are shown. This is not a live location.'));
     await reveal(tester, find.text(r'$1,100.01'));
     await reveal(tester, find.text(r'$99.99'));
-    expect(find.text('Recorded payout'), findsNothing);
   });
 
   for (final width in [320.0, 768.0, 1200.0]) {

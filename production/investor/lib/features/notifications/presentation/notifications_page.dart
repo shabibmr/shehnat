@@ -2,22 +2,20 @@ import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 
 import '../data/inbox.dart';
 
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'
-    show BlocProvider, BlocBuilder, BlocListener, ReadContext, WatchContext;
+    show BlocProvider, BlocBuilder, ReadContext, WatchContext;
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
-import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_state.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 
 import 'inbox_cubit.dart';
@@ -34,34 +32,19 @@ class NotificationsPage extends StatelessWidget {
     final session = context.watch<AuthBloc>().state;
     if (session is! AuthAuthenticated ||
         !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(
-        illustration: ShehnatArt.notification,
-        layout: InvestorPageLayout.detail,
-        screenId: 'PROF-NOTIF',
+      return JourneyPage(
+        id: 'PROF-NOTIF',
         title: InvestorStrings.of(context).notifications,
-        purpose: InvestorStrings.of(context).signInToContinue,
+        child: Text(InvestorStrings.of(context).signInToContinue),
       );
     }
     return BlocProvider<InboxCubit>(
       key: ObjectKey(api),
       create: (_) =>
           InboxCubit(api, current: () => auth.isCurrentSession(session.account))
-            ..refresh(),
-      // Keeps the Home badge in step with what the inbox has just read.
-      child: BlocListener<InboxCubit, InboxState>(
-        listenWhen: (previous, next) =>
-            next.unreadCount != null &&
-            next.unreadCount != previous.unreadCount,
-        listener: (context, state) {
-          final scope = context.read<FinancialScope?>();
-          if (scope != null && !scope.isClosed) {
-            scope.unreadNotifications.add(const ReadRequested(silent: true));
-          }
-        },
-        child: _InboxView(
-          current: () => auth.isCurrentSession(session.account),
-        ),
-      ),
+            // Read notices leave the list, so only unread ones are asked for.
+            ..refresh(unread: true),
+      child: _InboxView(current: () => auth.isCurrentSession(session.account)),
     );
   }
 }
@@ -83,19 +66,28 @@ class _InboxView extends StatelessWidget {
           return null;
         }
         return () {
-          if (current()) context.go(target);
+          if (!current()) return;
+          // Opening a notice reads it.
+          if (item.readAt == null) cubit.markRead(item.id);
+          context.go(target);
         };
       }
 
       String day(InboxItem item) => formatDateText(item.deliveredAt);
-      return ScaffoldPage(
-        illustration: ShehnatArt.notification,
-        layout: InvestorPageLayout.detail,
-        screenId: 'PROF-NOTIF',
+      return JourneyPage(
+        id: 'PROF-NOTIF',
         title: copy.notifications,
-        purpose: InvestorStrings.of(context).yourDeliveredInAppAccount,
-        children: [
-          InvestorArtPanel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              InvestorStrings.of(context).yourDeliveredInAppAccount,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: ShehnatTokens.of(context).inkMuted,
+              ),
+            ),
+            const SizedBox(height: ShehnatSpace.space2),
+            InvestorArtPanel(
             title: copy.infoNotificationDelivery,
             illustration: ShehnatArt.notification,
             child: Column(
@@ -110,17 +102,6 @@ class _InboxView extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(copy.unreadOnly),
-                    value: state.unreadOnly,
-                    onChanged: state.busy
-                        ? null
-                        : (value) => cubit.refresh(unread: value),
-                  ),
-                ),
               ],
             ),
           ),
@@ -129,6 +110,12 @@ class _InboxView extends StatelessWidget {
             variant: ShehnatButtonVariant.secondary,
             onPressed: state.busy ? null : () => cubit.refresh(),
           ),
+          if (state.items.any((item) => item.readAt == null))
+            ScreenButton(
+              label: copy.markAllAsRead,
+              variant: ShehnatButtonVariant.secondary,
+              onPressed: state.busy ? null : cubit.markAllRead,
+            ),
           if (state.loading || state.busy)
             const InvestorLoading(showLabel: false),
           if (state.error != null)
@@ -138,9 +125,7 @@ class _InboxView extends StatelessWidget {
             ),
           if (!state.loading && state.error == null && state.items.isEmpty)
             ShehnatEmptyState(
-              title: state.unreadOnly
-                  ? InvestorStrings.of(context).noUnreadNotifications
-                  : InvestorStrings.of(context).noNotifications,
+              title: InvestorStrings.of(context).noUnreadNotifications,
               illustration: ShehnatArt.notification,
             ),
           // Day headings only; the server's order is kept.
@@ -164,6 +149,7 @@ class _InboxView extends StatelessWidget {
               onPressed: state.busy ? null : cubit.more,
             ),
         ],
+        ),
       );
     },
   );

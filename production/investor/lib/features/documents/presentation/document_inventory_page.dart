@@ -14,8 +14,8 @@ import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
 import 'package:shehnat_investor/registration/legal_consent_history.dart';
 import 'package:shehnat_investor/registration/legal_documents_view.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
 import '../data/document_inventory.dart';
@@ -28,10 +28,10 @@ class DocumentInventoryPage extends StatelessWidget {
     final state = auth.state;
     final copy = InvestorStrings.of(context);
     if (state is! AuthAuthenticated || !auth.isCurrentSession(state.account)) {
-      return ScaffoldPage(
-        screenId: 'PROF-DOCS',
+      return JourneyPage(
+        id: 'PROF-DOCS',
         title: copy.myDocuments2,
-        purpose: copy.signInToContinue,
+        child: Text(copy.signInToContinue),
       );
     }
     final api = context.watch<InvestorApi>();
@@ -63,14 +63,13 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
     final copy = InvestorStrings.of(context);
     final state = context.watch<ReadBloc<DocumentInventory>>().state;
     if (!widget.current()) return const SizedBox.shrink();
-    return ScaffoldPage(
-      screenId: 'PROF-DOCS',
-      layout: InvestorPageLayout.detail,
-      illustration: ShehnatArt.documents,
+    return JourneyPage(
+      id: 'PROF-DOCS',
       title: copy.myDocuments2,
-      purpose: copy.kycDocumentInventoryScope,
-      children: [
-        ShehnatSectionHeader(title: copy.uploadedDocuments),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShehnatSectionHeader(title: copy.uploadedDocuments),
         Text(copy.uploadedDocumentsScope),
         const SizedBox(height: ShehnatSpace.space2),
         ScreenButton(
@@ -207,6 +206,7 @@ class _DocumentRecordsState extends State<_DocumentRecords> {
           ),
         ),
       ],
+      ),
     );
   }
 }

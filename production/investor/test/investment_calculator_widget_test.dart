@@ -8,7 +8,7 @@ import 'package:shehnat_ui/shehnat_ui.dart';
 import 'investment_calculator_test.dart' show detailJson, fundingJson;
 
 void main() {
-  testWidgets('calculator typing, shortcuts and loss scenario on mobile', (tester) async {
+  testWidgets('calculator typing, and shortcuts on mobile', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -28,28 +28,27 @@ void main() {
       )),
     ));
     final field = find.byKey(const Key('calculator-amount'));
+    expect(find.byType(Slider), findsNothing);
     await tester.enterText(field, '10000');
     await tester.pumpAndSettle();
     expect(find.text(r'$11,128.00'), findsOneWidget);
     expect(find.text('11.28%'), findsOneWidget);
-    final preset = find.text(r'$25,000.00');
+    expect(find.textContaining('downside'), findsNothing);
+    expect(find.textContaining('If sales'), findsNothing);
+    final preset = find.text(r'$25k');
     await tester.ensureVisible(preset);
     await tester.tap(preset);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, '25000.00');
     expect(cubit.state.amount, '25000.00');
     expect(find.text(r'$27,820.00'), findsOneWidget);
-    final loss = find.text('20% trading loss');
-    await tester.ensureVisible(loss);
-    await tester.tap(loss);
+    expect(find.text('20% trading loss'), findsNothing);
+    expect(find.text(r'-$5,000.00'), findsNothing);
+    await tester.ensureVisible(find.text('How it’s worked out'));
+    await tester.tap(find.text('How it’s worked out'));
     await tester.pumpAndSettle();
-    expect(find.text('-20.00%'), findsOneWidget);
-    // Loss and profit stay side by side whichever scenario is selected.
-    final both = tester.widgetList<ShehnatMetricGroup>(find.byType(ShehnatMetricGroup))
-        .expand((group) => group.items)
-        .where((item) => item.label.startsWith('If sales')).toList();
-    expect([for (final item in both) (item.value, item.metadata)],
-        [(r'$2,820.00', 'Profit'), (r'-$5,000.00', 'Loss')]);
+    expect(find.text('20% trading loss'), findsNothing);
+    expect(find.textContaining('annualised'), findsNothing);
     expect(find.text(r'$20,000.00'), findsWidgets);
     await tester.ensureVisible(field);
     await tester.enterText(field, '40000.01');

@@ -28,7 +28,7 @@ void main() {
       (tester) async {
     await start(tester, InvestorFixture());
     expect(find.text('Posted profit / loss'), findsNothing);
-    final holding = find.byKey(const Key('dashboard-operational-$fixtureListingId'));
+    final holding = find.byKey(const Key('holding-$fixtureListingId-version-1'));
     expect(find.descendant(of: holding, matching: find.text('Agricultural goods')), findsOneWidget);
   });
 
@@ -63,9 +63,9 @@ void main() {
     router.go('/shipments/$fixtureListingId/invest');
     await tester.pumpAndSettle();
     expect(find.textContaining('Retrying sends your saved request'), findsOneWidget);
-    expect(find.textContaining('Investor share ·'), findsNothing);
-    expect(find.text('The original terms are not available.'),
-        findsOneWidget);
+    // Money only: today's terms are not shown as the saved ones.
+    expect(find.text('Your investment'), findsOneWidget);
+    expect(find.text('Profit offered'), findsNothing);
     await reveal(tester, find.byType(Checkbox));
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();

@@ -660,3 +660,133 @@ a.bento:active { transform: translateY(-1px) scale(.99); opacity: 1; }
 @keyframes held-scan { 0% { transform: translateY(-120%); opacity: 0; } 16% { opacity: 1; } 100% { transform: translateY(520%); opacity: 0; } }
 @keyframes held-pop { 0%, 55% { transform: scale(1); } 72% { transform: scale(1.1); } 100% { transform: scale(1); } }
 @keyframes held-rise { 0% { transform: translateY(18px); opacity: 0; } 28% { opacity: 1; } 100% { transform: translateY(-78px); opacity: 0; } }
+
+
+/* Staff workspace. Keep the existing four-section navigation and task-mode
+   exclusion; only staff routes get the wider reading and utility layouts. */
+.shell.staff-layout {
+  --staff-reading-max: 54rem;
+  --staff-workspace-max: 88rem;
+}
+.shell.staff-layout .stage { min-width: 0; }
+.shell.staff-layout .column {
+  width: 100%;
+  max-width: var(--staff-reading-max);
+  padding-inline: clamp(var(--space-3), 3vw, var(--space-6));
+  overflow-wrap: anywhere;
+}
+.shell.staff-layout .column-wide,
+.shell.staff-layout[data-staff-screen="queue"] .column,
+.shell.staff-layout[data-staff-screen="staff-listings"] .column,
+.shell.staff-layout[data-staff-screen="staff-money"] .column,
+.shell.staff-layout[data-staff-screen="ledger"] .column,
+.shell.staff-layout[data-staff-screen="audit"] .column {
+  max-width: var(--staff-workspace-max);
+}
+.shell.staff-layout :is(.row, .lead-staff) {
+  grid-template-columns: minmax(0, 1fr) fit-content(42%);
+}
+.shell.staff-layout .row.has-lead {
+  grid-template-columns: auto minmax(0, 1fr) fit-content(42%);
+}
+.shell.staff-layout :is(.row, .lead-staff, .statement, .field, .kpis, .dash-grid, .stack, .group, .board-col) > * {
+  min-width: 0;
+}
+.shell.staff-layout :is(.field, .amount) :is(input, select, textarea),
+body.staff-layout .sheet :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.shell.staff-layout :is(.btn, .tabs button, .mode a, .menu summary) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shell.staff-layout .menu summary { min-height: var(--size-hit); }
+.shell.staff-layout :is(.sticky-actions, .actionbar, .tabs, .statement div, .dash-row) {
+  flex-wrap: wrap;
+}
+.shell.staff-layout .tabs button { flex: 1 1 5rem; min-width: 0; }
+.shell.staff-layout :is(.sticky-actions, .actionbar) .btn { flex: 1 1 9rem; min-width: 0; }
+.shell.staff-layout .mode { gap: var(--space-2); }
+.shell.staff-layout .mode a { min-width: 0; text-align: center; }
+.shell.staff-layout .staff-queue-work,
+.shell.staff-layout .staff-queue-summary { gap: var(--space-4); }
+.shell.staff-layout .staff-queue-work > a:last-child { min-height: var(--size-hit); display: flex; align-items: center; }
+.shell.staff-layout .dash-grid,
+.shell.staff-layout .kpis,
+.shell.staff-layout .ops-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.shell.staff-layout .board {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.shell.staff-layout .dash-hero-head { flex-wrap: wrap; }
+.shell.staff-layout .dash-hero-main { min-width: 0; }
+body.staff-layout .sheet { overflow-wrap: anywhere; }
+body.staff-layout .sheet > * { min-width: 0; }
+body.staff-layout .sheet .btn { white-space: normal; }
+@media (max-width: 24rem) {
+  .shell.staff-layout .column { padding-inline: var(--space-3); }
+  .shell.staff-layout .row:not(.has-lead) { grid-template-columns: minmax(0, 1fr); }
+  .shell.staff-layout .row:not(.has-lead) .end {
+    grid-column: 1; grid-row: auto; text-align: start;
+  }
+  .shell.staff-layout .mode { padding-inline: var(--space-2); }
+  .shell.staff-layout .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 40rem) {
+  .shell.staff-layout[data-staff-screen="staff-listings"] .fold-body,
+  .shell.staff-layout[data-staff-screen="audit"] form,
+  .shell.staff-layout[data-staff-screen="users"] form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-3);
+    align-items: end;
+  }
+  .shell.staff-layout[data-staff-screen="staff-money"] .column > .stack {
+    flex-direction: row; flex-wrap: wrap;
+  }
+  body.staff-layout .sheet {
+    inset-inline: max(var(--space-4), calc((100% - 36rem) / 2));
+    border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+    border: var(--line-hair) solid var(--color-border);
+  }
+}
+@media (min-width: 64rem) {
+  .shell.staff-layout.staff-rail {
+    grid-template-columns: clamp(10rem, 17vw, 14rem) minmax(0, 1fr);
+  }
+  /* The shared large-screen bottom-bar padding must not be applied to the rail. */
+  .shell.staff-layout.staff-rail .mode {
+    padding-inline: var(--space-3);
+    gap: var(--space-2);
+  }
+  .shell.staff-layout.staff-rail .mode a {
+    padding-inline: var(--space-3);
+    text-align: start;
+    border-radius: var(--panel-radius);
+  }
+  .shell.staff-layout.staff-rail .mode a[aria-current="page"] {
+    background: var(--color-primary-subtle);
+  }
+  .shell.staff-layout.staff-rail .mode svg { flex: none; }
+  .shell.staff-layout .staff-queue {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+  .shell.staff-layout .staff-queue > h1 { grid-column: 1 / -1; }
+  .shell.staff-layout .staff-queue-summary {
+    padding-inline-start: var(--space-4);
+    border-inline-start: var(--line-hair) solid var(--color-border);
+  }
+  .shell.staff-layout .staff-queue-summary .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shell.staff-layout[data-staff-screen="settings"] form > .group {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shell.staff-layout[data-staff-screen="settings"] form > .group > h2 { grid-column: 1 / -1; }
+  .shell.staff-layout .sticky-actions { justify-content: flex-end; }
+  .shell.staff-layout .sticky-actions .btn { flex: 0 1 auto; min-width: min(100%, 9rem); }
+}

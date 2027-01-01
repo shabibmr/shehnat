@@ -138,17 +138,12 @@ def main():
             expect(roi).to_be_visible()
             print(f"{name}: ROI verified", flush=True)
             page.screenshot(path=str(output / f"{name}-expected.png"), animations="disabled")
-            # Return to amount controls, change amount and test the loss example.
+            # Return to amount controls, change amount.
             scroll_top(page, width, height)
             preset = reveal(page, page.get_by_role("checkbox", name="$25,000.00", exact=True), width, height)
             click_visible(page, preset)
             expect(reveal(page, label(page, "$27,820.00"), width, height)).to_be_visible()
             print(f"{name}: updated payout verified", flush=True)
-            scroll_top(page, width, height)
-            loss = reveal(page, page.get_by_role("checkbox", name="20% trading loss"), width, height)
-            click_visible(page, loss)
-            expect(reveal(page, label(page, "-20.00%"), width, height)).to_be_visible()
-            page.screenshot(path=str(output / f"{name}-loss.png"), animations="disabled")
             # Existing Invest navigation must only prefill; do not submit.
             invest = page.get_by_role("button", name="Invest", exact=True).last
             expect(invest).to_be_enabled()
@@ -176,8 +171,8 @@ def main():
             assert not errors, (name, errors)
             assert not external, (name, external)
             results.append({"viewport": name, "expected": "$11,128.00",
-                            "updated": "$27,820.00", "loss_roi": "-20.00%",
-                            "handoff": "25000", "screenshots": 5})
+                            "updated": "$27,820.00",
+                            "handoff": "25000", "screenshots": 4})
             print(f"PASS {name}")
             context.close()
         browser.close()

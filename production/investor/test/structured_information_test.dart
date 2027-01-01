@@ -32,7 +32,7 @@ void main() {
         await tester.pumpWidget(MaterialApp(
           theme: shehnatTheme(mint: mint),
           home: const Scaffold(body: ShehnatFact(
-            'Net contributed capital · \$50.00', emphasis: true)),
+            'Net invested capital · \$50.00', emphasis: true)),
         ));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       } finally {

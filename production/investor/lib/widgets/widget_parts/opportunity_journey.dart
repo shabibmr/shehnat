@@ -1,11 +1,60 @@
 part of '../opportunity_card.dart';
 
 class OpportunityJourney extends StatelessWidget {
-  const OpportunityJourney({super.key, required this.origin, required this.destination});
+  const OpportunityJourney({
+    super.key,
+    required this.origin,
+    required this.destination,
+    this.progress,
+  });
   final String origin, destination;
+
+  /// The Home form: funding progress takes the place of the route line.
+  final Widget? progress;
+
+  Widget _withProgress(BuildContext context, Widget progress) {
+    final copy = InvestorStrings.of(context);
+    final style = Theme.of(context).textTheme.titleMedium
+        ?.copyWith(fontWeight: FontWeight.w700);
+    Widget end(String place, TextAlign align) => Semantics(
+      label: place,
+      excludeSemantics: true,
+      child: Text(copy.shortCountry(place), textAlign: align, style: style),
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Side by side would break long place names inside a word when the
+        // row is narrow for the reader's text size.
+        if (bounds.maxWidth * 16 / MediaQuery.textScalerOf(context).scale(16) <
+            250) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              end(origin, TextAlign.start),
+              progress,
+              end(destination, TextAlign.start),
+            ],
+          );
+        }
+        Widget side(String place, TextAlign align) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: bounds.maxWidth * .32),
+          child: end(place, align),
+        );
+        return Row(
+          spacing: ShehnatSpace.space1,
+          children: [
+            side(origin, TextAlign.start),
+            Expanded(child: progress),
+            side(destination, TextAlign.end),
+          ],
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (progress case final bar?) return _withProgress(context, bar);
     final copy = InvestorStrings.of(context);
     final t = ShehnatTokens.of(context);
     final text = Theme.of(context).textTheme;

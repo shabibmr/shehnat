@@ -1,26 +1,21 @@
-import 'package:shehnat_investor/widgets/card_quantities.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/holding_filter.dart';
+import 'package:shehnat_investor/features/portfolio/presentation/portfolio_holding_row.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/portfolio_overview.dart';
 import 'package:shehnat_investor/features/portfolio/presentation/posted_statement.dart';
 import 'package:shehnat_investor/features/portfolio/domain/listing_group.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/l10n/information_strings.dart';
-
-
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart'
-    show
-        ReadContext,
-        WatchContext;
+import 'package:flutter_bloc/flutter_bloc.dart' show BlocBuilder, WatchContext;
 import 'package:go_router/go_router.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
-import 'package:shehnat_investor/money.dart';
 import 'package:shehnat_investor/widgets/investor_feedback.dart';
 
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_bloc.dart';
+import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 
-
+import 'data.dart';
 import 'journey_page.dart';
 
 class PortfolioPage extends StatelessWidget {
@@ -32,142 +27,109 @@ class PortfolioPage extends StatelessWidget {
   final ListingGroup initialGroup;
   final bool showPostedStatement;
   @override
-  Widget build(BuildContext c) => JourneyPage(
-    id: 'INV-01',
-    illustration: ShehnatArt.portfolio,
-    title: InvestorStrings.of(c).myShipments,
-    refresh: () => c.read<FinancialScope>().refreshPortfolioReads(),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showPostedStatement) ...[
-          _PostedStatementSection(showHistory: true),
-          sectionGap,
-          TextButton(
-            onPressed: () => c.go('/portfolio'),
-            child: Text(InvestorStrings.of(c).viewHoldings),
-          ),
-        ],
-        InvestorReadView(
-          bloc: c.watch<FinancialScope>().portfolio,
-          hasMore: (value) => value.hasMore,
-          builder: (json) {
-            final items = json.items;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PortfolioOverview(portfolio: json),
-                const SizedBox(height: 16),
-                if (items.isEmpty && !json.hasMore)
-                  ShehnatEmptyState(
-                    illustration: ShehnatArt.portfolio,
-                    title: InvestorStrings.of(c).noContributionsYet,
-                    body: InvestorStrings.of(c)
-                        .yourConfirmedContributionsWillAppear,
-                    action: ShehnatButton(
-                      label: InvestorStrings.of(c).exploreOpportunities,
+  Widget build(BuildContext c) {
+    final scope = c.watch<FinancialScope>();
+    return JourneyPage(
+      id: 'INV-01',
+      pullToRefresh: true,
+      title: InvestorStrings.of(c).myShipments,
+      refresh: scope.refreshPortfolioReads,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showPostedStatement) ...[
+            _PostedStatementSection(showEmpty: true),
+            sectionGap,
+            TextButton(
+              onPressed: () => c.go(_portfolioLocation(initialGroup)),
+              child: Text(InvestorStrings.of(c).viewHoldings),
+            ),
+          ],
+          InvestorReadView(
+            bloc: scope.portfolio,
+            hasMore: (value) => value.hasMore,
+            builder: (json) {
+              final items = json.items;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (items.isEmpty && !json.hasMore)
+                    ShehnatEmptyState(
                       illustration: ShehnatArt.shipment,
-                      onPressed: () => c.go('/shipments'),
-                    ),
-                  )
-                else
-                  HoldingFilter(
-                    key: ValueKey(c.read<FinancialScope>()),
-                    portfolio: json,
-                    initialGroup: initialGroup,
-                    onSelected: (group) => c.go(
-                      _portfolioLocation(group, statement: showPostedStatement),
-                    ),
-                    tile: (h) => Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: ShehnatPanel(
-                        title: h.name,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(InvestorStrings.of(c).listingStatus(h.status)),
-                            // Stage 5 is a sale or a write-off. The list cannot
-                            // tell which; the holding page can.
-                            Text(
-                              InvestorStrings.of(c).shipmentStage(
-                                h.stage == 5
-                                    ? InvestorStrings.of(c).soldOrWrittenOff
-                                    : InvestorStrings.of(c).homeStage(h.stage),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            ShehnatMetricGroup(
-                              minimumCellWidth: 136,
-                              maxColumns: 2,
-                              items: [
-                                ShehnatDisplayValue(
-                                  InvestorStrings.of(c).infoContributed,
-                                  usdFromCents(h.contributedCents),
-                                  numeric: true,
-                                  total: true,
-                                ),
-                                if (h.refundedCents != '0')
-                                  ShehnatDisplayValue(
-                                    InvestorStrings.of(c).recordedRefunds,
-                                    usdFromCents(h.refundedCents),
-                                    numeric: true,
-                                    total: true,
-                                  ),
-                                if (h.dealAmountCents case final amount?)
-                                  ShehnatDisplayValue(
-                                    InvestorStrings.of(c).dealAmount,
-                                    usdFromCents(amount),
-                                    numeric: true,
-                                  ),
-                              ],
-                            ),
-                            CardQuantities([
-                              for (final card in json.items)
-                                (listingId: card.id, versionId: card.versionId),
-                            ], json.items.indexOf(h)),
-                            const SizedBox(height: 16),
-                            ShehnatButton(
-                              label: InvestorStrings.of(c).viewContribution,
-                              onPressed: () => c.push(
-                                holdingLocation(h.id, versionId: h.versionId),
-                              ),
-                              variant: ShehnatButtonVariant.secondary,
-                            ),
-                          ],
+                      title: InvestorStrings.of(c).noContributionsYet,
+                      action: ShehnatButton(
+                        label: InvestorStrings.of(c).exploreOpportunities,
+                        onPressed: () => c.go('/shipments'),
+                      ),
+                    )
+                  else
+                    HoldingFilter(
+                      key: ValueKey(scope),
+                      portfolio: json,
+                      initialGroup: initialGroup,
+                      onSelected: (group) => c.go(
+                        _portfolioLocation(
+                          group,
+                          statement: showPostedStatement,
                         ),
                       ),
+                      tile: (h) => PortfolioHoldingRow(h),
+                      noOngoingTitle: InvestorStrings.of(c).noLiveShipments,
+                    ),
+                  const SizedBox(height: 16),
+                  BlocBuilder<
+                    ReadBloc<PostedReturnsSummary>,
+                    ReadState<PostedReturnsSummary>
+                  >(
+                    bloc: scope.postedReturnsSummary,
+                    // A failed read is reported by the statement below.
+                    builder: (_, state) => PortfolioTotals(
+                      portfolio: json,
+                      profitLossCents: switch (state) {
+                        ReadReady(:final value)
+                            when value.allocationCount != '0' =>
+                          value.profitLossCents,
+                        _ => null,
+                      },
                     ),
                   ),
-              ],
-            );
-          },
-        ),
-        if (!showPostedStatement) ...[
-          sectionGap,
-          _PostedStatementSection(showHistory: true, quietForKyc: true),
+                ],
+              );
+            },
+          ),
+          if (!showPostedStatement) ...[
+            sectionGap,
+            _PostedStatementSection(quietForKyc: true, warningsOnly: true),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _PostedStatementSection extends StatelessWidget {
   const _PostedStatementSection({
-    required this.showHistory,
+    this.showEmpty = false,
     this.quietForKyc = false,
+    this.warningsOnly = false,
   });
-  final bool showHistory, quietForKyc;
+  final bool showEmpty, quietForKyc;
+
+  /// Leaves out the totals and the per-shipment rows.
+  final bool warningsOnly;
   @override
   Widget build(BuildContext c) => InvestorReadView(
     quietForKyc: quietForKyc,
     bloc: c.watch<FinancialScope>().postedReturnsSummary,
     builder: (summary) => InvestorReadView(
       bloc: c.watch<FinancialScope>().postedReturns,
-      hasMore: (value) => value.hasMore,
+      hasMore: warningsOnly ? null : (PostedReturns value) => value.hasMore,
       builder: (returns) => PostedSettlementView(
         summary: summary,
         returns: returns,
-        showHistory: showHistory,
+        showHistory: !warningsOnly,
+        showEmpty: showEmpty,
+        showTotals: !warningsOnly,
         onOpenHolding: (id, versionId) =>
             c.push(holdingLocation(id, versionId: versionId)),
       ),

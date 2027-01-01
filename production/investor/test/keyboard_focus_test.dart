@@ -140,7 +140,7 @@ void main() {
     tester,
   ) async {
     await open(tester, '/shipments/$fixtureListingId');
-    final pinned = find.byKey(const Key('open-investment-calculator'));
+    final pinned = find.widgetWithText(ShehnatButton, 'Invest');
     final menu = find.byType(NavigationBar);
     var visits = 0;
     // One trip round the page, ending where the bottom menu starts.

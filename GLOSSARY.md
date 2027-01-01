@@ -2,7 +2,15 @@
 
 ## Listing
 
-A funded offer to finance one trade made of one or more Shipments. It has a funding target, a status and an escrow. It settles once, when every Shipment is sold, using the summed cost of goods and the summed sale price.
+A funded offer to finance one export trade — backed by a Sales Order (from a Buyer) and a Purchase Order (from a vendor) that the Deal Broker already holds — made of one or more Shipments. It has a funding target, a funding completion date, a status and an escrow. It settles once, when every Shipment is sold, using the summed cost of goods and the summed sale price.
+
+## Sales Order
+
+The buyer's order confirming the purchase of the goods in an export trade, already held by the Deal Broker before posting the Listing.
+
+## Purchase Order
+
+The vendor/supplier order for procuring the goods in an export trade, already held by the Deal Broker before posting the Listing.
 
 ## Shipment
 
@@ -82,7 +90,9 @@ A Listing past its Cycle, or a Step past its planned duration. It is flagged to 
 
 ## Overdue
 
-A Listing that has been live for 5 days or more at Stage 0 without being fully funded. Staff may fill the remainder from the treasury or leave it open. There is no upper time limit and nothing is cancelled automatically.
+A Listing that is live at Stage 0 and has passed its funding completion date (specified on the Listing post) without being fully funded. Staff may fill the remainder from the treasury (subject to the usual maker-checker approval) or leave it open. Nothing is cancelled or filled automatically.
+
+_Note (not built yet):_ the current code and migrations still check a fixed global setting (`funding.overdue_days`, default 5 days after `live_at`) instead of a per-Listing funding completion date. Whether `funding.overdue_days` is fully replaced or kept as a default/fallback is still to be confirmed before implementation.
 
 ## Top-up
 

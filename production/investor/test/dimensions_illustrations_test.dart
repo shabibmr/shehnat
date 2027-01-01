@@ -52,10 +52,19 @@ void main() {
     ));
     final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(bar.destinations.length, 5);
+    final arts = <ShehnatArt>[];
     for (final destination in bar.destinations.cast<NavigationDestination>()) {
       expect(destination.icon, isA<ShehnatIllustration>());
       expect(destination.selectedIcon, isA<ShehnatIllustration>());
+      arts.add((destination.icon as ShehnatIllustration).art);
     }
+    expect(arts, [
+      ShehnatArt.home,
+      ShehnatArt.shipment,
+      ShehnatArt.investments,
+      ShehnatArt.wallet,
+      ShehnatArt.profile,
+    ]);
     await tester.tap(find.text('Wallet'));
     expect(selected, 3);
     expect(tester.takeException(), isNull);

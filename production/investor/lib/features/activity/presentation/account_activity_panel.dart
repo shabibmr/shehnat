@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -17,14 +16,7 @@ final class _ActivitySourceCubit extends Cubit<AccountEventKind?> {
 }
 
 class AccountActivityPanel extends StatelessWidget {
-  const AccountActivityPanel({
-    super.key,
-    this.compact = false,
-    this.hideAmounts = false,
-  });
-
-  final bool compact;
-  final bool hideAmounts;
+  const AccountActivityPanel({super.key});
 
   /// The page that holds this kind of record. The feed has no status.
   static String _recordPage(AccountEventKind kind) => switch (kind) {
@@ -34,54 +26,17 @@ class AccountActivityPanel extends StatelessWidget {
     AccountEventKind.inbox => '/profile/notifications',
   };
 
-  Widget _recent(BuildContext context, List<AccountEvent> events) {
-    final copy = InvestorStrings.of(context);
-    // The activity reader validates descending timestamp order.
-    final ordered = events;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (ordered.isEmpty) ShehnatEmptyState(title: copy.emptyActivity),
-        for (final event in ordered.take(3))
-          Material(
-            type: MaterialType.transparency,
-            child: ListTile(
-              key: ValueKey('home-activity-${event.kind.name}-${event.id}'),
-              contentPadding: EdgeInsets.zero,
-              title: Text(copy.activityLabel(event.kind)),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(formatInstant(context, event.occurredAt)),
-                  if (!hideAmounts && event.amountCents != null)
-                    Text(usdFromCents(event.amountCents!)),
-                ],
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go(_recordPage(event.kind)),
-            ),
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final copy = InvestorStrings.of(context);
     final scope = context.watch<FinancialScope>();
     if (scope.isClosed) return const SizedBox.shrink();
-    return InvestorArtPanel(
-      title: copy.recentAccountActivity,
-      illustration: ShehnatArt.documents,
-      child: BlocProvider(
+    return BlocProvider(
         key: ObjectKey(scope),
         create: (_) => _ActivitySourceCubit(),
         child: InvestorReadView(
-          quietForKyc: true,
           bloc: scope.activity,
-          builder: (events) => compact
-              ? _recent(context, events)
-              : BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
+          builder: (events) => BlocBuilder<_ActivitySourceCubit, AccountEventKind?>(
                 builder: (context, source) {
                   final visible = events
                       .where((event) => source == null || event.kind == source)
@@ -97,7 +52,6 @@ class AccountActivityPanel extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ShehnatSectionHeader(title: copy.infoActivityFilters),
                       Wrap(
                         spacing: 8,
                         runSpacing: 4,
@@ -114,15 +68,6 @@ class AccountActivityPanel extends StatelessWidget {
                                   .select(option.key),
                             ),
                         ],
-                      ),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          copy.infoRecentEventsShown(
-                            visible.length,
-                            events.length,
-                          ),
-                        ),
                       ),
                       if (events.isEmpty)
                         ShehnatEmptyState(title: copy.emptyActivity)
@@ -163,25 +108,11 @@ class AccountActivityPanel extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (source == null ||
-                          source == AccountEventKind.wallet ||
-                          source == AccountEventKind.topUpRequest ||
-                          source == AccountEventKind.withdrawalRequest)
-                        TextButton(
-                          onPressed: () => context.go('/wallet'),
-                          child: Text(InvestorStrings().openWalletHistory),
-                        ),
-                      if (source == null || source == AccountEventKind.inbox)
-                        TextButton(
-                          onPressed: () => context.go('/profile/notifications'),
-                          child: Text(InvestorStrings().openNotificationInbox),
-                        ),
                     ],
                   );
                 },
               ),
         ),
-      ),
     );
   }
 }

@@ -20,7 +20,6 @@ final class WalletStatementBloc extends Bloc<WalletStatementEvent, WalletStateme
   final WalletPageLoader _load;
   final int limit;
   static const pageSize = 50;
-  static const recentActivitySize = 5;
   static final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
   int _generation = 0;
   bool _retired = false;

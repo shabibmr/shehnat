@@ -21,10 +21,13 @@ import 'features/authentication/presentation/bloc/auth_bloc.dart';
 import 'features/authentication/presentation/bloc/auth_event.dart';
 import 'features/authentication/presentation/bloc/auth_state.dart';
 import 'features/investor_data/presentation/financial_scope.dart';
+import 'features/settings/presentation/investor_preferences_cubit.dart';
 import 'demo/demo_controls.dart';
 import 'demo/demo_app.dart';
 import 'demo/demo_tag.dart';
 import 'demo/demo_stores.dart';
+import 'features/notifications/presentation/notification_prompt.dart';
+import 'features/notifications/service/notification_coordinator.dart';
 import 'features/documents/pick_file.dart';
 import 'features/withdrawal/data/withdrawal_data.dart';
 import 'participation/data.dart';
@@ -44,6 +47,7 @@ class ShehnatInvestorApp extends StatefulWidget {
     this.demo,
     this.liveChanges,
     this.builder,
+    this.notifications,
   });
 
   final SessionRepository? sessionRepository;
@@ -57,6 +61,9 @@ class ShehnatInvestorApp extends StatefulWidget {
   final Stream<bool>? liveChanges;
   final TransitionBuilder? builder;
 
+  /// Absent in tests and in Demo Mode.
+  final NotificationCoordinator? notifications;
+
   @override
   State<ShehnatInvestorApp> createState() => _AppState();
 }
@@ -64,6 +71,8 @@ class ShehnatInvestorApp extends StatefulWidget {
 class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   late final SessionRepository _repository;
   DemoSettings? _demoSettings;
+  late final InvestorPreferencesCubit _preferences;
+  bool _ownsPreferences = false;
   bool _demoActive = false;
   int _demoRun = 0;
   late final AuthBloc _auth;
@@ -85,6 +94,10 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _demoSettings = widget.demo == null ? context.read<DemoSettings?>() : null;
+    final inheritedPrefs = context.read<InvestorPreferencesCubit?>();
+    _ownsPreferences = inheritedPrefs == null;
+    _preferences =
+        inheritedPrefs ?? InvestorPreferencesCubit(_demoSettings?.prefs);
     _repository =
         widget.sessionRepository ??
         (devTokenEnabled
@@ -93,7 +106,10 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
                 tokenStore: SecureTokenStore(),
               )
             : const UnconfiguredSessionRepository());
-    _auth = AuthBloc(_repository);
+    _auth = AuthBloc(
+      _repository,
+      beforeSignOut: widget.notifications?.beforeSignOut,
+    );
     _replaceScope(null, null);
     // Update dependencies before notifying the router of a session change.
     _subscription = _auth.stream.listen(_onAuth);
@@ -103,6 +119,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
       entryLocation: _repository is GoogleSessionRepository ? '/login' : '/welcome',
     );
     _listenAccess();
+    widget.notifications?.attach(_openFromNotification);
     _liveSubscription = widget.liveChanges?.listen(
       (account) => _financial.refreshLive(account: account),
     );
@@ -115,6 +132,11 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _refreshAccess();
       _scheduleAccessRefresh();
+      final notifications = widget.notifications;
+      if (notifications != null) {
+        unawaited(notifications.refresh());
+        unawaited(notifications.checkInbox(show: false));
+      }
     } else {
       _accessRefreshTimer?.cancel();
       _accessRefreshTimer = null;
@@ -148,8 +170,30 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           _access.state is! AccessLoading) {
         _refreshAccess();
+        unawaited(widget.notifications?.checkInbox());
       }
     });
+  }
+
+  // After the frame, so the router has seen the new session first.
+  void _openFromNotification(String path) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _router.router.go(path);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _syncNotifications() {
+    final notifications = widget.notifications;
+    if (notifications == null) return;
+    final session = _session;
+    if (session == null) {
+      unawaited(notifications.sessionEnded());
+    } else if (_demoActive) {
+      notifications.pause();
+    } else {
+      unawaited(notifications.sessionStarted(session.accountId, _api.api));
+    }
   }
 
   void _replaceScope(
@@ -238,6 +282,8 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     });
     _listenAccess();
     _scheduleAccessRefresh();
+    // A restore in progress is not a sign-out.
+    if (session != null || _auth.state is! AuthLoading) _syncNotifications();
     unawaited(oldAccess.close());
     oldApi.close();
     unawaited(oldFinancial.close());
@@ -343,6 +389,7 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     _api.close();
     unawaited(_financial.close());
     unawaited(_auth.close());
+    if (_ownsPreferences) unawaited(_preferences.close());
     super.dispose();
   }
 
@@ -352,16 +399,19 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
     final session = _session;
     final signedIn = session != null && _auth.isCurrentSession(session);
     if (_demoActive && settings != null && session != null && signedIn) {
-      return DemoApp(
-        key: ValueKey((session.accountId, _demoRun)),
-        prefs: settings.prefs,
-        clock: settings.clock,
-        prefix: demoPrefixFor(session.accountId),
-        loadUser: () => _loadDemoUser(session),
-        controls: DemoControls(
-          exit: () => _switchDemo(false),
-          reset: _resetDemo,
-          signOut: _signOutDemo,
+      return BlocProvider<InvestorPreferencesCubit>.value(
+        value: _preferences,
+        child: DemoApp(
+          key: ValueKey((session.accountId, _demoRun)),
+          prefs: settings.prefs,
+          clock: settings.clock,
+          prefix: demoPrefixFor(session.accountId),
+          loadUser: () => _loadDemoUser(session),
+          controls: DemoControls(
+            exit: () => _switchDemo(false),
+            reset: _resetDemo,
+            signOut: _signOutDemo,
+          ),
         ),
       );
     }
@@ -389,22 +439,37 @@ class _AppState extends State<ShehnatInvestorApp> with WidgetsBindingObserver {
           ),
         if (widget.demo case final demo?)
           RepositoryProvider<DemoControls>.value(value: demo),
+        if (widget.notifications case final notifications?)
+          RepositoryProvider<NotificationCoordinator>.value(
+            value: notifications,
+          ),
       ],
-      child: BlocProvider<AuthBloc>.value(
-        value: _auth,
-        child: BlocProvider<AccessBloc>.value(
-          value: _access,
-          child: MaterialApp.router(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: _auth),
+          BlocProvider<AccessBloc>.value(value: _access),
+          BlocProvider<InvestorPreferencesCubit>.value(value: _preferences),
+        ],
+        child: BlocBuilder<InvestorPreferencesCubit, InvestorPreferences>(
+          builder: (context, prefs) => MaterialApp.router(
             title: InvestorStrings.brandTitle, // Same as web/index.html.
             localizationsDelegates: const [InvestorStrings.delegate],
             supportedLocales: const [Locale('en')],
             theme: investorTheme(),
+            darkTheme: investorDarkTheme(),
+            themeMode: prefs.themeMode,
             debugShowCheckedModeBanner: false,
             routerConfig: _router.router,
             builder: (context, child) {
               final media = MediaQuery.of(context);
               var body = widget.builder?.call(context, child) ?? child!;
               if (widget.demo != null) body = DemoTagged(child: body);
+              if (widget.notifications case final notifications?) {
+                body = NotificationPrompt(
+                  notifications: notifications,
+                  child: body,
+                );
+              }
               body = KeyboardFocusFrame(child: body);
               return media.size.width >= 360
                   ? body

@@ -65,11 +65,23 @@ void main(){
     final f=InvestorFixture();
     final router=await start(tester,f);
     router.go('/profile/bank-accounts');await tester.pumpAndSettle();
-    final submit=find.text('Submit for verification');
-    await press(tester,submit);
+    await press(tester,find.text('Add Bank'));
+    await press(tester,find.text('Submit for verification'));
     expect(find.textContaining('Fill in the country'),findsOneWidget);
     expect(f.bankUploads,isEmpty);
     expect(f.addedBanks,isEmpty);
+  });
+
+  testWidgets('Add Bank opens the form and Cancel closes it',(tester) async{
+    final f=InvestorFixture();
+    final router=await start(tester,f);
+    router.go('/profile/bank-accounts');await tester.pumpAndSettle();
+    expect(find.text('Submit for verification'),findsNothing);
+    await press(tester,find.text('Add Bank'));
+    expect(find.byType(Dialog),findsOneWidget);
+    await press(tester,find.text('Cancel'));
+    expect(find.byType(Dialog),findsNothing);
+    expect(find.byKey(const Key('screen-WAL-04')),findsOneWidget);
   });
 
   testWidgets('failed refresh clears previously displayed accounts',(tester) async{

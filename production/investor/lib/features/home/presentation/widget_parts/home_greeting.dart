@@ -17,14 +17,15 @@ class HomeGreeting extends StatelessWidget {
         : null;
     final name = CompanionPresentation.fromAccess(access, accountId).name;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(copy.homeWelcomeBack, style: theme.bodyMedium),
         Semantics(
           header: true,
           child: ShehnatFitText(
             name == null ? copy.homeHi : copy.homeHiName(name),
-            style: theme.titleLarge,
+            style: theme.headlineSmall,
+            textAlign: TextAlign.end,
           ),
         ),
       ],

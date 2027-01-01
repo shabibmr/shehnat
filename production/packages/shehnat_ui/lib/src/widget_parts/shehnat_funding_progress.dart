@@ -8,10 +8,14 @@ class ShehnatFundingProgress extends StatelessWidget {
     required this.basisPoints,
     required this.label,
     required this.unavailableLabel,
+    this.marker,
   });
 
   final int? basisPoints;
   final String label, unavailableLabel;
+
+  /// Shown alone on the bar, without words, at the end of the filled part.
+  final Widget? marker;
 
   @override
   Widget build(BuildContext context) {
@@ -29,32 +33,40 @@ class ShehnatFundingProgress extends StatelessWidget {
     final percent = remainder == 0
         ? '$whole%'
         : '$whole.${remainder.toString().padLeft(2, '0')}%';
+    final bar = LinearProgressIndicator(
+      value: points / 10000,
+      minHeight: 8,
+      color: t.primary,
+      backgroundColor: t.surfaceSubtle,
+      borderRadius: BorderRadius.circular(ShehnatRadius.control),
+    );
     return Semantics(
       label: '$label: $percent',
       excludeSemantics: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: ShehnatSpace.space1,
-            children: [
-              Text(label),
-              Text(
-                percent,
-                style: _numberStyle(context),
-                textDirection: TextDirection.ltr,
-              ),
-            ],
-          ),
-          const SizedBox(height: ShehnatSpace.space1),
-          LinearProgressIndicator(
-            value: points / 10000,
-            minHeight: 8,
-            color: t.primary,
-            backgroundColor: t.surfaceSubtle,
-            borderRadius: BorderRadius.circular(ShehnatRadius.control),
-          ),
-        ],
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: marker != null
+            ? [
+                Stack(
+                  alignment: AlignmentDirectional(points / 5000 - 1, 0),
+                  children: [bar, marker!],
+                ),
+              ]
+            : [
+                Wrap(
+                  spacing: ShehnatSpace.space1,
+                  children: [
+                    Text(label),
+                    Text(
+                      percent,
+                      style: _numberStyle(context),
+                      textDirection: TextDirection.ltr,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: ShehnatSpace.space1),
+                bar,
+              ],
       ),
     );
   }

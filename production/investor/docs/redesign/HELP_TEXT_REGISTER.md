@@ -5,8 +5,8 @@ Inventory for IR-14.01. Text lives in `lib/l10n/` unless noted. **On 25 December
 | Text key | Kind | Where it shows | Source file | Approval state |
 | --- | --- | --- | --- | --- |
 | `welcomeRisk` | Risk | Welcome | `account_strings.dart` | Owner approved 25 December 2026; compliance approved by Shibili, reported by the owner 25 December 2026 |
-| `opportunityCapitalAtRisk` | Risk | Opportunity cards | `explore_strings.dart` | Owner approved 25 December 2026; compliance approved by Shibili, reported by the owner 25 December 2026 |
 | `understandTheRisk`, `expectedFiguresAreProjectionsNot` | Risk | Opportunity details | `explore_strings.dart` | Owner approved 25 December 2026; compliance approved by Shibili, reported by the owner 25 December 2026 |
+| `capitalAtRiskShort` | Risk | Opportunity details; the two texts above open from its ? icon | `explore_strings.dart` | Owner approved 25 December 2026; compliance review by Shibili not recorded |
 | `calculatorDisclaimer` | Risk | Return calculator | `investment_strings.dart` | Owner approved 25 December 2026; compliance approved by Shibili, reported by the owner 25 December 2026 |
 | `calculatorRuleNote`, `calculatorTermsVersion` | Risk | Return calculator | `investment_strings.dart` | Owner approved 25 December 2026; compliance approved by Shibili, reported by the owner 25 December 2026 |
 | Consent line "I have reviewed the terms and understand that capital is at risk." | Risk | Invest review | `participation/invest_page.dart` | Owner approved 25 December 2026; compliance approved by Shibili, reported by the owner 25 December 2026 |

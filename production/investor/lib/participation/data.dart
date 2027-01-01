@@ -1,4 +1,3 @@
-import 'package:shehnat_investor/features/notifications/data/inbox.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/features/wallet_statement/domain/statement_period.dart';
 import 'package:shehnat_investor/features/activity/domain/account_event.dart';
@@ -83,7 +82,10 @@ class Holding {
       refundedCents = reqCents(json, 'refunded_cents'),
       count = reqInt(json, 'contribution_count'),
       stage = reqInt(json, 'stage'),
-      lastContributionAt = reqString(json, 'last_contribution_at') {
+      lastContributionAt = reqString(json, 'last_contribution_at'),
+      origin = optString(json, 'origin_country'),
+      destination = optString(json, 'destination_country'),
+      expectedCompletionAt = optString(json, 'expected_completion_at') {
     if (id.trim().isEmpty || (versionId != null && versionId!.trim().isEmpty) || count <= 0 ||
         BigInt.parse(contributedCents) <= BigInt.zero ||
         BigInt.parse(refundedCents) < BigInt.zero ||
@@ -104,6 +106,21 @@ class Holding {
 
   /// Total planned trade cost of the version held; null if not reported.
   final String? dealAmountCents;
+
+  /// Optional route and schedule metadata for portfolio cards.
+  final String? origin, destination, expectedCompletionAt;
+
+  /// Whole calendar days from [now] until [expectedCompletionAt], if reported.
+  int? etaDays(DateTime now) {
+    final raw = expectedCompletionAt;
+    if (raw == null) return null;
+    final target = DateTime.tryParse(raw);
+    if (target == null) return null;
+    final start = DateTime.utc(now.year, now.month, now.day);
+    final end = DateTime.utc(target.year, target.month, target.day);
+    return end.difference(start).inDays;
+  }
+
   (String, String?) get key => (id, versionId);
 }
 
@@ -779,9 +796,6 @@ final class InvestorReadRepository {
       readAccountActivity(await _api.accountActivity());
   InvestorReadRepository(this._api);
   final InvestorApi _api;
-
-  Future<String> unreadNotifications() async =>
-      InboxPage.fromJson(await _api.notifications()).unreadCount;
 
   Future<DiscoveryOptions> listingOptions() =>
       DiscoveryRepository(_api).loadOptions();

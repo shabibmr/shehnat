@@ -296,10 +296,8 @@ void main() {
     expect(find.text('Load older transactions'), findsOneWidget);
     expect(find.text('Download CSV'), findsNothing);
     expect(find.textContaining('Ledger ${id(3)}'), findsNothing);
-    await tester.ensureVisible(find.text('Transaction details'));
-    await tester.tap(find.text('Transaction details'));
-    await tester.pumpAndSettle();
-    expect(find.text('Wallet debit'), findsOneWidget);
+    // A debit reads from its minus sign; there is nothing to open.
+    expect(find.textContaining('123.45'), findsOneWidget);
     expect(find.text('Ledger code'), findsNothing);
     expect(find.text('Journal reference · ${id(3)}'), findsNothing);
     bloc.add(const WalletStatementFilterChanged(direction: 'credit'));

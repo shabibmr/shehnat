@@ -9,18 +9,27 @@ import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/participation/data.dart';
 
 /// Drops the zeros the server pads decimals with; the value is unchanged.
-String shownQuantity(String value) => value.contains('.')
-    ? value.replaceFirst(RegExp(r'\.?0+$'), '')
-    : value;
+String shownQuantity(String value) =>
+    value.contains('.') ? value.replaceFirst(RegExp(r'\.?0+$'), '') : value;
 
 const _pageSize = 100;
 
 /// The first items of one card, read together with the cards around it. Shows
 /// nothing until loaded, or when the server does not return this card.
 class CardQuantities extends StatelessWidget {
-  const CardQuantities(this.cards, this.index, {super.key});
+  const CardQuantities(
+    this.cards,
+    this.index, {
+    super.key,
+    this.hideEmpty = false,
+    this.style,
+  });
   final List<QuantityPair> cards;
   final int index;
+
+  /// Leaves out the line that says nothing is recorded.
+  final bool hideEmpty;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -34,11 +43,12 @@ class CardQuantities extends StatelessWidget {
     >(
       bloc: bloc,
       builder: (context, state) {
-        final summary =
-            state is ReadReady<Map<QuantityPair, QuantitySummary>>
+        final summary = state is ReadReady<Map<QuantityPair, QuantitySummary>>
             ? state.value[cards[index]]
             : null;
-        if (summary == null) return const SizedBox.shrink();
+        if (summary == null || (hideEmpty && summary.lines.isEmpty)) {
+          return const SizedBox.shrink();
+        }
         final copy = InvestorStrings.of(context);
         return Text(
           summary.lines.isEmpty
@@ -49,7 +59,7 @@ class CardQuantities extends StatelessWidget {
                   if (summary.moreLines > 0)
                     copy.moreQuantities(summary.moreLines),
                 ].join(' · '),
-          style: Theme.of(context).textTheme.bodySmall,
+          style: style ?? Theme.of(context).textTheme.bodyLarge,
         );
       },
     );

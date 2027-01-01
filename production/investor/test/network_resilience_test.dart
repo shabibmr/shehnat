@@ -11,7 +11,8 @@ import 'participation_fixtures.dart';
 
 /// IR-17.06: offline, slow network, repeated taps and first load on the main
 /// read screens. No case may send a command.
-const _routes = ['/home', '/shipments', '/portfolio', '/wallet', '/profile'];
+const _routes = ['/home', '/shipments', '/portfolio', '/wallet',
+  '/profile', '/profile/activity'];
 
 const _identity = ['/api/v1/me', '/api/v1/me/party'];
 

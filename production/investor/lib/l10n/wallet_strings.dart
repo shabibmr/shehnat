@@ -11,19 +11,12 @@ mixin WalletStrings {
   String get closingBalance => 'Closing balance to date';
   String get separateHolds => 'On hold';
   String get totalsUnavailable => 'Balances for this period are unavailable.';
-  String get fromDay => 'From date (UTC)';
-  String get throughDay => 'Through date (UTC, inclusive)';
+  String get fromDay => 'From date';
+  String get throughDay => 'To date';
   String get invalidPeriod =>
-      'Enter both dates in YYYY-MM-DD order, with the earlier date first, or leave both blank.';
+      'Enter both dates as DD-MM-YYYY, with the earlier date first, or leave both blank.';
   String appliedPeriod(String from, String through) =>
-      'Posted from $from through $through UTC';
-  String get journalDetails => 'Transaction details';
-  String journalDirection(int sign) => switch (sign) {
-    -1 => 'Wallet debit',
-    1 => 'Wallet credit',
-    _ => 'No net wallet change',
-  };
-  String get recentAccountActivity => 'Recent account activity';
+      'Showing transactions from $from to $through';
   String get emptyActivity => 'No account activity yet';
   String activityLabel(AccountEventKind kind) => switch (kind) {
     AccountEventKind.wallet => 'Wallet entry posted',
@@ -39,7 +32,7 @@ mixin WalletStrings {
   String get applyFilters => 'Apply filters';
   String get noBankAccountsAddedYet => 'No bank accounts added yet.';
   String get correctTheDetailsBelowAnd =>
-      'Correct the details below and upload fresh proof to resubmit for verification.';
+      'Use Add Bank with corrected details and fresh proof to resubmit for verification.';
   String get aRejectedAccountRequiresA =>
       'A rejected account requires a new submission with fresh proof. Verification is required again.';
   String get recentVerificationHistory => 'Recent verification history';
@@ -63,6 +56,7 @@ mixin WalletStrings {
   String get noRecordedAccountHistory => 'No recorded account history';
   String get unreadOnly => 'Unread only';
   String get markAsRead => 'Mark as read';
+  String get markAllAsRead => 'Mark all as read';
   String recordedRequestStatus(String value) =>
       'Recorded request status: $value';
   String beneficiary(String value) => 'Beneficiary: $value';
@@ -72,6 +66,7 @@ mixin WalletStrings {
   String usd(String value) => signedDollars(value);
   String proof(String value) => 'Proof: $value';
   String get addABankAccount => 'Add a bank account';
+  String get addBank => 'Add Bank';
   String bankTransferRecorded(String value) => 'Bank transfer recorded: $value';
   String independentlyConfirmed(String value) =>
       'Independently confirmed: $value';
@@ -104,12 +99,10 @@ mixin WalletStrings {
   String get uploadTransferProof => 'Upload transfer proof';
   String get enterAUsdAmountWithin =>
       'Enter a dollar amount within the supported limit.';
-  String get chooseAPdfJpegOr => 'Choose a PDF, JPEG or PNG file up to 5 MiB.';
+  String get chooseAPdfJpegOr => 'Choose a PDF, JPEG or PNG file up to 5 MB.';
   String get proofReceivedNoCredit =>
       'Proof received. We will check it before adding the money to your wallet.';
-  String get transactionTypeExactLedgerCode => 'Transaction type';
-  String get leaveBlankForAllTypes => 'Leave blank for all types.';
-  String get yyyyMmDd => 'YYYY-MM-DD';
+  String get ddMmYyyy => 'DD-MM-YYYY';
   String get theFileIsTheServer =>
       'Download your statement for the whole period.';
   String get downloadCsv => 'Download CSV';
@@ -118,11 +111,7 @@ mixin WalletStrings {
       'Load all transactions before downloading.';
   String get unableToLoadStatement => 'Unable to load statement';
   String get unableToLoadOlderRecords => 'Unable to load older records';
-  String get recentWalletActivity => 'Recent wallet activity';
-  String get unableToLoadWalletActivity => 'Unable to load wallet activity';
-  String get retryWalletActivity => 'Retry wallet activity';
   String get noRecordedWalletActivity => 'No recorded wallet activity';
-  String get viewWalletStatement => 'View wallet statement';
   String get unableToLoadBankAccounts =>
       'Unable to load bank accounts. Refresh or sign in again.';
   String removeAccountTooltip(String p1) => 'Remove $p1';
@@ -215,9 +204,9 @@ mixin WalletStrings {
   String get thisAccountCannotRequestA =>
       'This account cannot request a transfer right now.';
   String get proofIsAlreadyWithStaff =>
-      'Proof is already with staff. Refresh history.';
+      'We are already reviewing this proof. Refresh to see the latest status.';
   String get thisRequestIsAlreadyWith =>
-      'This request is already with staff. Refresh history.';
+      'This request is already under review. Refresh to see the latest status.';
   String get thisRequestDoesNotMatch =>
       'This request does not match the earlier amount. Refresh history before trying again.';
   String get transferReferenceNotCreated =>
@@ -229,7 +218,6 @@ mixin WalletStrings {
   String theStatementFileIsNot(String p1) =>
       'The statement file is not available.$p1';
   String get statementFileUnavailable => 'The statement file is not available.';
-  String get posted => 'Posted';
   String get awaitingApprovalFundsAreHeld =>
       'Awaiting approval. Funds are held.';
   String get approvedForPayoutFundsRemain => 'Approved. Payment is pending.';
@@ -297,13 +285,13 @@ mixin WalletStrings {
   String get anotherWindowIsResolvingThis =>
       'Another window is resolving this request. Refresh before continuing.';
   String get requestNotDispatchedRefreshAccess =>
-      'Request not dispatched. Refresh access before continuing.';
+      'Your request was not sent. Refresh your account and try again.';
   String get anotherWindowIsResolvingA =>
       'Another window is resolving a withdrawal. Refresh before continuing.';
   String get requestWasNotConfirmedRefresh =>
       'Request was not confirmed. Refresh before trying again.';
   String get theServerRefusedThisRetry =>
-      'This retry was refused. Check the recorded outcome or contact support. Do not create another request.';
+      'We couldn’t retry this request. Check its status or contact support before creating a new one.';
   String get resultIsUnresolvedRetryOnly =>
       'Result is unresolved. Retry only this saved request; do not create another.';
   String get closeAccountHistory => 'Close account history';
@@ -350,12 +338,12 @@ mixin WalletStrings {
   String get withdrawalRejected => 'Withdrawal rejected';
   String get withdrawalRecordedAsPaid => 'Withdrawal recorded as paid';
   String get withdrawalFailed => 'Withdrawal failed';
-  String get contributionRefundRecorded => 'Contribution refund recorded';
+  String get contributionRefundRecorded => 'Invested amount refund recorded';
   String get walletTopUpRecorded => 'Wallet top-up recorded';
   String get walletTopUpReversalRecorded => 'Wallet top-up reversal recorded';
   String get yourDeliveredInAppAccount =>
       'Your delivered in-app account notices.';
-  String get walletTransactionHistory => 'Wallet transaction history';
+  String get walletTransactionHistory => 'History';
   String get loadOlderPaymentRequests => 'Load older payment requests';
   String get retryOlderPaymentRequests => 'Retry older payment requests';
   String get noMatchingTransactions => 'No matching transactions';
@@ -376,8 +364,6 @@ mixin WalletStrings {
       'Request cancelled. The money is back in your wallet.';
   String get noMatchingEventsInThis =>
       'No matching events in this recent activity window.';
-  String get openWalletHistory => 'Open wallet history';
-  String get openNotificationInbox => 'Open notification inbox';
   String get requestSubmittedForReview =>
       'Request submitted. We will review it.';
   String savedRequestPending(String amount) =>

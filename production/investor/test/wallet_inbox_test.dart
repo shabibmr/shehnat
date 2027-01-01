@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shehnat_investor/features/notifications/presentation/notifications_page.dart';
 import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/features/notifications/data/inbox.dart';
 import 'package:shehnat_investor/features/notifications/presentation/inbox_cubit.dart';
@@ -14,7 +15,7 @@ import 'package:shehnat_investor/features/top_up/presentation/top_up_cubit.dart'
 import 'package:shehnat_investor/features/withdrawal/data/withdrawal_data.dart';
 
 import 'participation_fixtures.dart';
-import 'participation_test.dart' show start, click, reveal;
+import 'participation_test.dart' show start, reveal;
 
 const _first = '00000000-0000-4000-8000-000000000011';
 const _second = '00000000-0000-4000-8000-000000000012';
@@ -231,18 +232,19 @@ void main() {
     expect(find.text('Payments not available'), findsOneWidget);
   });
 
-  testWidgets('wallet actions and the hold note follow the balance', (
+  testWidgets('wallet with nothing held shows no hold note', (
     tester,
   ) async {
     final router = await start(tester, InvestorFixture());
     router.go('/wallet');
     await tester.pumpAndSettle();
-    await reveal(
-      tester,
+    await reveal(tester, find.text('History'));
+    // Nothing is held, so there is nothing to say about holds.
+    expect(
       find.text('Money on hold is not part of your available balance.'),
+      findsNothing,
     );
-    await click(tester, 'View wallet statement');
-    expect(find.text('Wallet transaction history'), findsOneWidget);
+    expect(find.text('View wallet statement'), findsNothing);
   });
 
   testWidgets('without a verified bank only the bank setup is offered', (
@@ -387,12 +389,68 @@ void main() {
     final router = await start(tester, fixture);
     router.go('/profile/notifications');
     await tester.pumpAndSettle();
-    await reveal(tester, find.text('10 Dec 2026'));
+    await reveal(tester, find.text('10-12-2026'));
     await reveal(tester, find.text('Open'));
     expect(find.text('Open'), findsOneWidget);
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/portfolio');
+  });
+
+  testWidgets('mark all as read button marks loaded unread notices', (
+    tester,
+  ) async {
+    final readIds = <String>{};
+    final posted = <String>[];
+    final fixture = InvestorFixture()
+      ..intercept = (request) async {
+        if (request.url.path == '/api/v1/me/notifications') {
+          Map<String, dynamic> item(String id, String notice, String at) => {
+            'id': id,
+            'created_at': at,
+            'delivered_at': at,
+            'read_at': readIds.contains(id) ? '2026-12-10T12:00:00Z' : null,
+            'notice': notice,
+          };
+          final items = [
+            item(_second, 'listing.funded', '2026-12-10T10:00:00Z'),
+            item(_first, 'listing.approved', '2026-12-08T10:00:00Z'),
+          ];
+          final unread = items.where((i) => i['read_at'] == null).length;
+          return _json({
+            'items': [
+              for (final i in items)
+                if (request.url.queryParameters['unread'] != 'true' ||
+                    i['read_at'] == null)
+                  i,
+            ],
+            'nextCursor': null,
+            'unreadCount': '$unread',
+          });
+        }
+        final match = RegExp(
+          r'^/api/v1/me/notifications/([^/]+)/read$',
+        ).firstMatch(request.url.path);
+        if (request.method == 'POST' && match != null) {
+          final id = match.group(1)!;
+          posted.add(id);
+          readIds.add(id);
+          return _json({'id': id, 'readAt': '2026-12-10T12:00:00Z'});
+        }
+        return null;
+      };
+    final router = await start(tester, fixture);
+    router.go('/profile/notifications');
+    await tester.pumpAndSettle();
+    final button = find.text('Mark all as read');
+    await reveal(tester, button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(posted, [_second, _first]);
+    expect(find.text('Mark all as read'), findsNothing);
+    expect(find.text('Unread: 0'), findsOneWidget);
+    // Read notices leave the list.
+    expect(find.byType(RecordedNoticeCard), findsNothing);
   });
 
   testWidgets('an activity row opens its own record page', (tester) async {
@@ -407,7 +465,7 @@ void main() {
       ];
     FlutterSecureStorage.setMockInitialValues({});
     final router = await start(tester, fixture);
-    router.go('/profile');
+    router.go('/profile/activity');
     await tester.pumpAndSettle();
     final row = find.byKey(const ValueKey('activity-withdrawalRequest-$_first'));
     await reveal(tester, row);

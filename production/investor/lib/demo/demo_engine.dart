@@ -191,8 +191,8 @@ class DemoEngine {
     while (true) {
       var due = state['nextDealAt'] as int;
       void Function() run = () {
-        _createDeal(due);
-        _notice('listing.approved', due);
+        final deal = _createDeal(due);
+        _notice('listing.approved', due, deal);
         state['nextDealAt'] = due + interval;
         changes.market = true;
       };
@@ -283,7 +283,7 @@ class DemoEngine {
 
   void _funded(Json d, int at) {
     d['fundedAt'] = at;
-    if (invested(d)) _notice('listing.funded', at);
+    if (invested(d)) _notice('listing.funded', at, d);
   }
 
   void _stepDeal(Json d, int at, DemoChanges changes) {
@@ -311,7 +311,7 @@ class DemoEngine {
         1 => 'shipment.start',
         5 => 'proceeds.consumed',
         _ => 'shipment.verify',
-      }, at);
+      }, at, d);
     }
   }
 
@@ -341,7 +341,7 @@ class DemoEngine {
       c['payout'] = a.payout.toInt();
       _transaction('settlement_payout', a.payout.toInt(), at);
     }
-    _notice('shipment.complete', at);
+    _notice('shipment.complete', at, d);
     changes.account = true;
   }
 
@@ -410,11 +410,12 @@ class DemoEngine {
     return id;
   }
 
-  void _notice(String code, int at) {
+  void _notice(String code, int at, [Json? deal]) {
     final notices = state['notices'] as List;
     notices.add(<String, dynamic>{
       'id': newId(),
       'code': code,
+      if (deal != null) 'subject': deal['name'],
       'at': at,
       'readAt': null,
     });

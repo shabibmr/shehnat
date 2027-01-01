@@ -86,6 +86,8 @@ void main() {
   testWidgets('gallery taps are local, states and reduced motion are visible', (
     tester,
   ) async {
+    // This test verifies the transition from motion to reduced motion.
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pumpWidget(const InvestorComponentGallery());
     final cubit = tester.element(find.byType(MaterialApp)).read<GalleryCubit>();
     cubit.change(section: GallerySection.buttons);

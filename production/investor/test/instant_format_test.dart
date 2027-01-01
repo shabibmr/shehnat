@@ -18,7 +18,7 @@ Future<String> render(
         home: Builder(
           builder: (context) {
             // Server instants arrive in UTC.
-            out = formatInstant(context, local.toUtc(), now: now);
+            out = formatInstant(context, local.toUtc());
             return const SizedBox();
           },
         ),
@@ -29,34 +29,41 @@ Future<String> render(
 }
 
 void main() {
-  testWidgets('shows local time with a readable day', (tester) async {
+  testWidgets('shows local time with a numeric day', (tester) async {
     expect(
       await render(tester, DateTime(2026, 12, 16, 18, 30)),
-      'Today, 6:30 PM',
+      '16-12-2026, 6:30 PM',
     );
     expect(
       await render(tester, DateTime(2026, 12, 15, 9, 5)),
-      'Yesterday, 9:05 AM',
+      '15-12-2026, 9:05 AM',
     );
     expect(
       await render(tester, DateTime(2026, 12, 14, 18, 30)),
-      '14 Dec, 6:30 PM',
+      '14-12-2026, 6:30 PM',
     );
     expect(
       await render(tester, DateTime(2025, 3, 3, 18, 30)),
-      '3 Mar 2025, 6:30 PM',
+      '03-03-2025, 6:30 PM',
     );
   });
 
   testWidgets('honours the 24-hour setting', (tester) async {
     expect(
       await render(tester, DateTime(2026, 12, 14, 18, 30), use24: true),
-      '14 Dec, 18:30',
+      '14-12-2026, 18:30',
     );
   });
 
   test('formats a day alone and leaves unreadable text as it is', () {
-    expect(formatDateText('2027-01-28'), '28 Jan 2027');
+    expect(formatDateText('2027-01-28'), '28-01-2027');
     expect(formatDateText('soon'), 'soon');
+  });
+
+  test('turns a typed day into the order the server takes', () {
+    expect(isoFromTypedDate(' 28-01-2027 '), '2027-01-28');
+    expect(isoFromTypedDate(''), '');
+    expect(isoFromTypedDate('2027-01-28'), '?');
+    expect(isoFromTypedDate('1-2-2027'), '?');
   });
 }

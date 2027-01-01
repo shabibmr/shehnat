@@ -1,119 +1,46 @@
 import 'package:shehnat_investor/l10n/investor_strings.dart';
-import 'package:shehnat_investor/features/access/presentation/bloc/access_bloc.dart';
-
-
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart'
-    show
-        ReadContext,
-        WatchContext;
-import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart' show ReadContext, WatchContext;
 import 'package:shehnat_ui/shehnat_ui.dart';
 import 'package:shehnat_investor/api/api_client.dart';
-import 'package:shehnat_investor/widgets/investor_feedback.dart';
-import 'package:shehnat_investor/widgets/term_help.dart';
-import 'package:shehnat_investor/widgets/investor_financial.dart';
-
 import 'package:shehnat_investor/features/investor_data/presentation/financial_scope.dart';
+import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_summary_header.dart';
 
 import 'package:shehnat_investor/features/wallet_statement/presentation/wallet_statement_view.dart';
 
 import 'journey_page.dart';
 
-class WalletPage extends StatefulWidget {
+class WalletPage extends StatelessWidget {
   const WalletPage({super.key});
-  @override
-  State<WalletPage> createState() => _WalletPageState();
-}
-
-class _WalletPageState extends State<WalletPage> {
-  final _statement = GlobalKey();
 
   @override
   Widget build(BuildContext c) => JourneyPage(
     id: 'WAL-01',
     title: InvestorStrings.of(c).wallet,
-    refresh: () => c.read<FinancialScope>().refreshWalletReads(),
+    pullToRefresh: true,
+    actions: [
+      IconButton(
+        tooltip: InvestorStrings.of(c).helpAvailableTitle,
+        icon: const Icon(Icons.help_outline),
+        onPressed: () => showDialog<void>(
+          context: c,
+          builder: (dialog) => AlertDialog(
+            title: Text(InvestorStrings.of(dialog).helpAvailableTitle),
+            content: Text(InvestorStrings.of(dialog).helpAvailableBody),
+          ),
+        ),
+      ),
+    ],
+    refresh: () => c.read<FinancialScope>()
+      ..refreshDashboardReads()
+      ..refreshWalletReads(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InvestorReadView(
-          bloc: c.watch<FinancialScope>().wallet,
-          builder: (w) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              InvestorLedgerKpi(
-                label: InvestorStrings.of(c).availableWalletBalance,
-                cents: w.walletBalanceCents,
-                currency: w.currency,
-                signature: true,
-                illustration: ShehnatArt.wallet,
-              ),
-              sectionGap,
-              ShehnatPanel(
-                title: InvestorStrings.of(c).separateHolds,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(InvestorStrings.of(c).holdsNotAvailable),
-                    InvestorLedgerRow(
-                      label: InvestorStrings.of(c).withdrawalHold,
-                      cents: w.withdrawalHoldCents,
-                      currency: w.currency,
-                    ),
-                    InvestorLedgerRow(
-                      label: InvestorStrings.of(c).complianceHold,
-                      cents: w.complianceHoldCents,
-                      currency: w.currency,
-                    ),
-                  ],
-                ),
-              ),
-              TermHelp(
-                title: InvestorStrings.of(c).helpAvailableTitle,
-                body: InvestorStrings.of(c).helpAvailableBody,
-              ),
-              if (w.withdrawalRestricted)
-                ShehnatCallout(
-                  lead: InvestorStrings.of(c).withdrawalsRestricted,
-                  tone: ShehnatCalloutTone.attention,
-                  message: InvestorStrings.of(c).yourAccountCurrentlyHasA,
-                ),
-            ],
-          ),
-        ),
-        sectionGap,
-        ShehnatButton(
-          label: InvestorStrings.of(c).addFunds,
-          illustration: ShehnatArt.addFunds,
-          onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands
-              ? () => c.push('/wallet/add')
-              : null,
-          variant: ShehnatButtonVariant.secondary,
-        ),
-        const SizedBox(height: 12),
-        ShehnatButton(
-          label: InvestorStrings.of(c).withdraw,
-          illustration: ShehnatArt.withdraw,
-          onPressed: c.watch<AccessBloc>().state.canOpenWalletCommands
-              ? () => c.push('/wallet/withdraw')
-              : null,
-          variant: ShehnatButtonVariant.secondary,
-        ),
-        const SizedBox(height: 12),
-        ShehnatButton(
-          label: InvestorStrings.of(c).viewWalletStatement,
-          variant: ShehnatButtonVariant.secondary,
-          onPressed: () {
-            final target = _statement.currentContext;
-            if (target != null) Scrollable.ensureVisible(target);
-          },
-        ),
-        sectionGap,
-        sectionGap,
+        WalletSummaryHeader(key: ObjectKey(c.watch<FinancialScope>())),
+        const SizedBox(height: ShehnatSpace.space5),
         ShehnatSectionHeader(
-          key: _statement,
           title: InvestorStrings.of(c).walletTransactionHistory,
         ),
         const SizedBox(height: 16),

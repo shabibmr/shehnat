@@ -535,6 +535,24 @@ class InvestorApi {
     ).toString(),
   );
 
+  Future<Map<String, dynamic>> registerPushDevice(
+    String token,
+    String platform,
+  ) => _client.sendJson('PUT', '/api/v1/me/push-devices', {
+    'token': token,
+    'platform': platform,
+  });
+
+  Future<Map<String, dynamic>> removePushDevice(String token) => _client
+      .sendJson('POST', '/api/v1/me/push-devices/remove', {'token': token});
+
+  Future<Map<String, dynamic>> notificationPreferences() =>
+      _client.getJson('/api/v1/me/notification-preferences');
+
+  Future<Map<String, dynamic>> setNotificationPreferences(
+    Map<String, bool> groups,
+  ) => _client.sendJson('PUT', '/api/v1/me/notification-preferences', groups);
+
   Future<Map<String, dynamic>> markNotificationRead(String id) =>
       _client.sendJson(
         'POST',
@@ -571,12 +589,46 @@ class InvestorApi {
     required String from,
     required String through,
     required String format,
+  }) => _downloadStatement(
+    endpoint: '/api/v1/me/wallet/statement',
+    from: from,
+    through: through,
+    format: format,
+  );
+
+  Future<List<int>> tradesStatement({
+    required String from,
+    required String through,
+    required String format,
+  }) => _downloadStatement(
+    endpoint: '/api/v1/me/portfolio/statement',
+    from: from,
+    through: through,
+    format: format,
+  );
+
+  Future<List<int>> returnsStatement({
+    required String from,
+    required String through,
+    required String format,
+  }) => _downloadStatement(
+    endpoint: '/api/v1/me/returns/statement',
+    from: from,
+    through: through,
+    format: format,
+  );
+
+  Future<List<int>> _downloadStatement({
+    required String endpoint,
+    required String from,
+    required String through,
+    required String format,
   }) async {
     if (format != 'csv' && format != 'pdf') {
       throw ArgumentError.value(format, 'format');
     }
     final path = Uri(
-      path: '/api/v1/me/wallet/statement',
+      path: endpoint,
       queryParameters: {'from': from, 'through': through, 'format': format},
     ).toString();
     final response = await _client.getBytes(path);

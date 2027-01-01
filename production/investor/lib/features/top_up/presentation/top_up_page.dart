@@ -2,7 +2,6 @@ import 'package:shehnat_investor/l10n/instant_format.dart';
 import 'package:shehnat_investor/widgets/investor_art_panel.dart';
 import 'package:shehnat_investor/l10n/investor_strings.dart';
 import 'package:shehnat_investor/l10n/information_strings.dart';
-import 'package:shehnat_investor/widgets/investor_layout.dart';
 
 import 'dart:typed_data';
 
@@ -25,6 +24,7 @@ import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_b
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_event.dart';
 import 'package:shehnat_investor/features/investor_data/presentation/bloc/read_state.dart';
 import 'package:shehnat_investor/money.dart';
+import 'package:shehnat_investor/participation/journey_page.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 
 import '../data/top_up_history.dart';
@@ -42,11 +42,12 @@ class AddFundsPage extends StatelessWidget {
     if (session is! AuthAuthenticated ||
         !allowed ||
         !auth.isCurrentSession(session.account)) {
-      return ScaffoldPage(
-        screenId: 'WAL-02',
-        illustration: ShehnatArt.addFunds,
+      return JourneyPage(
+        id: 'WAL-02',
         title: InvestorStrings.of(context).addFunds,
-        purpose: InvestorStrings.of(context).verifiedInvestorAccessIsRequired,
+        child: Text(
+          InvestorStrings.of(context).verifiedInvestorAccessIsRequired,
+        ),
       );
     }
     final api = context.watch<InvestorApi>();
@@ -95,15 +96,18 @@ class _TopUpView extends StatelessWidget {
   final VoidCallback refreshWallet;
 
   @override
-  Widget build(BuildContext context) => ScaffoldPage(
-    screenId: 'WAL-02',
-    illustration: ShehnatArt.addFunds,
-    layout: InvestorPageLayout.detailedForm,
+  Widget build(BuildContext context) => JourneyPage(
+    id: 'WAL-02',
     title: InvestorStrings.of(context).addFunds,
-    purpose: InvestorStrings.of(context).aTransferRequestDoesNot,
-    children: current()
-        ? [
-            BlocListener<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: current()
+          ? [
+              InvestorNotice(
+                message: InvestorStrings.of(context).aTransferRequestDoesNot,
+              ),
+              const SizedBox(height: ShehnatSpace.space2),
+              BlocListener<ReadBloc<TopUpHistory>, ReadState<TopUpHistory>>(
               listener: (context, state) {
                 if (state is ReadReady<TopUpHistory>) {
                   context.read<TopUpCubit>().reconcile(state.value);
@@ -298,6 +302,7 @@ class _TopUpView extends StatelessWidget {
             ),
           ]
         : const [],
+    ),
   );
 }
 
