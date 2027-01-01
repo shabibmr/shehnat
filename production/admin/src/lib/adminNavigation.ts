@@ -29,7 +29,10 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
     {
       to: '/masters',
       label: 'Masters',
-      items: when(has('settings.manage'), '/settings', 'Settings'),
+      items: [
+        ...when(reopen && has('settings.manage'), '/masters/products', 'Products'),
+        ...when(has('settings.manage'), '/settings', 'Settings'),
+      ],
       missing: ['Port master: there is no port table or API yet.'],
     },
     {

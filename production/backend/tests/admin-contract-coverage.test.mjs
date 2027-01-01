@@ -58,6 +58,7 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/listings/{id}/waiver-assessment",
   "GET /api/v1/staff/manager-applications/{id}",
   "GET /api/v1/staff/manager-applications/{id}/documents/{documentId}",
+  "GET /api/v1/staff/master-data/products",
   "GET /api/v1/staff/master-data/{kind}",
   "GET /api/v1/staff/overrun/capabilities",
   "GET /api/v1/staff/overrun/commands",
@@ -92,6 +93,7 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/manager-applications/{id}/decision",
   "POST /api/v1/staff/master-data/country-restrictions",
   "POST /api/v1/staff/master-data/country-restrictions/{id}/revoke",
+  "POST /api/v1/staff/master-data/products",
   "POST /api/v1/staff/master-data/prohibited-goods",
   "POST /api/v1/staff/master-data/{kind}/categories",
   "POST /api/v1/staff/overrun-requests/{id}/decision",
@@ -200,7 +202,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
       assert.ok(staff.has(key),'Previously audited staff operation removed: '+key);
-    assert.equal(staffContractedBaseline.size,105,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace)');
+    assert.equal(staffContractedBaseline.size,107,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master)');
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');
