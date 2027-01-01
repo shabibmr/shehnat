@@ -258,3 +258,80 @@ Pinned PR #122 HEAD 36c444a60fe61353cc547b018d66294d2db37969: all 22 changed Adm
 ## Checkpoint 06 — PR #183 source equivalence and divergent contract review
 
 PR #183 pinned HEAD 269ea525d47fb030c0bbc900655a256585cf1174: 59 changed Admin src paths, 56 identical against pinned target, three divergent (corrects earlier count of 60). Compared all three source texts. ShipmentAmendmentCommands target adds useId and aria-labelledby for Change select. TreasuryPage target adds only a comment identifying processing/paid/failed bank payout panel; line membership comparison found no other unique lines, not proof of order equivalence. Generated schema target 30217 lines vs 30105: unique target lines include listings quantity endpoints, dealAmountCents, shipment/line structures, idExpiryDate, settlement family, lookup_reference/lookupReference and optional notes; PR has narrower sales/overrun family and mandatory notes. Preserve target contract; line membership is not route-level regeneration proof. No production changes. Effective SQL grant verification, full generated parity, remaining ownership and runtime evidence still open. ADW-001 not accepted.
+
+
+## Checkpoint 07 — migration ACLs, wrappers and sampled generated contracts (2027-01-02)
+
+Evidence pinned to parent commit `0ea1a71b0c67ff0cd8e61da023fe95c7f6f55d48`. Inspected all 176 SQL migration files in this tree for named functions and grants/revokes, including later references; this is static source evidence, not proof that a database applied the same files in this order or that effective privileges are safe. Migration 146 changes search_path for existing configured functions. Role memberships, ownership, default ACLs, dynamic SQL and deployed migration history require runtime catalog verification. No migration or test executed here.
+
+| Scope | Definition and ACL trace | Unresolved |
+| --- | --- | --- |
+| KYC checks | 025:3,23 creates six-argument command and revokes PUBLIC; 037:49 grants staff-review. 226:4–40 adds seven-argument SECURITY DEFINER command and revokes PUBLIC/grants staff-review. Its six-argument CREATE OR REPLACE wrapper delegates with null reference: identity/address supported; sanctions intentionally fail without a reference. Original ACL survives replacement absent other ACL changes; verify catalog. 226 checks active approval permission, independent assignment/version and records 168h expiry; manual reference is not external sanctions screening. | Test both overloads including sanctions rejection, revoked actor, stale/foreign request. Verify effective ACL and policy; no proof of runtime pass. |
+| KYC submission | 048:71 revokes old submission command from onboarding; 233:17–32 adds expiry-aware `kyc_submit_complete`, revokes older complete overload from onboarding, grants new overload and denies PUBLIC. 233:36–44 rejects expired ID on approval; old revisions without expiry remain reviewable. | Verify effective login privileges and expiry boundary/rollback on synthetic DB; earlier wrappers and actor access must not bypass it. |
+| Approval history | 049:3–14 revokes PUBLIC/grants two-argument history to staff-review. 227:3–25 adds three-argument history with request-bound cursor, active permission/assignment and owner override, revoked PUBLIC/granted staff-review. Its two-argument SECURITY DEFINER wrapper delegates with null cursor and removes nextCursor; original ACL is retained on CREATE OR REPLACE absent other ACL changes. | Verify both ACLs and denied/foreign cursors, revocation and pagination in runtime. |
+| Treasury | 015:22–30 defines `treasury_validate_overdue` against live_at + configured overdue days and approved rules; no later CREATE/REPLACE of this named function found. 026 creates proposal/review and revokes PUBLIC; 038:59 grants trade role. 052:2–32 replaces execution/review; execution checks both finance gates, independent approval, locks request, revalidates and returns existing receipt on replay. 052:59–90 adds detail/cancel with PUBLIC revoke and trade execute. 019:18 also grants execution to funding-commands. | This is an overdue-after-live rule, not owner-approved five-calendar-day-before-start queue. Reconcile discovery and command authorization/date policy together; verify permissions, roles and gated replay/concurrency on disposable DB. |
+| Staff IAM | 074:6–30,70–98 creates identity, owner directory/manage; PUBLIC revoked, staff-review granted. Management prevents owner/self target, uses lock/version and blocks revocation/suspension with pending assignment. 074:127–138 named staff provisioning is SECURITY INVOKER and PUBLIC-revoked, with no direct grant found in scanned migrations. Backend admin-iam.ts exposes identity/directory/manage only and says provisioning remains operator-only. | Do not infer no access through inherited membership or ownership. Verify restricted login and direct SQL denials, current role revocation, and identity/MFA design for ADW-054. |
+| Finance boundary | 066:13–15 revokes direct table/old fund_listing execute from PUBLIC/trade/funding roles and grants reviewed replacements at :60. Later settlement v11 functions such as 209:480 explicitly revoke PUBLIC and trade. | Preserve closed gates; do not treat source revocations as proof of deployed effective privileges. |
+
+### Generated API type comparison — bounded sample
+
+Compared the actual path-specific declarations with route schemas and responses, not just field search: `production/admin/src/api/schema.d.ts` lines 9777 (GET approval history), 14479 (POST KYC checks), 27940 (GET Treasury overdue), 13364 (GET staff directory); compare `production/backend/src/kyc-admin.ts`, `treasury.ts`, `admin-iam.ts` and `admin-read-contracts.ts`. History cursor and result, KYC fields and result, overdue item fields, and directory query and result match at the inspected TypeScript field/type/optionality level. KYC's conditional requirement (sanctions lookup reference versus notes for other checks) is enforced in handler and is not represented by the generated optional fields. Numeric/string bounds, UUID patterns, security, status behavior, serializer and all other paths were not fully checked; generation/drift and runtime remain unverified. No blanket parity claim.
+
+### Local Mac runner verification — prepared, not executed
+
+Use only a separately provisioned, isolated and disposable local PostgreSQL cluster with synthetic fixtures, already migrated at the candidate SHA. Do not point these tests at staging, production, a shared local server or a live service. The treasury test deliberately enables funding gates and posts synthetic ledger entries inside that disposable database. This checkpoint does not authorize applying migrations or changing live financial gates. The following require Node 24, installed dependencies, `psql`, and the repository CI test login already provisioned on that disposable cluster. They do not create a database or apply migrations. Set `CI_PG_DIR` and `CI_PG_PORT` to that cluster and use local CI-only credentials.
+
+```bash
+set -euo pipefail
+git rev-parse HEAD
+# Confirm this is the intended checkpoint commit before proceeding.
+test "$(git status --porcelain | wc -l | tr -d ' ')" = 0
+: "${CI_PG_DIR:?set dedicated disposable cluster data directory}"
+: "${CI_PG_PORT:?set its local port}"
+case "$CI_PG_PORT" in *[!0-9]*|'') exit 1;; esac
+test -f "$CI_PG_DIR/PG_VERSION"
+export PGPASSWORD='ci-only'
+export DATABASE_URL="postgresql://postgres:ci-only@127.0.0.1:${CI_PG_PORT}/shehnat_ci"
+export RESTRICTED_ONBOARDING_DATABASE_URL="postgresql://shehnat_ci_onboarding:ci-onboarding-only@127.0.0.1:${CI_PG_PORT}/shehnat_ci"
+test "$(psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c 'SHOW data_directory')" = "$CI_PG_DIR"
+test "$(psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 -c 'SELECT current_database()')" = shehnat_ci
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+SELECT p.oid::regprocedure AS signature, pg_get_userbyid(p.proowner) AS owner,
+       p.prosecdef, p.proconfig, p.proacl,
+       has_function_privilege('shehnat_ci_onboarding',p.oid,'EXECUTE') AS runtime_exec,
+       has_function_privilege('shehnat_api_staff_review',p.oid,'EXECUTE') AS staff_exec,
+       has_function_privilege('shehnat_api_trade',p.oid,'EXECUTE') AS trade_exec
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE n.nspname='public' AND p.proname IN
+ ('kyc_record_check','kyc_submit_identity','kyc_submit_complete','kyc_decide_identity',
+  'staff_application_review','staff_approval_history','treasury_validate_overdue',
+  'treasury_propose_overdue','treasury_review_request','execute_overdue_treasury',
+  'treasury_request_detail','treasury_cancel_approved','staff_self_identity',
+  'owner_staff_directory','owner_staff_manage','iam_provision_named_staff')
+ORDER BY 1;
+SELECT r.rolname, r.rolsuper, r.rolinherit, r.rolbypassrls, r.rolcreaterole
+FROM pg_roles r WHERE r.rolname IN ('shehnat_ci_onboarding','shehnat_api_onboarding',
+ 'shehnat_api_staff_review','shehnat_api_trade','shehnat_funding_commands');
+SELECT member.rolname AS member, parent.rolname AS granted_role
+FROM pg_auth_members m JOIN pg_roles member ON member.oid=m.member
+JOIN pg_roles parent ON parent.oid=m.roleid
+WHERE member.rolname IN ('shehnat_ci_onboarding','shehnat_api_onboarding',
+ 'shehnat_api_staff_review','shehnat_api_trade','shehnat_funding_commands');
+SQL
+cd production/backend
+npm ci --no-audit --no-fund
+npm run build
+node --test --test-concurrency=1 tests/kyc-admin.test.mjs tests/restricted-admin-iam-matrix.test.mjs tests/restricted-treasury.test.mjs
+```
+
+Inspect catalog output including PUBLIC ACLs, owner, inherited memberships and all overloads; inspect test output for skips, and record SHA, PostgreSQL version, command exit codes and evidence. A successful process with skipped DB tests is not a pass. Destroy the disposable cluster after use according to the runner operator's isolated-cluster procedure. Repeat on independently provisioned PG17 and PG18; required complete CI remains separate.
+
+For contract generation, on a clean checkout of the exact candidate (no DB required):
+```bash
+(cd production/backend && npm ci --no-audit --no-fund)
+(cd production/admin && npm ci --no-audit --no-fund && npm run gen:api && npm run gen:api:check && npm run typecheck)
+git diff --exit-code -- production/admin/src/api/schema.d.ts
+(cd production/backend && node --test tests/admin-read-contracts.test.mjs tests/admin-domain-contracts.test.mjs tests/admin-master-contracts.test.mjs tests/admin-review-contracts.test.mjs tests/admin-listing-contracts.test.mjs tests/admin-treasury-contracts.test.mjs tests/admin-contract-coverage.test.mjs tests/admin-request-id.test.mjs tests/admin-batch-1-contracts.test.mjs tests/admin-queue-page-contract.test.mjs tests/admin-staff-identity-contract.test.mjs)
+```
+
+ADW-001 remains **PARTIAL**: sampled contracts and source ACLs are not comprehensive task-level reconciliation or effective-runtime evidence. Complete all remaining route/producer contracts, role/ACL catalog checks, exact candidate tests and ownership dispositions before acceptance. All 61 ADW tasks remain open.
