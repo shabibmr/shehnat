@@ -196,6 +196,12 @@ const versioned={version:1,reason};
 // guard. The SQL mock below tests delegation, not the actual role policy.
 const delegated=[
   read('/deal-brokers','staff_required'),
+  read('/deal-brokers/'+target,'staff_required'),
+  read('/deal-brokers/'+target+'/documents','staff_required'),
+  read('/deal-brokers/'+target+'/bank-accounts','staff_required'),
+  read('/deal-brokers/'+target+'/applications','staff_required'),
+  read('/deal-brokers/'+target+'/status-history','staff_required'),
+  read('/deal-brokers/'+target+'/documents/'+target,'staff_required'),
   read('/deal-brokers/'+target+'/exposure-history','staff_required'),
   write('PATCH','/deal-brokers/'+target+'/exposure','staff_required',{profileVersion:1,roleVersion:1,exposureLimitCents:'100',reason}),
   write('PATCH','/deal-brokers/'+target+'/status','staff_required',{profileVersion:1,roleVersion:1,status:'suspended',reason}),
