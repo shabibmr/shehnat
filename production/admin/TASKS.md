@@ -155,7 +155,7 @@ M1 establishes navigation and access; M2 and nonconflicting M3 slices may be dev
 
 ## ADW-001 reconciliation checkpoint
 
-[Checkpoint 01 — pinned source inventory and individual ADM/ADW traceability](docs/ADW-001-SOURCE-RECONCILIATION.md) records 61 ADW and 102 legacy IDs. ADW-001 remains open: semantic comparison of divergent files, exact contract/SQL/test evidence and outstanding policy/release dependencies require verification. No feature completion inferred.
+[Checkpoint 01 — pinned source inventory and individual ADM/ADW traceability](docs/ADW-001-SOURCE-RECONCILIATION.md) records 61 ADW and 102 legacy IDs. ADW-001 remains open: checkpoint 02 adds targeted semantic comparisons, KYC/history/Treasury/IAM SQL and test-source evidence, and overlapping open PR inventory. Exhaustive changed-file reconciliation, effective SQL/grants, runtime evidence and ownership remain pending. No feature completion inferred.
 
 ## Legacy disposition (reference only; not additional tasks)
 

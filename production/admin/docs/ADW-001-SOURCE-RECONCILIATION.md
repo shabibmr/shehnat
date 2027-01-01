@@ -196,3 +196,37 @@ Numbers in ADW column refer to ADW IDs, not new tasks. Each historical row remai
 2. Verify every candidate endpoint method, input/output schema, server-side authorization, command/SQL and restricted runtime grant against its UI call; record exact file/line and test evidence. Explicitly verify direct staff creation, evidence upload and investment paths; absence from sampled route lists is not proof of absence.
 3. Carry forward each open policy/UAT obligation (including ADM-017/019/037/038/048/059/064/065/081/089/090/092/093/095/097), with owner decision or separate acceptance evidence. Preserve all closed gates.
 4. Refresh both refs and PR HEAD; reconcile missing evidence, then accept ADW-001 only after source-to-contract and residual mapping verified. Start ADW-002 only after its dependencies are ready and implementation branch/ownership authorized. No blanket merge, deployment or migration.
+
+
+## Checkpoint 02 — semantic and contract evidence (2027-01-01)
+
+Pinned target and main unchanged from checkpoint 01; starting PR head 1f1603c06c8e1780126cc4906d60423359fcb3f2. Compared actual source lines, not only filenames. These are static findings, not runtime acceptance.
+
+| ADW | Verified source evidence (target paths relative to repository root) | Decision / remaining gap |
+| --- | --- | --- |
+| 008,013,017,059 | production/admin/src/pages/KycReviewPage.tsx:54–82,159–222; production/admin/src/api/client.ts:120–122; production/backend/src/kyc-admin.ts:49–71; production/backend/src/admin-read-contracts.ts:48,94 | Target sends sanctions lookupReference rather than notes, shows expiry, disables pending actions and maps errors. Main uses mandatory notes and six-argument check. Preserve target semantics; manual checks are not approved external AML screening. |
+| 008,059,060 | database/migrations/226_admin_kyc_compliance.sql:4–40,42–57,82–105 | Seven-argument check with active staff approval permission, reference validation, 168-hour expiry, PUBLIC revoke and staff-review execute grant; latest checks must pass and be current. Verify policy authority and effective migrated definitions; do not assume prior proposed 24-hour window. |
+| 008,012,060 | database/migrations/233_kyc_identity_expiry.sql:13–42; kyc-admin.ts:71 | Submission expiry parameter, onboarding grant replacement, expired-ID approval trigger and error mapping. Preserve as a dependency of direct entry. |
+| 008,017,023,059 | production/admin/src/components/ApprovalHistory.tsx:13–53; production/backend/src/kyc-admin.ts:32–34; admin-read-contracts.ts:47; database/migrations/227_adm040_approval_history_pagination.sql:3–24 | Target cursor read, retry/newer/older/latest navigation, nextCursor contract, SQL current role/assignment checks and restricted grant; main uses two-argument history call and truncated history UI. Preserve cursor behavior and deny foreign cursors. |
+| 036–040,044,060 | production/admin/src/pages/TreasuryPage.tsx:20–57; production/admin/src/lib/treasuryQueueRecovery.test.ts:8–18 | Target captures session, requotes, persists intent, validates unique readback, blocks replacement of unresolved commands, binds withdrawal confirmation to actor/version/amount and preserves independent checker. Main lacks these target recovery paths. Preserve target behavior when changing queue. |
+| 037–039 | production/backend/src/treasury.ts:10–18; database/migrations/015_treasury_overdue_funding.sql:20–28,191–211; 052_treasury_management.sql:2–31,59–90 | GET overdue uses live_at + funding.overdue_days, positive remaining amount and live status, not Deal start date. SQL historical validate_overdue uses same elapsed rule. Need effective current SQL definition and approved start-date/timezone policy before changing both discovery and execution. No UI-only adjustment. Existing request/review/execute/cancel commands have explicit staff permission and gated financial dependencies. |
+| 053–056 | production/backend/src/admin-iam.ts:53–67; database/migrations/074_admin_staff_iam.sql:6–30,70–98,127–138 | GET identity and directory; PATCH target with version/action/value/reason; directory and manage SQL restricted grants. Provision_named_staff exists with PUBLIC revoke; inspected Admin API does not expose a create route. Verify enrollment capability and subsequent grants before adding authorized create path. |
+| 057–059 | production/backend/src/app.ts:24,164 | Target registers push; inspected main does not. Preserve notification behavior; provider activation not authorized. |
+
+Migrations 226_admin_kyc_compliance, 227_adm040_approval_history_pagination and 233_kyc_identity_expiry are present by those names on target and not listed under those numbers on main. This does not establish semantic absence under other identities. Do not copy or renumber migrations without B01 reconciliation.
+
+### Test source inspected
+
+- production/backend/tests/kyc-admin.test.mjs:24,189–236,251–310: disposable DB scenario, denied applicant/unassigned reviewer access, invalid/foreign cursor, sanctions reference and competing decisions. Database case skips without DATABASE_URL.
+- production/backend/tests/restricted-admin-iam-matrix.test.mjs:17,223: actual restricted runtime single-role boundaries, revocation and denied SQL.
+- production/backend/tests/restricted-treasury.test.mjs:8,23–36: restricted lifecycle, customer denial, independent reviewer, gates and replay; skips without configured DB/runtime.
+- production/admin/src/lib/treasuryQueueRecovery.test.ts:8–18: unique proposal evidence, checker identity, released hold, malformed/foreign intent, duplicate rows and exact committed readback.
+- These assertions were inspected, not executed. No PR/push runs returned for starting head; fresh runtime evidence remains open. No staging access or production operations performed.
+
+### Open PR ownership inventory
+
+33 open PRs returned from repository pull list. Relevant overlap candidates: #121 configuration, #122 Treasury, #124 operations, #126 release acceptance, #183 combined Admin completion (all target main); #206/#207 trading verification (target manual-test); #241/#243 workspace demos (target ui-by-claude); #205/#195 central request/migration coordination; #194 staff inbox regression. These are title/base-level observations, not path leases. Compare exact heads, changed paths and B01 dispositions before touching production code; demos are not production acceptance.
+
+### Acceptance status
+
+ADW-001 remains PARTIAL. Next pass: exhaustive Admin changed-blob comparison, effective SQL definition and grant history, generated contracts and tests across affected domains, per-PR path reconciliation, exact runtime verification. Do not close ADW-001 based on static observations or start ADW-002 on the documentation-only PR. No production paths changed.
