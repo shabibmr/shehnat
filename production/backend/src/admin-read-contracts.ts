@@ -32,7 +32,7 @@ export const adminReadResponses = {
     status:{type:'string',enum:['rejected']},version:integer,current_revision:integer,
     display_name:nullableString,decision_reason:nullableString}))),
   reviewers:read({type:'object',required:['items','hasMore'],properties:{items:array({
-    type:'object',required:['id','email'],properties:{id:{type:'string',
+    type:'object',required:['id','email','username'],properties:{username:nullableString,id:{type:'string',
       pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},email:string}
   }),hasMore:boolean}}),
 };

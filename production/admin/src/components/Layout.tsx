@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import {overrun} from '../api/overrun';
-import { Navigate, NavLink, Outlet } from 'react-router';
+import { Link, Navigate, NavLink, Outlet } from 'react-router';
 import { useAuth, useMe } from '../auth/auth';
 
 import {staffIdentity} from '../api/staffIdentity';
@@ -61,11 +61,12 @@ export function Layout() {
         <div className="sidebar-footer">
           <div className="sidebar-user staff-identity" aria-live="polite">
             {identity.isPending?'Loading staff identity…':identity.error?'Staff identity unavailable':<>
-              <strong>{identity.data.displayName??identity.data.email}</strong>
+              <strong>{identity.data.displayName??identity.data.username??identity.data.email}</strong>
               <span>{identity.data.roles.length?identity.data.roles.map(humanize).join(' · '):'No active roles'}</span>
               {identity.data.displayName===null&&<span>Display name not configured</span>}
             </>}
           </div>
+          {identity.data?.username && <Link to="/change-password" className="btn btn-ghost-inverse">Change my password</Link>}
           <button type="button" className="btn btn-ghost-inverse" onClick={() => void signOut()}>
             Sign out
           </button>

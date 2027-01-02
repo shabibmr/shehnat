@@ -4,7 +4,7 @@ import {buildApp} from '../dist/app.js';
 const id='01900000-0000-7000-8000-000000000001';
 const config={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'test',jwksUrl:'https://id.example.invalid/jwks',port:8080,swagger:false};
 test('staff identity is actor-bound and directory delegates current owner check to SQL',async()=>{
- let role='staff',owner=true;const identity={id,email:'staff@example.invalid',displayName:null,roles:['owner']};
+ let role='staff',owner=true;const identity={id,email:'staff@example.invalid',username:null,displayName:null,roles:['owner']};
  const pool={query:async(sql,args)=>{
   if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id,account_type:role,party_id:null,permissions:[]}]};
   assert.equal(args[0],id);

@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 const staff='00000000-0000-4000-8000-000000000002';
 const broker='01900000-0000-7000-8000-000000000001';
 const me={id:staff,accountType:'staff',partyId:null,permissions:[],canReopenRegistrations:true};
-const identity={id:staff,email:'owner@example.invalid',displayName:'Synthetic owner',roles:['owner']};
+const identity={id:staff,email:'owner@example.invalid',username:null,displayName:'Synthetic owner',roles:['owner']};
 const row={party_id:broker,trading_name:'Synthetic Trading',exposure_limit_cents:'150000000',profile_version:1,role_version:1,role_status:'active',
  party_number:'P-000123',display_name:'Synthetic Person',email:'broker@example.invalid',registration_country_id:null,kyc_status:'approved',exposure_used_cents:'42000000',live_listing_count:2,approved_at:'2026-12-02T00:00:00Z'};
 const profile={partyId:broker,profileVersion:1,roleVersion:1,roleStatus:'active',kycStatus:'approved',
