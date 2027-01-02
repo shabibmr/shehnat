@@ -18,7 +18,7 @@ const pool={query:async(sql)=>{
   if(sql.includes('staff_is_registration_owner'))return {rows:[{result:true}]};
   if(sql.includes('staff_approval_queue'))return {rows:[{result:[{...queue,requested_at:'ignored'}]}]};
   if(sql.includes('staff_rejected_registrations'))return {rows:[{result:[rejected]}]};
-  if(sql.includes('staff_eligible_reviewers'))return {rows:[{result:{items:[{id,email:'reviewer@example.invalid'}],hasMore:false}}]};
+  if(sql.includes('staff_eligible_reviewers'))return {rows:[{result:{items:[{id,email:'reviewer@example.invalid',username:null}],hasMore:false}}]};
   if(sql.includes('FROM countries'))return {rows:[country]};
   if(sql.includes('FROM product_categories'))return {rows:[category]};
   throw Error('Unexpected SQL');
@@ -30,7 +30,7 @@ const cases=[
   ['/api/v1/meta/categories',{items:[category]}],
   ['/api/v1/staff/approvals',{items:[queue]}],
   ['/api/v1/staff/registrations/rejected',{items:[rejected]}],
-  ['/api/v1/staff/approvals/'+id+'/reviewers',{items:[{id,email:'reviewer@example.invalid'}],hasMore:false}],
+  ['/api/v1/staff/approvals/'+id+'/reviewers',{items:[{id,email:'reviewer@example.invalid',username:null}],hasMore:false}],
 ];
 
 test('Admin read contracts preserve existing HTTP payloads and nullable fields',async()=>{

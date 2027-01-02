@@ -187,6 +187,10 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
       const canReview=['owner','reviewer'].includes(role);
       await check(role,staff+'/listings',canReview?200:403,canReview?undefined:'forbidden');
     }
+    for(const role of ['reviewer','operations','finance']){
+      await check(role,staff+'/directory',403,'forbidden','POST',{username:'synthetic.denied',password:'synthetic-password',name:'Synthetic',role:'reviewer',reason:'Synthetic denial'});
+    }
+    assert.equal((await owner.query("SELECT count(*)::int n FROM users WHERE staff_username='synthetic.denied'")).rows[0].n,0);
     const unchanged=(await owner.query('SELECT version,staff_display_name FROM users WHERE id=$1',[target.id])).rows[0];
     assert.equal(unchanged.version,target.version);
     assert.equal(unchanged.staff_display_name,null);

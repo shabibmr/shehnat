@@ -88,9 +88,10 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
       label: 'Users & Access',
       items: [
         ...when(ownerRole, '/staff-directory', 'Staff directory'),
+        ...when(ownerRole, '/create-staff', 'Create staff'),
         ...when(ownerRole, '/audit-log', 'Audit log'),
       ],
-      missing: ['Editing role permissions: there is no API for it. New staff are added with the operator command.'],
+      missing: ['Editing role permissions: there is no API for it.'],
     },
     {
       to: '/documents',

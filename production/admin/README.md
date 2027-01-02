@@ -23,7 +23,7 @@ The backend (`production/backend`) must be running, by default on `http://localh
 
 ## Sign-in
 
-- **Firebase (default):** Google sign-in with Firebase ID tokens; backend issuer/audience must match. Staff MFA and token-age validation are enforced by the backend configuration. The Admin refreshes tokens at ten minutes.
+- **Firebase (default):** a staff username and password, or Google, with Firebase ID tokens; backend issuer/audience must match. Staff MFA and token-age validation are enforced by the backend configuration. The Admin refreshes tokens at ten minutes.
 - **Dev token (`VITE_AUTH_MODE=dev`):** paste a bearer token. It works only under `npm run dev`; a production build ignores the setting.
 
 Only accounts with `accountType: "staff"` get in. Each endpoint checks permissions on the server; the client does not decide access.

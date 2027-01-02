@@ -4,7 +4,7 @@ const staff='00000000-0000-4000-8000-000000000002';
 const step='00000000-0000-4000-8000-000000000003';
 const requestedAt='2026-01-01T00:00:00.000Z';
 const me={id:staff,accountType:'staff',partyId:null,permissions:['application.review'],canReopenRegistrations:false};
-const identity={id:staff,email:'reviewer@example.invalid',displayName:'Synthetic reviewer',roles:['reviewer']};
+const identity={id:staff,email:'reviewer@example.invalid',username:null,displayName:'Synthetic reviewer',roles:['reviewer']};
 const inbox={items:[],nextCursor:null,unreadCount:'0'};
 async function shared(route,path){
  if(path==='/api/v1/me'){await route.fulfill({json:me});return true;}

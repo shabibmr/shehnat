@@ -112,6 +112,8 @@ const routes=[
   read('/identity',null),
   read('/directory',null),
   write('PATCH','/directory/'+target,null,{version:1,action:'grant_role',value:'reviewer',reason:'Synthetic reason'}),
+  write('POST','/directory',null,{username:'synthetic',password:'synthetic-password',name:'Synthetic',role:'reviewer',reason:'Synthetic reason'}),
+  write('POST','/directory/'+target+'/password',null,{version:1,password:'synthetic-password',reason:'Synthetic reason'}),
 ];
 const owner=['application.review','application.approve','listing.review','listing.approve','settings.manage','treasury.manage','bank.verify'];
 const reviewer=['application.review','application.approve','listing.review','listing.approve'];

@@ -36,6 +36,8 @@ Create GitHub environment **staging**, restrict deployment to main, enable requi
 - FIREBASE_API_KEY, FIREBASE_PROJECT_ID (public web config)
 - KYC_ENCRYPTION_KEY_HEX (generate once using openssl rand -hex 32 on trusted host; retain securely and back up; never rotate without a key migration)
 
+Optional, for staff usernames and passwords in Admin: STAFF_LOGIN_SERVICE_ACCOUNT, the JSON on one line of a Firebase service account that may only create, update and delete logins. Do not reuse the push worker's key. **The deployment workflow does not pass it on yet**; add it to the workflow's settings list before relying on it, because each deployment rewrites `staging.env`. Email/Password sign-in must also be on in Firebase.
+
 Never paste secrets into chat or commit them. The workflow stores the env file mode 600 outside the release checkout. Keep encryption key stable across redeployments. If TLS validation requires a Supabase CA, configure the trusted CA on the backend before deploying; never disable validation.
 
 ## Deploy
