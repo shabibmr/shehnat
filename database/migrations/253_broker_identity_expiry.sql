@@ -24,7 +24,7 @@ REVOKE ALL ON FUNCTION public.broker_identity_guard() FROM PUBLIC;
 CREATE TRIGGER broker_identity_guard_request BEFORE INSERT ON approval_requests FOR EACH ROW WHEN (NEW.subject_type='listing_review') EXECUTE FUNCTION public.broker_identity_guard();
 CREATE TRIGGER broker_identity_guard_approval BEFORE INSERT ON approval_actions FOR EACH ROW WHEN (NEW.action='approve') EXECUTE FUNCTION public.broker_identity_guard();
 
--- The broker profile (243) also shows when the approved identity expires and
+-- The broker profile (251) also shows when the approved identity expires and
 -- whether that is blocking new listings.
 ALTER FUNCTION public.owner_deal_broker_profile(uuid,uuid,text) RENAME TO owner_deal_broker_profile_base;
 REVOKE EXECUTE ON FUNCTION public.owner_deal_broker_profile_base(uuid,uuid,text) FROM shehnat_api_staff_review;

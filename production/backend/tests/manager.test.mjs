@@ -72,7 +72,7 @@ const assigned=await call('POST','/api/v1/staff/approvals/'+resubmitted.json().a
 const badReviewer=await call('POST','/api/v1/staff/manager-applications/'+resubmitted.json().approvalRequestId+'/decision',reviewer,{version:ver,action:'approve'});assert.equal(badReviewer.statusCode,422,badReviewer.body);
 const override=await call('POST','/api/v1/staff/manager-applications/'+resubmitted.json().approvalRequestId+'/decision',reviewer,{version:ver,action:'approve',tradingVerified:true,exposureLimitCents:'60000000'});assert.equal(override.statusCode,403,override.body);
 const yes=await call('POST','/api/v1/staff/manager-applications/'+resubmitted.json().approvalRequestId+'/decision',reviewer,{version:ver,action:'approve',tradingVerified:true});assert.equal(yes.statusCode,200,yes.body);assert.equal(yes.json().managerActivated,true);
-// Only the owner is given the new broker profile to link to (245).
+// Only the owner is given the new broker profile to link to (252).
 assert.equal(yes.json().partyId,undefined);
 const brokerFor=async actorId=>(await runtime.query('SELECT public.staff_registration_broker($1,$2) id',[actorId,resubmitted.json().approvalRequestId])).rows[0].id;
 assert.equal(await brokerFor(uid),partyId);assert.equal(await brokerFor(reviewerId),null);
