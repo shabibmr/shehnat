@@ -8,7 +8,7 @@ Written 2027-01-02. **Built, not deployed.** Checked locally: `database/validate
 - ISO alpha-2 and alpha-3 codes cannot change after creation. Names are unique ignoring case.
 - Deactivating stops new picks. Saved records keep pointing at the country.
 - Blocking stays with the existing country restrictions. The list only shows which restrictions are in force.
-- The complete ISO country data set is still a launch task (master data spec); nothing is seeded here.
+- The reference seed `001_reference.sql` holds all 249 assigned ISO 3166-1 codes. Run it again on an existing database; it adds only missing rows. Phone codes are not ISO data and are left to the owner.
 
 ## Currencies (ADW-051)
 

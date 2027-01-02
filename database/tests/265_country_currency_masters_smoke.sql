@@ -32,3 +32,6 @@ BEGIN
  IF (SELECT count(*) FROM audit_logs WHERE actor_id=owner_id AND action IN ('master.country.save','master.currency.save'))<>4 THEN RAISE EXCEPTION 'audit missing'; END IF;
 END $$;
 ROLLBACK;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM public.countries WHERE iso2 IN ('ZA','ZM','ZW'))<>3 OR (SELECT count(*) FROM public.countries)<249 OR NOT EXISTS(SELECT 1 FROM public.countries WHERE iso2='SA' AND iso3='SAU') THEN RAISE EXCEPTION 'ISO country seed incomplete'; END IF;
+END $$;
