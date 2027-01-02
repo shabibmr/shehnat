@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import '../../../core/ui/broker_ledger.dart';
 import '../data/shipment_repository.dart';
 import '../domain/shipment_execution.dart';
 
@@ -31,13 +32,32 @@ class _OperationsDashboardState extends State<OperationsDashboard>{
      if(d.failedListings>0)ShehnatCallout(message:'${tr('Some listings could not be fully loaded','تعذر تحميل بعض الصفقات بالكامل')}: ${d.failedListings}'),
      Material(type:MaterialType.transparency,child:CheckboxListTile(value:assignedOnly,title:Text(tr('Assigned actions only','الإجراءات المسندة فقط')),onChanged:(v)=>setState(()=>assignedOnly=v==true))),
      if(rows.isEmpty)ShehnatEmptyState(title:tr('No matching loaded shipments','لا توجد شحنات مطابقة محملة')),
-     for(final r in rows)ShehnatPanel(title:r.workspace.summary.name,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       Text(r.reference),Text('${tr('Stage','المرحلة')} ${r.workspace.execution.stage} · ${tr('Assigned actions','الإجراءات المسندة')} ${assigned(r)}'),
-       Text(r.workspace.execution.activated?tr('Activated','مفعلة'):tr('Awaiting Operations activation','بانتظار تفعيل العمليات')),
-       for(final st in r.workspace.execution.steps.where((st)=>st.ownedBy(widget.repository.actorId)&&!st.finished))
-         Text('${st.name} · ${st.status}'),
-       ShehnatButton(label:tr('View execution','عرض التنفيذ'),onPressed:widget.repository.isCurrent?()=>widget.onOpen(r.listingId,r.workspace.summary.id):null),
-     ])),
+     for(final entry in rows.toList().asMap().entries)...[
+       BrokerContainerDoorCard(
+         eyebrow:entry.value.reference,
+         title:entry.value.workspace.summary.name,
+         doorIndex:entry.key,
+         body:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+           Wrap(spacing:8,runSpacing:6,children:[
+             BrokerStatusPill(
+               status:entry.value.workspace.execution.activated?'live':'pending_review',
+               label:'${tr('Stage','المرحلة')} ${entry.value.workspace.execution.stage} · ${tr('Assigned actions','الإجراءات المسندة')} ${assigned(entry.value)}',
+             ),
+             BrokerStatusPill(
+               status:entry.value.workspace.execution.activated?'approved':'returned',
+               label:entry.value.workspace.execution.activated?tr('Activated','مفعلة'):tr('Awaiting Operations activation','بانتظار تفعيل العمليات'),
+             ),
+           ]),
+           for(final st in entry.value.workspace.execution.steps.where((st)=>st.ownedBy(widget.repository.actorId)&&!st.finished))...[
+             const SizedBox(height:6),
+             Text('${st.name} · ${st.status}'),
+           ],
+           const SizedBox(height:ShehnatSpace.space2),
+           ShehnatButton(label:tr('View execution','عرض التنفيذ'),onPressed:widget.repository.isCurrent?()=>widget.onOpen(entry.value.listingId,entry.value.workspace.summary.id):null),
+         ]),
+       ),
+       const SizedBox(height:ShehnatSpace.space2),
+     ],
    ]);
  });
 }
