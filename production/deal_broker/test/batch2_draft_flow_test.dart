@@ -39,7 +39,10 @@ void main(){
       Map<String,dynamic> result;
       if(request.method=='PUT'){
         expect(path,'$root/plan');expect(writes,0);
-        expect(jsonDecode(request.body),{...original,'version':2});
+        final sent=jsonDecode(request.body) as Map<String,dynamic>;
+        expect(((sent['shipments'] as List).first as Map)['items'],[{'description':'Synthetic dates · A','quantity':'1.25','unit':'carton','productId':other}]);
+        ((sent['shipments'] as List).first as Map)['items']=((original['shipments'] as List).first as Map)['items'];
+        expect(sent,{...original,'version':2});
         writes++;
         result={'id':id,'version':3,'revision':2,'totals':{'target':'105000','sale':'150000','cycle':10,'gross':'45000'}};
       }else if(request.method=='POST'){
@@ -57,6 +60,7 @@ void main(){
           '/api/v1/me/listings'=>{'items':[listing()]},
           '/api/v1/meta/countries'=>{'items':[{'id':id,'name':'Origin'},{'id':other,'name':'Destination'}]},
           '/api/v1/meta/categories'=>{'items':[{'id':id,'name':'Trade'}]},
+          '/api/v1/meta/listing-products'=>{'items':[{'id':other,'name':'Synthetic dates','grade':'A','unit':'carton'}],'hasMore':false},
           '/api/v1/meta/listing-options'=>{'rules':[{'id':id,'code':'listing_settlement','revision':1,'status':'approved'}],
             'stages':[for(var i=1;i<=5;i++){'stage_no':i,'code':'step$i','name':'Stage $i'}]},
           _ when path==root=>detail(),
@@ -74,6 +78,11 @@ void main(){
     expect(find.byType(ListingDetailPage),findsOneWidget);
     await tester.tap(find.text('Continue to shipment plan'));await tester.pumpAndSettle();
     expect(find.byType(ShipmentPlanEditor),findsOneWidget);
+    final pick=find.text('Pick from product list');
+    await tester.scrollUntilVisible(pick,500,scrollable:find.byType(Scrollable).first);
+    await tester.tap(pick);await tester.pumpAndSettle();
+    await tester.tap(find.text('Synthetic dates · A'));await tester.pumpAndSettle();
+    expect(find.text('Linked to the product list'),findsOneWidget);
     final save=find.text('Save complete plan');
     await tester.scrollUntilVisible(save,500,scrollable:find.byType(Scrollable).first);
     await tester.tap(save);await tester.pumpAndSettle();
