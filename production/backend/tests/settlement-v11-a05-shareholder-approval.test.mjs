@@ -42,7 +42,7 @@ test('A05 migration 224 shareholder approval and owner documentary exception beh
   await tx.query("SELECT public.fund_listing($1,$2,'investor',$3,$4)",[f.listing_id,f.investor_user,overdue?75000:80000,'a05-shareholder-invest:'+randomUUID()]);
   const shipment=(await tx.query('SELECT id FROM public.shipments WHERE listing_version_id=$1',[f.version_id])).rows[0].id;
   const run=async(actor,step,version,action)=>(await tx.query("SELECT public.shipment_execute($1,$2,$3,$4,$5,'[]') result",[actor,shipment,step,version,action])).rows[0].result;
-  let current=await run(f.checker_id,null,0,'activate');
+  let current={version:1}; // The last funding opened the shipment (migration 256).
   const steps=(await tx.query('SELECT id,verification_required FROM public.shipment_steps WHERE shipment_id=$1 ORDER BY sequence_no',[shipment])).rows;
   assert.equal(steps.length,5);
   current=await run(f.manager_user,steps[0].id,current.version,'start');

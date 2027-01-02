@@ -1,0 +1,5 @@
+/* Shared semantic tokens; no separate feature palette. */
+.deal-actions {display:flex;flex-wrap:wrap;gap:var(--space-1);margin-block-start:var(--space-2);}
+.deal-filters {margin-block-end:var(--space-2);}
+.deal-name {min-inline-size:12rem;overflow-wrap:break-word;}
+.deal-list td:not(.deal-name),.deal-list th {white-space:nowrap;}

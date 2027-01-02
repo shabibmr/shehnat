@@ -22,6 +22,12 @@ void main(){
     expect(lifecycle('rejected',3).mayWithdraw,isFalse);
     expect(lifecycle('live',3).mayWithdraw,isFalse);
   });
+  test('wallet shortfall is exact and optional',(){
+    expect(lifecycle('returned',3).walletShort,isNull);
+    final l=ListingLifecycle.fromJson({'id':id,'status':'returned','version':3,'revision':2,'depositDeadline':null,
+      'walletShortCents':'12345','hasMore':false,'items':[]});
+    expect(reviewMoney(l.walletShort!),'123.45');
+  });
   test('exact money and percentage bounds',(){
     expect(reviewMoney('123456789012345678'),'1234567890123456.78');
     expect(()=>reviewPercent('90.0001',20,90),throwsFormatException);
