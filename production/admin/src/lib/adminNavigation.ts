@@ -19,6 +19,7 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
   const has = (permission: string) => me.permissions.includes(permission);
   const reopen = me.canReopenRegistrations === true;
   const financial = cap?.operations === true || cap?.finance === true;
+  const staffAdmin = ownerRole || has('staff.manage');
   const when = (allowed: boolean, to: string, label: string): NavItem[] => (allowed ? [{ to, label }] : []);
   return [
     {
@@ -91,9 +92,9 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
       to: '/users-access',
       label: 'Users & Access',
       items: [
-        ...when(ownerRole, '/staff-directory', 'Staff directory'),
-        ...when(ownerRole, '/create-staff', 'Create staff'),
-        ...when(ownerRole, '/roles', 'Roles'),
+        ...when(staffAdmin, '/staff-directory', 'Staff directory'),
+        ...when(staffAdmin, '/create-staff', 'Create staff'),
+        ...when(staffAdmin, '/roles', 'Roles'),
         ...when(ownerRole, '/audit-log', 'Audit log'),
       ],
     },

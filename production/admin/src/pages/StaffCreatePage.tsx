@@ -15,9 +15,10 @@ export function StaffCreatePage() {
   const { pending, ownerRole } = useAdmin();
   const qc = useQueryClient();
   const me = useMe();
-  const roles = useQuery({ queryKey: ['staff-roles', me.id], queryFn: staffRoleList, enabled: ownerRole, retry: false });
-  // Nobody is made an owner from Admin, and a role that is off cannot be given.
-  const choices = roles.data?.filter((r) => r.active && r.code !== 'owner') ?? [];
+  const allowed = ownerRole || me.permissions.includes('staff.manage');
+  const roles = useQuery({ queryKey: ['staff-roles', me.id], queryFn: staffRoleList, enabled: allowed, retry: false });
+  // The server says which roles this person may give.
+  const choices = roles.data?.filter((r) => r.canAssign) ?? [];
   const [form, setForm] = useState(empty);
   const [created, setCreated] = useState('');
   const create = useMutation({
@@ -29,7 +30,7 @@ export function StaffCreatePage() {
     },
   });
   if (pending) return <Page title="Create staff"><Loading /></Page>;
-  if (!ownerRole) return <Page title="Create staff"><Empty>Owner access required.</Empty></Page>;
+  if (!allowed) return <Page title="Create staff"><Empty>You need Manage staff access.</Empty></Page>;
   const { role } = form;
   const username = form.username.trim();
   const badUsername = username !== '' && !validUsername(username);
@@ -39,6 +40,7 @@ export function StaffCreatePage() {
   return (
     <Page title="Create staff">
       <p className="muted">They can sign in to Admin at once with this username and password. Nothing is emailed, so give them both yourself.</p>
+      {!ownerRole && <p className="muted">You can give only roles within your own access. The owner creates staff who approve or handle bank, Treasury or Shipment work.</p>}
       {created && (
         <div className="status status-success" role="status">
           <span className="status-word">Created</span> <bdi>{created}</bdi> can sign in now. <Link to="/staff-directory">Open the staff directory</Link>

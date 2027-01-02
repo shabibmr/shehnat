@@ -31,6 +31,9 @@ describe('Admin app structure', () => {
   it('offers owner-role screens only to the owner role', () => {
     expect(screens({ownerRole: true})).toEqual(['/deal-brokers', '/staff-directory', '/create-staff', '/roles', '/audit-log']);
   });
+  it('offers the staff screens, but no other owner screen, to a staff manager', () => {
+    expect(screens({permissions: ['staff.manage']})).toEqual(['/staff-directory', '/create-staff', '/roles']);
+  });
   it('requires an explicit capability for financial workbenches', () => {
     expect(screens({cap: {operations: false, finance: false}})).toEqual([]);
     expect(screens({cap: {finance: true}})).toEqual(['/opportunities/all', '/opportunities/funding', '/shipments', '/sales-proceeds', '/overrun']);
