@@ -42,6 +42,7 @@ function Products() {
     queryKey: ['master-data', 'product-categories', 0],
     queryFn: () => api.masterData('product-categories', 0),
   });
+  const units = useQuery({ queryKey: ['units'], queryFn: api.units, retry: false });
   const countries = useQuery({ queryKey: ['meta', 'countries'], queryFn: api.countries });
 
   const reset = (row: Product | null = null) => {
@@ -189,7 +190,22 @@ function Products() {
                   ))}
               </select>
             </label>
-            {input('unit', 'Unit (for example bag, carton, kg)', 40)}
+            <label className="field">
+              <span className="label">Unit (managed under Masters, Units)</span>
+              <select value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })}>
+                <option value="">Select unit</option>
+                {/* A product keeps a unit that was later renamed or deactivated. */}
+                {editing && !units.data?.items.some((u) => u.is_active && u.name === editing.unit) && (
+                  <option value={editing.unit}>{editing.unit}</option>
+                )}
+                {units.data?.items
+                  .filter((u) => u.is_active)
+                  .map((u) => (
+                    <option key={u.id} value={u.name}>{u.name}</option>
+                  ))}
+              </select>
+            </label>
+            {units.error && <ErrorNote error={units.error} />}
             {input('grade', 'Grade or specification (optional)', 200)}
             {input('hsCode', 'HS code (optional)', 12)}
             {input('packaging', 'Packaging (optional)', 200)}

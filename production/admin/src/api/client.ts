@@ -113,6 +113,7 @@ const messages: Record<string, string> = {
   stale_version: 'Someone else changed this record. Reload and try again.',
   duplicate_master: 'A record with the same code or name already exists.',
   invalid_category: 'Choose an active category.',
+  invalid_unit: 'Choose an active unit.',
   active_children: 'This category still has active products or subcategories.',
   stale_review: 'This review is out of date. Reload and try again.',
   review_command_busy: 'Another change to this review is still being reconciled. Wait for it to finish.',

@@ -55,6 +55,8 @@ const routes=[
   write('POST','/configuration/templates/reconcile','settings.manage',{requestId:target,kind:'step',code:'synthetic',name:'Synthetic',subjectType:null,expected:null,items:[{sequence:1,name:'Synthetic Step',plannedDurationDays:1,stageId:null,verificationRequired:false}],reason:'Synthetic denial'}),
   read('/master-data/products','settings.manage'),
   write('POST','/master-data/products','settings.manage',{code:'synthetic',name:'Synthetic',categoryId:target,unit:'bag',active:true,reason:'Synthetic'}),
+  read('/master-data/units','settings.manage'),
+  write('POST','/master-data/units','settings.manage',{code:'synthetic',name:'Synthetic',active:true,reason:'Synthetic'}),
   read('/master-data/product-categories','settings.manage'),
   write('POST','/master-data/product-categories/categories','settings.manage',{code:'synthetic',name:'Synthetic',active:true,sortOrder:0,reason:'Synthetic'}),
   write('POST','/master-data/country-restrictions','settings.manage',{countryId:target,restrictionType:'registration',reason:'Synthetic'}),
@@ -142,14 +144,17 @@ async function denyBeforeDomain(name,account,selected,status,code,verifyIdentity
     },
     connect:async()=>{domainCalls++;throw Error('Unexpected domain transaction');}
   };
-  const app=await buildApp(config,pool,verifyIdentity);
-  try{
-    for(const {permission,...route} of selected){
-      assertError(await app.inject({...route,headers:authHeaders}),status,code,name+' '+route.method+' '+route.url);
-    }
-    assert.equal(domainCalls,0,name+' must not access the domain');
-    assert.equal(lookups,status===401?0:selected.length,name+' fresh actor lookup per authenticated request');
-  }finally{await app.close()}
+  // A fresh app for each batch keeps the route list under the 100-a-minute rate limit.
+  for(let start=0;start<selected.length;start+=100){
+    const app=await buildApp(config,pool,verifyIdentity);
+    try{
+      for(const {permission,...route} of selected.slice(start,start+100)){
+        assertError(await app.inject({...route,headers:authHeaders}),status,code,name+' '+route.method+' '+route.url);
+      }
+    }finally{await app.close()}
+  }
+  assert.equal(domainCalls,0,name+' must not access the domain');
+  assert.equal(lookups,status===401?0:selected.length,name+' fresh actor lookup per authenticated request');
 }
 for(const [role,permissions] of Object.entries({owner,reviewer,operations,finance})){
   const denied=routes.filter(r=>r.permission&&!permissions.includes(r.permission));

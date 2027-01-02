@@ -64,6 +64,7 @@ const productRow=object({id:string,code:string,name:string,category_id:string,un
  hs_code:nullableString,grade:nullableString,packaging:nullableString,net_weight_kg:nullableString,
  origin_country_id:nullableString,shelf_life_days:{...integer,nullable:true},storage_conditions:nullableString,
  certificates:array(string),is_active:boolean,version:integer,created_at:string,updated_at:string});
+const unitRow=object({id:string,code:string,name:string,is_active:boolean,version:integer,created_at:string,updated_at:string});
 // Four table projections share id/version; other fields remain kind-specific.
 const masterRow=object({...categoryFields,...restrictionFields,...goodsFields},['id','version']);
 export const adminMasterResponses={
@@ -73,6 +74,8 @@ export const adminMasterResponses={
  goodsSave:read(object(goodsFields)),
  productList:read(paged(productRow)),
  productSave:read(productRow),
+ unitList:read(object({items:array(unitRow)})),
+ unitSave:read(unitRow),
  shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
   version:integer,approved_at:nullableString,reason:nullableString}))),
  shareholderSave:read(object({partyId:string,status:string,version:integer})),
