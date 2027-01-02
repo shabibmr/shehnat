@@ -54,3 +54,22 @@ test('port save passes its fields and maps database errors',async()=>{
   for(const bad of [{code:'inmun'},{code:'INMU'},{name:''}])assert.equal((await request({...valid,...bad})).statusCode,400,JSON.stringify(bad));
  }finally{await app.close()}
 });
+test('country and currency saves pass their fields and map database errors',async()=>{
+ const id='01900000-0000-7000-8000-000000000001';let failure;let seen;
+ const query=async(sql,args)=>{if(/(country|currency)_save/.test(sql)){seen=args;throw failure}if(sql==='BEGIN ISOLATION LEVEL READ COMMITTED'||sql==='ROLLBACK')return {};return {rowCount:1,rows:[{id,account_type:'staff',permissions:['settings.manage']}]}};
+ const pool={query,connect:async()=>({query,release(){}})};
+ const app=await buildApp(cfg,pool,async()=>({issuer:cfg.issuer,subject:'test',emailVerified:true}));
+ const request=(kind,payload)=>app.inject({method:'POST',url:'/api/v1/staff/master-data/'+kind,headers:{authorization:'Bearer test'},payload});
+ const country={iso2:'AE',iso3:'ARE',name:'United Arab Emirates',phoneCode:'+971',active:true,reason:'Test'};
+ const currency={code:'USD',name:'US Dollar',minorUnits:2,active:true,reason:'Test'};
+ try{
+  failure=Object.assign(new Error(''),{code:'23505'});
+  assert.equal((await request('countries',country)).json().code,'duplicate_master');
+  assert.deepEqual(seen,[id,null,null,'AE','ARE','United Arab Emirates','+971',true,'Test']);
+  failure=Object.assign(new Error('usd_required'),{code:'23514'});
+  const r=await request('currencies',currency);assert.equal(r.statusCode,422,r.body);assert.equal(r.json().code,'usd_required');
+  assert.deepEqual(seen,[id,null,null,'USD','US Dollar',null,2,true,'Test']);
+  for(const bad of [{iso2:'ae'},{iso3:'AE'},{phoneCode:'971'}])assert.equal((await request('countries',{...country,...bad})).statusCode,400,JSON.stringify(bad));
+  for(const bad of [{code:'usd'},{minorUnits:5},{symbol:'x'.repeat(9)}])assert.equal((await request('currencies',{...currency,...bad})).statusCode,400,JSON.stringify(bad));
+ }finally{await app.close()}
+});

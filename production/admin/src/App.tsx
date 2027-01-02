@@ -38,6 +38,8 @@ import { MastersPage } from './pages/MastersPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { UnitsPage } from './pages/UnitsPage';
 import { PortsPage } from './pages/PortsPage';
+import { CountriesPage } from './pages/CountriesPage';
+import { CurrenciesPage } from './pages/CurrenciesPage';
 import { AccountingPage } from './pages/AccountingPage';
 import { InvestorCreatePage } from './pages/InvestorCreatePage';
 import { AddInvestmentPage } from './pages/AddInvestmentPage';
@@ -99,6 +101,8 @@ export function App() {
           <Route path="masters/products" element={<ProductsPage />} />
           <Route path="masters/units" element={<UnitsPage />} />
           <Route path="masters/ports" element={<PortsPage />} />
+          <Route path="masters/countries" element={<CountriesPage />} />
+          <Route path="masters/currencies" element={<CurrenciesPage />} />
           {['/brokers','/opportunities','/shipments-payouts','/treasury-desk','/users-access','/documents'].map(
             (to) => <Route key={to} path={to} element={<SectionPage to={to} />} />,
           )}

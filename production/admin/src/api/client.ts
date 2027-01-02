@@ -175,6 +175,7 @@ const messages: Record<string, string> = {
   payout_disabled: 'Payouts are switched off.',
   username_taken: 'That username is already in use. Choose another.',
   role_name_taken: 'Another role already has that name. Choose another.',
+  manage_staff_conflict: 'Manage staff cannot be combined with approving, bank, Treasury or Shipment access. Nothing was saved.',
   role_in_use: 'Staff still hold this role. Revoke it from them before turning it off.',
   role_has_pending_reviews: 'This change would leave pending reviews that their assignee can no longer decide. Reassign them first.',
   weak_password: 'The sign-in service refused this password. Choose a stronger one.',

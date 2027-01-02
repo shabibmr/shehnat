@@ -7,7 +7,7 @@ import type { paths } from './schema';
 type ReadPath = '/api/v1/me' | '/api/v1/staff/approvals' |
   '/api/v1/staff/approvals/{id}/reviewers' | '/api/v1/meta/countries' |
   '/api/v1/meta/categories' | '/api/v1/staff/registrations/rejected' |
-  '/api/v1/staff/master-data/{kind}' | '/api/v1/staff/master-data/products' | '/api/v1/staff/master-data/units' | '/api/v1/staff/master-data/ports' | '/api/v1/staff/shareholder-candidates' |
+  '/api/v1/staff/master-data/{kind}' | '/api/v1/staff/master-data/products' | '/api/v1/staff/master-data/units' | '/api/v1/staff/master-data/ports' | '/api/v1/staff/master-data/countries' | '/api/v1/staff/master-data/currencies' | '/api/v1/staff/shareholder-candidates' |
   '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/kyc/{id}' |
   '/api/v1/staff/manager-applications/{id}' | '/api/v1/staff/listings' | '/api/v1/staff/listing-reviews/{id}';
 type ReadResponse<P extends ReadPath> = paths[P]['get']['responses'][200]['content']['application/json'];
@@ -15,7 +15,7 @@ type PostPath = '/api/v1/staff/approvals/{id}/actions' | '/api/v1/staff/registra
   '/api/v1/staff/kyc/{id}/checks' | '/api/v1/staff/kyc/{id}/decision' |
   '/api/v1/staff/manager-applications/{id}/decision' |
   '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/shareholders/{id}/capital' | '/api/v1/staff/master-data/{kind}/categories' |
-  '/api/v1/staff/master-data/products' | '/api/v1/staff/master-data/units' | '/api/v1/staff/master-data/ports' | '/api/v1/staff/master-data/prohibited-goods' | '/api/v1/staff/master-data/country-restrictions' |
+  '/api/v1/staff/master-data/products' | '/api/v1/staff/master-data/units' | '/api/v1/staff/master-data/ports' | '/api/v1/staff/master-data/countries' | '/api/v1/staff/master-data/currencies' | '/api/v1/staff/master-data/prohibited-goods' | '/api/v1/staff/master-data/country-restrictions' |
   '/api/v1/staff/master-data/country-restrictions/{id}/revoke' |
   '/api/v1/staff/listing-reviews/{id}/assessment' | '/api/v1/staff/listing-reviews/{id}/decision';
 type PostResponse<P extends PostPath> = paths[P]['post']['responses'][200]['content']['application/json'];
@@ -83,6 +83,10 @@ export type Unit = ReadResponse<'/api/v1/staff/master-data/units'>['items'][numb
 export type UnitSave = PostBody<'/api/v1/staff/master-data/units'>;
 export type Port = ReadResponse<'/api/v1/staff/master-data/ports'>['items'][number];
 export type PortSave = PostBody<'/api/v1/staff/master-data/ports'>;
+export type CountryMaster = ReadResponse<'/api/v1/staff/master-data/countries'>['items'][number];
+export type CountrySave = PostBody<'/api/v1/staff/master-data/countries'>;
+export type Currency = ReadResponse<'/api/v1/staff/master-data/currencies'>['items'][number];
+export type CurrencySave = PostBody<'/api/v1/staff/master-data/currencies'>;
 export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
 export type ShareholderCandidate = ReadResponse<'/api/v1/staff/shareholder-candidates'>['items'][number];
 export type ShareholderReview = ReadResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>;
@@ -97,6 +101,10 @@ export const api = {
   products: (q:string,categoryId:string,offset:number) => request<ReadResponse<'/api/v1/staff/master-data/products'>>('GET',`/api/v1/staff/master-data/products?${new URLSearchParams({offset:String(offset),...(q?{q}:{}),...(categoryId?{categoryId}:{})})}`),
   units: () => request<ReadResponse<'/api/v1/staff/master-data/units'>>('GET','/api/v1/staff/master-data/units'),
   saveUnit: (body:UnitSave) => request<PostResponse<'/api/v1/staff/master-data/units'>>('POST','/api/v1/staff/master-data/units',body),
+  countryMasters: () => request<ReadResponse<'/api/v1/staff/master-data/countries'>>('GET','/api/v1/staff/master-data/countries'),
+  saveCountry: (body:CountrySave) => request<PostResponse<'/api/v1/staff/master-data/countries'>>('POST','/api/v1/staff/master-data/countries',body),
+  currencies: () => request<ReadResponse<'/api/v1/staff/master-data/currencies'>>('GET','/api/v1/staff/master-data/currencies'),
+  saveCurrency: (body:CurrencySave) => request<PostResponse<'/api/v1/staff/master-data/currencies'>>('POST','/api/v1/staff/master-data/currencies',body),
   ports: () => request<ReadResponse<'/api/v1/staff/master-data/ports'>>('GET','/api/v1/staff/master-data/ports'),
   savePort: (body:PortSave) => request<PostResponse<'/api/v1/staff/master-data/ports'>>('POST','/api/v1/staff/master-data/ports',body),
   saveProduct: (body:ProductSave) => request<PostResponse<'/api/v1/staff/master-data/products'>>('POST','/api/v1/staff/master-data/products',body),

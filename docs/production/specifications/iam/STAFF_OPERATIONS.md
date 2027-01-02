@@ -4,7 +4,7 @@ Apply migration 041 using the reviewed migration owner before deploying the new 
 
 GET /api/v1/staff/approvals/:id/reviewers returns {items:[{id,email,username}],hasMore}. It uses the authenticated actor, requires application.review and the current request assignment authority, excludes inactive users, wrong workflow roles, makers and users missing listing.review for listing requests. Results are capped at 100. Existing assignment POST rechecks eligibility inside its transaction. Treasury uses its existing separate workflow.
 
-Custom roles: apply migration 245 before deploying the backend that serves them. A fresh database also needs database/seeds/008_shipment_operations.sql with the other seeds. The owner creates and edits them on the Roles page. A role cannot be turned off while anyone holds it, and a change that would strand a pending review is refused until the review is reassigned.
+Custom roles: apply migration 245 before deploying the backend that serves them. A fresh database also needs database/seeds/008_shipment_operations.sql with the other seeds. The owner creates and edits them on the Roles page. Staff managers need migration 262, applied before the backend that serves them; their limits are in ADR 0028. A role cannot be turned off while anyone holds it, and a change that would strand a pending review is refused until the review is reassigned.
 
 Username accounts: the owner creates them in Admin (Create staff) with a username, first password, one starting role and a reason, and resets passwords from the staff directory. Apply migration 243 first, then give the API its own Firebase service account in STAFF_LOGIN_SERVICE_ACCOUNT (ADR 0028). Without that key both actions answer staff_login_unavailable; everything else works.
 

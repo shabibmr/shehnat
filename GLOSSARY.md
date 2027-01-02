@@ -194,6 +194,10 @@ The Platform's own capital. It can put money into a Listing as the stand-in unde
 
 A named set of things a staff member may do. Reviewer, Operations and Finance are built in; the Owner can make custom roles by ticking permissions. One person may hold several.
 
+## Staff manager
+
+A staff member whose role ticks Manage staff. They create and run staff accounts and roles within their own access only, never anything that approves, moves money or runs Shipments.
+
 ## Shareholder Listing
 
 A Listing whose Buyer, or whose Deal Broker, is a Shareholder. The profit on every treasury Contribution on it is split at Settlement: the Shareholder share (75% by default, a setting fixed for the Listing when it is approved) is paid to the Shareholder's Wallet, and the rest goes to the Reserve fund. If the Deal Broker and the Buyer are two different Shareholders, they split the Shareholder share equally. If one Shareholder is both, they receive all of it. A loss on treasury Contributions is borne by the treasury alone: the Shareholder takes none of it, and the Reserve fund is not drawn on automatically. Investors are told that a Listing is a Shareholder Listing (and whether the deposit was waived), but not which Shareholder.

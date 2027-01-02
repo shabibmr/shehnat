@@ -117,7 +117,7 @@ BEGIN
  IF pg_temp.try(own,rid,ver-1,'Stale',ARRAY['bank.verify'],true)<>'40001' THEN RAISE EXCEPTION 'stale save'; END IF;
  IF pg_temp.try(own,NULL,NULL,'SMOKE RENAMED',ARRAY['bank.verify'],true)<>'23505' OR pg_temp.try(own,NULL,NULL,' Reviewer ',ARRAY['bank.verify'],true)<>'23505' THEN RAISE EXCEPTION 'name reused'; END IF;
  FOR c IN SELECT * FROM (VALUES
-   ('Bad',ARRAY[]::text[],true,'r'),('Bad',ARRAY['staff.manage'],true,'r'),('Bad',ARRAY['settings.manage'],true,'r'),('Bad',ARRAY['audit.read'],true,'r'),
+   ('Bad',ARRAY[]::text[],true,'r'),('Bad',ARRAY['settings.manage'],true,'r'),('Bad',ARRAY['audit.read'],true,'r'),
    ('Bad',ARRAY['bank.verify','bank.verify'],true,'r'),('Bad',ARRAY['bank.verify',NULL],true,'r'),('Bad',ARRAY['application.approve'],true,'r'),
    ('Bad',ARRAY['application.review','listing.approve'],true,'r'),('Bad',ARRAY['listing.review'],true,'r'),
    ('  ',ARRAY['bank.verify'],true,'r'),('Bad',ARRAY['bank.verify'],true,' '),('Bad',ARRAY['bank.verify'],false,'r')) AS t(name,ticks,active,reason)

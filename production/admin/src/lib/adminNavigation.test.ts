@@ -25,11 +25,14 @@ describe('Admin app structure', () => {
   it('requires both the server owner flag and endpoint permission for owner links', () => {
     expect(screens({permissions: ['application.approve', 'settings.manage']})).toEqual(['/settings']);
     expect(screens({permissions: ['application.approve'], reopen: true})).toEqual(['/rejected-registrations']);
-    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/masters/units', '/masters/ports', '/settings', '/shareholders']);
+    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/masters/units', '/masters/ports', '/masters/countries', '/masters/currencies', '/settings', '/shareholders']);
     expect(screens({reopen: true})).toEqual([]);
   });
   it('offers owner-role screens only to the owner role', () => {
     expect(screens({ownerRole: true})).toEqual(['/deal-brokers', '/staff-directory', '/create-staff', '/roles', '/audit-log']);
+  });
+  it('offers the staff screens, but no other owner screen, to a staff manager', () => {
+    expect(screens({permissions: ['staff.manage']})).toEqual(['/staff-directory', '/create-staff', '/roles']);
   });
   it('requires an explicit capability for financial workbenches', () => {
     expect(screens({cap: {operations: false, finance: false}})).toEqual([]);

@@ -12,11 +12,18 @@ export const ticks: readonly { code: Tick; label: string; needs?: Tick }[] = [
   { code: 'bank.verify', label: 'Verify bank accounts' },
   { code: 'treasury.manage', label: 'Treasury' },
   { code: 'shipment.operate', label: 'Shipment operations' },
+  { code: 'staff.manage', label: 'Manage staff' },
 ];
+
+// The only ticks that go with Manage staff. Everything else is the owner's to hand out.
+const withManageStaff: readonly string[] = ['application.review', 'listing.review', 'staff.manage'];
+
+/** True when adding this tick would pair Manage staff with approving, money or Shipment work. */
+export const tickBlocked = (selected: readonly Tick[], code: Tick) =>
+  code === 'staff.manage' ? selected.some((t) => !withManageStaff.includes(t)) : selected.includes('staff.manage') && !withManageStaff.includes(code);
 
 // Held by built-in roles only.
 const builtInOnly: Record<string, string> = {
-  'staff.manage': 'Manage staff',
   'settings.manage': 'Settings',
   'category.manage': 'Categories',
   'shareholder.manage': 'Shareholders',

@@ -9,7 +9,7 @@ psql -v ON_ERROR_STOP=1 -d shehnat -f database/migrations/002_party_management.s
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/seeds/001_reference.sql
 psql -v ON_ERROR_STOP=1 -d shehnat -f database/tests/001_foundation_party_smoke.sql
 ```
-74 physical tables of 74 logical tables. SQL has not been executed in PostgreSQL during authoring. Country seed is a sample, not launch-ready. No default exposure limit, blocked-country policy, credentials or approved financial rules. Do not enable production financial activity. See ../docs/production/README.md.
+74 physical tables of 74 logical tables. SQL has not been executed in PostgreSQL during authoring. The reference seed holds all 249 assigned ISO 3166-1 codes; phone codes are set only for a few. No default exposure limit, blocked-country policy, credentials or approved financial rules. Do not enable production financial activity. See ../docs/production/README.md.
 
 ## Common services (003)
 ```sh
