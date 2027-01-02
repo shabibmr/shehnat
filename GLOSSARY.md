@@ -190,6 +190,10 @@ The party who buys a Listing's goods, recorded by country. If the Buyer is a Sha
 
 The Platform's own capital. It can put money into a Listing as the stand-in under a Deposit waiver, to fill the balance of an Overdue Listing, or as an Overrun fill. Each of these is a Contribution that shares profit and loss pro-rata like any other.
 
+## Staff role
+
+A named set of things a staff member may do. Reviewer, Operations and Finance are built in; the Owner can make custom roles by ticking permissions. One person may hold several.
+
 ## Shareholder Listing
 
 A Listing whose Buyer, or whose Deal Broker, is a Shareholder. The profit on every treasury Contribution on it is split at Settlement: the Shareholder share (75% by default, a setting fixed for the Listing when it is approved) is paid to the Shareholder's Wallet, and the rest goes to the Reserve fund. If the Deal Broker and the Buyer are two different Shareholders, they split the Shareholder share equally. If one Shareholder is both, they receive all of it. A loss on treasury Contributions is borne by the treasury alone: the Shareholder takes none of it, and the Reserve fund is not drawn on automatically. Investors are told that a Listing is a Shareholder Listing (and whether the deposit was waived), but not which Shareholder.

@@ -57,7 +57,7 @@ M1 establishes navigation and access; M2 and nonconflicting M3 slices may be dev
 
 - [ ] **ADW-053** — P0 — **Users directory.** Separate users workspace for authorized Investor/Broker/Staff user identities, account status and identity links; business details stay in respective workspaces.
 - [ ] **ADW-054** — P0 — **Create Staff User.** Authorized Admin creates staff identity directly, assigns approved role/access, confirms identity binding and enrollment/MFA; reuse audited provisioning without bypass. *Username and password creation built 2027-01-02, not deployed; live Firebase check open. See [the plan](docs/ADW-054-STAFF-ACCESS-PLAN.md).*
-- [ ] **ADW-055** — P0 — **Roles and permissions.** Manage roles, permission grants/revocation and approval authority using server enforcement and existing owner boundary; test access per route, record and action.
+- [ ] **ADW-055** — P0 — **Roles and permissions.** Manage roles, permission grants/revocation and approval authority using server enforcement and existing owner boundary; test access per route, record and action. *Owner-managed custom roles built 2027-01-02, not deployed; staff managers open. See [the plan](docs/ADW-054-STAFF-ACCESS-PLAN.md).*
 - [ ] **ADW-056** — P0 — **Account lifecycle and audit.** View and manage authorized user status and access history; preserve suspension/withdrawal controls, session invalidation and immutable audit.
 
 ### M2 — Investor & Broker Workspaces

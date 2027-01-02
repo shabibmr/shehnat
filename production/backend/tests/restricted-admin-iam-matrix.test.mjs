@@ -226,6 +226,43 @@ test('actual restricted runtime enforces single-role Admin IAM boundaries and cu
     await owner.query("UPDATE user_roles SET revoked_at=now(),revoked_by=$2 WHERE user_id=$1 AND role_id=(SELECT id FROM roles WHERE code='reviewer')",[actors.reviewer.id,actors.owner.id]);
     await check('reviewer',staff+'/approvals',403,'forbidden');
     assert.equal((await check('reviewer','/api/v1/me',200)).json().permissions.includes('application.review'),false);
+    // A custom role passes exactly the checks of the built-in role whose permissions it ticks.
+    const token=randomUUID();
+    const {rows:[custom]}=await owner.query(
+      "INSERT INTO users(email,password_hash,account_type,status,oidc_issuer,oidc_subject) VALUES($1,'!ci','staff','active',$2,$3) RETURNING id,version",
+      [token+'@example.invalid',config.issuer,token]);
+    actors.custom={...custom,token};
+    const roleName='Synthetic '+token.slice(0,8);
+    const equivalents=[
+      ['reviewer',['application.review','application.approve','listing.review','listing.approve']],
+      ['finance',['treasury.manage','bank.verify']],
+      ['operations',['shipment.operate']],
+    ];
+    const roleId=(await check('owner',staff+'/roles',201,undefined,'POST',{name:roleName,permissions:equivalents[0][1],reason:'Synthetic custom role'})).json().id;
+    const code=(await check('owner',staff+'/roles',200)).json().items.find(r=>r.id===roleId).code;
+    await check('owner',staff+'/directory/'+custom.id,200,undefined,'PATCH',{version:custom.version,action:'grant_role',value:code,reason:'Synthetic custom grant'});
+    for(const [index,[builtIn,permissions]] of equivalents.entries()){
+      if(index)await check('owner',staff+'/roles/'+roleId,200,undefined,'PATCH',
+        {version:index,name:roleName,permissions,active:true,reason:'Synthetic custom change'});
+      // A separate client address for each set stays under the API's per-minute limit.
+      const as=url=>app.inject({url,remoteAddress:'127.0.1.'+index,headers:{authorization:'Bearer '+token}});
+      const identity=(await as(staff+'/identity')).json();
+      assert.deepEqual([identity.roles,identity.roleNames],[[code],[roleName]]);
+      assert.deepEqual((await as('/api/v1/me')).json().permissions.toSorted(),permissions.toSorted());
+      const expected=[
+        ...reportMatrix.map(([suffix,allowed])=>[suffix,allowed.includes(builtIn)?200:403]),
+        ['/approvals',builtIn==='reviewer'?200:403],
+        ['/listings',builtIn==='reviewer'?200:403],
+        ['/treasury/requests',builtIn==='finance'?200:403],
+        ['/directory',403],['/roles',403],['/settings',403],
+      ];
+      const actual=[];
+      for(const [suffix] of expected)actual.push([suffix,(await as(staff+suffix)).statusCode]);
+      assert.deepEqual(actual,expected,'custom role equivalent to '+builtIn);
+      const caps=(await as(staff+'/overrun/capabilities')).json();
+      assert.deepEqual([caps.operations,caps.finance],[builtIn==='operations',builtIn==='finance']);
+    }
+
     // The restricted login cannot bypass domain commands with raw writes.
     for(const sql of ['UPDATE public.users SET status=status WHERE false','UPDATE public.user_roles SET revoked_at=revoked_at WHERE false','UPDATE public.financial_rule_versions SET status=status WHERE false','UPDATE public.approval_workflows SET status=status WHERE false','UPDATE public.approval_workflow_steps SET name=name WHERE false','UPDATE public.step_templates SET status=status WHERE false','UPDATE public.step_template_items SET name=name WHERE false','UPDATE public.configuration_rule_proposals SET reason=reason WHERE false','DELETE FROM public.configuration_rule_reviews WHERE false']){
       await assert.rejects(runtime.query(sql),e=>e.code==='42501');

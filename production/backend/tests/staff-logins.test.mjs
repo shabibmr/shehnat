@@ -70,7 +70,7 @@ test('database refusals never reach Firebase',async()=>{
 test('refuses bad input, customers and a missing service account',async()=>{
  const {app,calls,post}=await rig({logins:{}});
  try{
-  for(const bad of [{role:'owner'},{username:'Ahmed'},{username:'a@b.c'},{username:'ahmed.'},{password:'short'},{password:'x'.repeat(129)},{extra:1}]){
+  for(const bad of [{role:'Owner'},{username:'Ahmed'},{username:'a@b.c'},{username:'ahmed.'},{password:'short'},{password:'x'.repeat(129)},{extra:1}]){
    const r=await post(base,{...body,...bad});assert.equal(r.statusCode,400,JSON.stringify(bad));assert.ok(!r.body.includes(bad.password??password));
   }
   assert.deepEqual(calls,[]);

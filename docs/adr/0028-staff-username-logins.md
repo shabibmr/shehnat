@@ -21,3 +21,10 @@ Staff could only be created from the command line and could only sign in with Go
 - The API key could also change Investor logins, so it must be guarded like a database credential.
 - After a reset, an open session can last up to 15 minutes. Suspending the person stops access on the next request.
 - There is no "forgot password" email. The owner resets it.
+
+## Custom roles (added 2027-01-02)
+
+1. **The owner makes roles by ticking permissions**, and a person may hold several roles. The ticks are: review applications, approve applications, review listings, approve listings, verify bank accounts, Treasury and Shipment operations. Approving needs the matching review tick, and listing ticks need application review.
+2. **Built-in roles cannot be changed.** They keep their exact role-name checks, so nothing they could do before changes. A custom role passes the same checks by its ticks.
+3. **A change applies from the next request.** It is refused if it would leave a pending review with someone who can no longer decide it, and a role someone holds cannot be turned off. Each save needs a reason and records the ticks before and after.
+4. **Manage staff is not a tick yet.** It arrives with staff managers and their limits, so that no tick does nothing.

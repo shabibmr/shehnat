@@ -30,7 +30,8 @@ Keeping Manage staff apart closes a gap the owner-only rule leaves open: someone
 ## Status
 
 - **Phase 1:** built and tested locally on 2027-01-02. Not deployed. The live Firebase check in step 1 is still open.
-- **Phases 2 and 3:** not started.
+- **Phase 2:** built and tested locally on 2027-01-02. Not deployed. Sign-in was tried against the Firebase emulator, not a real project. The **Manage staff** tick moves to phase 3, so that no tick does nothing.
+- **Phase 3:** not started.
 
 ## What existed before phase 1
 
@@ -169,11 +170,10 @@ Verify: smoke and API tests for every rule, including two simultaneous role chan
 
 ## Documents to update
 
-Done for phase 1: [ADR 0028](../../../docs/adr/0028-staff-username-logins.md), the IAM specification, the task list, the Admin README and the staging README and example settings. Still to do with phases 2 and 3:
+Done for phase 1: [ADR 0028](../../../docs/adr/0028-staff-username-logins.md), the IAM specification, the task list, the Admin README and the staging README and example settings. Done for phase 2: the same documents for custom roles, and `GLOSSARY.md`. Still to do with phase 3:
 
-- ADR 0028: custom roles and the staff manager limits.
-- `docs/production/specifications/iam/`: `FUNCTIONAL.md` lists fixed roles and owner-only provisioning.
-- `GLOSSARY.md` and `TASKS.md`.
+- ADR 0028: the staff manager limits.
+- `docs/production/specifications/iam/`: owner-only provisioning and role management.
 
 ## Risks to know
 

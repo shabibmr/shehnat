@@ -115,6 +115,9 @@ const routes=[
   write('PATCH','/directory/'+target,null,{version:1,action:'grant_role',value:'reviewer',reason:'Synthetic reason'}),
   write('POST','/directory',null,{username:'synthetic',password:'synthetic-password',name:'Synthetic',role:'reviewer',reason:'Synthetic reason'}),
   write('POST','/directory/'+target+'/password',null,{version:1,password:'synthetic-password',reason:'Synthetic reason'}),
+  read('/roles',null),
+  write('POST','/roles',null,{name:'Synthetic',permissions:['bank.verify'],reason:'Synthetic reason'}),
+  write('PATCH','/roles/'+target,null,{version:1,name:'Synthetic',permissions:['bank.verify'],active:true,reason:'Synthetic reason'}),
 ];
 const owner=['application.review','application.approve','listing.review','listing.approve','settings.manage','treasury.manage','bank.verify'];
 const reviewer=['application.review','application.approve','listing.review','listing.approve'];
@@ -144,8 +147,9 @@ async function denyBeforeDomain(name,account,selected,status,code,verifyIdentity
   };
   const app=await buildApp(config,pool,verifyIdentity);
   try{
-    for(const {permission,...route} of selected){
-      assertError(await app.inject({...route,headers:authHeaders}),status,code,name+' '+route.method+' '+route.url);
+    // A new client address every 50 requests stays under the API's per-minute limit.
+    for(const [i,{permission,...route}] of selected.entries()){
+      assertError(await app.inject({...route,headers:authHeaders,remoteAddress:'127.0.0.'+(1+Math.floor(i/50))}),status,code,name+' '+route.method+' '+route.url);
     }
     assert.equal(domainCalls,0,name+' must not access the domain');
     assert.equal(lookups,status===401?0:selected.length,name+' fresh actor lookup per authenticated request');
@@ -188,9 +192,9 @@ for(const [role,permissions] of Object.entries({reviewer,operations,finance})){
     const query=async(sql,args)=>{
       if(sql.includes('FROM users u'))return {rowCount:1,rows:[staff(permissions)]};
       if(sql.startsWith('BEGIN')||sql==='ROLLBACK'||sql==='COMMIT'){calls.push(sql);return {rows:[]}}
-      assert.match(sql,/public\.owner_staff_(directory|manage)/);
+      assert.match(sql,/public\.(owner_staff_(directory|manage)|staff_role_(list|save))/);
       assert.equal(args[0],actorId);
-      calls.push(sql.includes('directory')?'directory':'manage');
+      calls.push(sql.match(/directory|manage|role_list|role_save/)[0]);
       throw Object.assign(Error('synthetic denial'),{code:'42501'});
     };
     const pool={query,connect:async()=>({query,release(){calls.push('release')}})};
@@ -199,7 +203,11 @@ for(const [role,permissions] of Object.entries({reviewer,operations,finance})){
       assertError(await app.inject({url:base+'/directory',headers}),403,'forbidden',role+' directory');
       assertError(await app.inject({method:'PATCH',url:base+'/directory/'+target,headers,
         payload:{version:1,action:'grant_role',value:'reviewer',reason:'Synthetic reason'}}),403,'forbidden',role+' manage');
-      assert.deepEqual(calls,['directory','BEGIN ISOLATION LEVEL READ COMMITTED','manage','ROLLBACK','release']);
+      assertError(await app.inject({url:base+'/roles',headers}),403,'forbidden',role+' role list');
+      assertError(await app.inject({method:'POST',url:base+'/roles',headers,
+        payload:{name:'Synthetic',permissions:['bank.verify'],reason:'Synthetic reason'}}),403,'forbidden',role+' role save');
+      assert.deepEqual(calls,['directory','BEGIN ISOLATION LEVEL READ COMMITTED','manage','ROLLBACK','release',
+        'role_list','BEGIN ISOLATION LEVEL READ COMMITTED','role_save','ROLLBACK','release']);
     }finally{await app.close()}
   });
 }

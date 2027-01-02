@@ -5,7 +5,7 @@ import { useAuth, useMe } from '../auth/auth';
 
 import {staffIdentity} from '../api/staffIdentity';
 import {notificationPage} from '../api/auditInbox';
-import {humanize} from '../lib/format';
+import {roleLabel} from '../lib/roles';
 import '../styles/staff-identity.css';
 import { visibleAdminNavigation } from '../lib/adminNavigation';
 import { Loading } from './ui';
@@ -62,7 +62,7 @@ export function Layout() {
           <div className="sidebar-user staff-identity" aria-live="polite">
             {identity.isPending?'Loading staff identity…':identity.error?'Staff identity unavailable':<>
               <strong>{identity.data.displayName??identity.data.username??identity.data.email}</strong>
-              <span>{identity.data.roles.length?identity.data.roles.map(humanize).join(' · '):'No active roles'}</span>
+              <span>{identity.data.roles.length?identity.data.roles.map((code,i)=>roleLabel({code,name:identity.data.roleNames[i]??code})).join(' · '):'No active roles'}</span>
               {identity.data.displayName===null&&<span>Display name not configured</span>}
             </>}
           </div>

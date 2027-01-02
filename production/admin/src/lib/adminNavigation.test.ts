@@ -29,7 +29,7 @@ describe('Admin app structure', () => {
     expect(screens({reopen: true})).toEqual([]);
   });
   it('offers owner-role screens only to the owner role', () => {
-    expect(screens({ownerRole: true})).toEqual(['/deal-brokers', '/staff-directory', '/create-staff', '/audit-log']);
+    expect(screens({ownerRole: true})).toEqual(['/deal-brokers', '/staff-directory', '/create-staff', '/roles', '/audit-log']);
   });
   it('requires an explicit capability for financial workbenches', () => {
     expect(screens({cap: {operations: false, finance: false}})).toEqual([]);

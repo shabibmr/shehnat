@@ -37,6 +37,7 @@ Only accounts with `accountType: "staff"` get in. Each endpoint checks permissio
 | `/deal-broker-registrations/:id` | `/staff/manager-applications/:id` with decision and documents | Detail shown generically; decision with exposure limit |
 | `/listing-reviews/:id` | `/staff/listing-reviews/:id` with decision | Assessments and decision; recording an assessment is not built |
 | `/listings`, `/listings/:id` | `/staff/listings` | In-review list; detail shown generically |
+| `/roles` | `GET`, `POST /staff/roles`, `PATCH /staff/roles/:id` | Owner only: custom staff roles made of permission ticks (ADR 0028) |
 
 `:id` on the review routes is the approval request ID from the queue.
 

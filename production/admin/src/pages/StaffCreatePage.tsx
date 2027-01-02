@@ -1,18 +1,23 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { createStaff, staffRoles, type NewStaff } from '../api/staffIdentity';
+import { createStaff, staffRoleList, type NewStaff } from '../api/staffIdentity';
+import { useMe } from '../auth/auth';
 import { validNewPassword, validUsername } from '../auth/passwords';
 import { NewPasswordField } from '../components/NewPasswordField';
 import { Card, Empty, ErrorNote, Loading, Page } from '../components/ui';
-import { humanize } from '../lib/format';
+import { roleLabel } from '../lib/roles';
 import { useAdmin } from './SectionPage';
 
-const empty = { name: '', username: '', password: '', role: '' as NewStaff['role'] | '', reason: '' };
+const empty = { name: '', username: '', password: '', role: '', reason: '' };
 
 export function StaffCreatePage() {
   const { pending, ownerRole } = useAdmin();
   const qc = useQueryClient();
+  const me = useMe();
+  const roles = useQuery({ queryKey: ['staff-roles', me.id], queryFn: staffRoleList, enabled: ownerRole, retry: false });
+  // Nobody is made an owner from Admin, and a role that is off cannot be given.
+  const choices = roles.data?.filter((r) => r.active && r.code !== 'owner') ?? [];
   const [form, setForm] = useState(empty);
   const [created, setCreated] = useState('');
   const create = useMutation({
@@ -57,9 +62,9 @@ export function StaffCreatePage() {
             </label>
             <label className="field">
               <span className="label">Role</span>
-              <select required value={role} onChange={(e) => setForm({ ...form, role: staffRoles.find((r) => r === e.target.value) ?? '' })}>
+              <select required value={role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
                 <option value="">Select</option>
-                {staffRoles.map((r) => <option key={r} value={r}>{humanize(r)}</option>)}
+                {choices.map((r) => <option key={r.code} value={r.code}>{roleLabel(r)}</option>)}
               </select>
             </label>
             <div>
@@ -75,6 +80,7 @@ export function StaffCreatePage() {
             <span className="label">Audit reason (required)</span>
             <textarea required maxLength={1000} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
           </label>
+          {roles.error && <ErrorNote error={roles.error} />}
           {create.error && <ErrorNote error={create.error} />}
           <button type="submit" className="btn btn-primary" disabled={!staff || create.isPending}>{create.isPending ? 'Creating…' : 'Create staff'}</button>
         </form>

@@ -16,7 +16,7 @@ test('reviewer picker binds actor and request, denies customer and suspended acc
 test('staff IAM rejects foreign identity and inconsistent directory projections',async()=>{
  const target='01900000-0000-7000-8000-000000000002';
  const item={id:target,email:'synthetic@example.invalid',username:null,display_name:null,status:'active',version:1,roles:['reviewer']};
- let result={id,email:'owner@example.invalid',username:null,displayName:null,roles:['owner']};
+ let result={id,email:'owner@example.invalid',username:null,displayName:null,roles:['owner'],roleNames:['owner']};
  let count=1;
  const pool={query:async(sql,args)=>{
   if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id,account_type:'staff',permissions:[]}]};
