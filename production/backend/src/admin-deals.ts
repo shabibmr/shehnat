@@ -4,7 +4,7 @@ import {actor,ApiError,type Verify} from './auth.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 import {tx} from './db.js';
 
-// Opportunities, shipments, the escrow statement (migration 254) and the payout (253).
+// Opportunities, shipments, the escrow statement (migration 258) and the payout (257).
 // The database decides who may see or do what; this layer validates and describes the wire.
 const string={type:'string'},nullableString={type:'string',nullable:true},boolean={type:'boolean'};
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},nullableUuid={...uuid,nullable:true};
