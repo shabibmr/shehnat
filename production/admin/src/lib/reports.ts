@@ -274,7 +274,7 @@ export async function listingReport(id: string): Promise<Report> {
       ]),
       { title: 'Parties', columns: ['Role', 'Name', 'Country'], rows: parties.map((x) => [partyRole(x.role_code), x.counterparty_name, country(x.country_id)]) },
       { title: 'Shipments', columns: ['Shipment', 'Name', 'Planned start (days after funding)', 'Expected cost of goods', 'Expected sale', 'Container'], rows: shipments.map((s) => [s.shipment_number, s.name, s.planned_start_days, money(s.expected_goods_cost_cents), money(s.expected_sale_cents), s.container_description]) },
-      { title: 'Goods', columns: ['Shipment', 'Goods', 'Quantity', 'Unit'], rows: shipments.flatMap((s) => s.items.map((g) => [s.shipment_number, g.description, g.quantity, g.unit])) },
+      { title: 'Goods', columns: ['Shipment', 'Goods', 'Product list', 'Quantity', 'Unit'], rows: shipments.flatMap((s) => s.items.map((g) => [s.shipment_number, g.description, g.product_name, g.quantity, g.unit])) },
       { title: 'Steps', columns: ['Shipment', 'Step number', 'Step', 'Owner', 'Duration (days)', 'Planned cost', 'Stage', 'Needs verification', 'Required documents'], rows: shipments.flatMap((s) => s.steps.map((t) => [s.shipment_number, t.sequence_no, t.name, partyRole(t.owner_kind), t.planned_duration_days, money(t.planned_cost_cents), t.stage_no, yes(t.verification_required), t.requirements.map((r) => humanize(r.document_type) + (r.required ? '' : ' (optional)')).join(', ')])) },
     ],
   };
@@ -494,7 +494,7 @@ export async function settingsReport(): Promise<Report> {
 
 export async function staffReport(): Promise<Report> {
   const items = await collect<Awaited<ReturnType<typeof staffDirectory>>['items'][number], string>(staffDirectory);
-  return { title: 'Staff directory', sections: [{ title: 'Staff accounts', columns: ['Name', 'Email', 'Status', 'Roles'], rows: items.map((s) => [s.displayName, s.email, humanize(s.status), s.roles.map(humanize).join(', ')]) }] };
+  return { title: 'Staff directory', sections: [{ title: 'Staff accounts', columns: ['Name', 'Signs in with', 'Status', 'Roles'], rows: items.map((s) => [s.displayName, s.username ?? `Google · ${s.email}`, humanize(s.status), s.roles.map(humanize).join(', ')]) }] };
 }
 
 export function auditReport(filters: AuditFilters, data: Awaited<ReturnType<typeof auditExport>>): Report {

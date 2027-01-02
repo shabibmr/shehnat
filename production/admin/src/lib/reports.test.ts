@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { auditReport, bankAccountsReport, investorProfileReport, investorTransactionsReport, listingsReport, masterDataReport, treasuryQueuesReport } from './reports';
+import { auditReport, bankAccountsReport, investorProfileReport, investorTransactionsReport, listingReport, listingsReport, masterDataReport, staffReport, treasuryQueuesReport } from './reports';
 import { cellText, type Report } from './exportReport';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -67,4 +67,20 @@ it('never puts audit details in the file', () => {
   const item = { id: id(1), actor_id: id(2), actor_kind: 'user' as const, action: 'x', entity_type: 'y', entity_id: id(3), created_at: at, details: { secret: 'hidden' } };
   const r = auditReport({ from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z', action: '', entityType: '', entityId: '', actor: '' } as never, { exportId: id(4), exportedAt: at, count: 1, items: [item] } as never);
   expect(JSON.stringify(r)).not.toContain('hidden');
+});
+
+it('shows how staff sign in, never the hidden address behind a username', async () => {
+  const row = (n: number, email: string, username: string | null) => ({ id: id(n), email, username, display_name: `S${n}`, status: 'active', version: 1, roles: ['reviewer'] });
+  serve(() => ({ items: [row(1, 'a@example.invalid', null), row(2, 'amina@staff.shehnat.invalid', 'amina')], hasMore: false, nextCursor: null }));
+  const r = await staffReport();
+  expect(table(r, 'Staff accounts').map((x) => x[1])).toEqual(['Google · a@example.invalid', 'amina']);
+  expect(JSON.stringify(r)).not.toContain('staff.shehnat.invalid');
+});
+
+it('shows which goods lines come from the product list', async () => {
+  const goods = (n: number, product_name: string | null) => ({ id: id(n), description: `Goods ${n}`, quantity: '2', unit: 'carton', product_id: product_name && id(9), product_name });
+  serve((path) => (path.includes('/staff/listings/')
+    ? { listing: { id: id(1), listing_number: 'L-1', status: 'in_review', created_at: at }, plan: null, shipments: [{ id: id(2), shipment_number: 1, name: 'One', steps: [], items: [goods(3, 'Dates · A'), goods(4, null)] }] }
+    : { items: [] }));
+  expect(table(await listingReport(id(1)), 'Goods')).toEqual([['1', 'Goods 3', 'Dates · A', '2', 'carton'], ['1', 'Goods 4', '—', '2', 'carton']]);
 });
