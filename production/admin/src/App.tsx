@@ -22,6 +22,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import {ManualTopupsPage} from './pages/ManualTopupsPage';
 import {BankAccountsPage} from './pages/BankAccountsPage';
 import {StaffDirectoryPage} from './pages/StaffDirectoryPage';
+import { StaffCreatePage } from './pages/StaffCreatePage';
+import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import {BrokersPage} from './pages/BrokersPage';
 import {BrokerProfilePage} from './pages/BrokerProfilePage';
 import {ActiveDealsPage,CurrentShipmentsPage,PostedOpportunitiesPage} from './pages/BrokerDealPages';
@@ -125,6 +127,8 @@ export function App() {
           <Route path="posted-opportunities" element={<PostedOpportunitiesPage />} />
           <Route path="active-deals" element={<ActiveDealsPage />} />
           <Route path="shipments" element={<CurrentShipmentsPage />} />
+          <Route path="create-staff" element={<StaffCreatePage />} />
+          <Route path="change-password" element={<ChangePasswordPage />} />
           <Route path="deal-brokers" element={<BrokersPage />} />
           <Route path="deal-brokers/:partyId/:tab?" element={<BrokerProfilePage />} />
           <Route path="audit-log" element={<AuditLogPage />} />

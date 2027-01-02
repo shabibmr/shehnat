@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 const staff='00000000-0000-4000-8000-000000000002';
 const id=n=>`01900000-0000-7000-8000-00000000000${n}`;
 const me={id:staff,accountType:'staff',partyId:null,permissions:['listing.review'],canReopenRegistrations:true};
-const identity={id:staff,email:'owner@example.invalid',displayName:'Synthetic owner',roles:['owner']};
+const identity={id:staff,email:'owner@example.invalid',username:null,displayName:'Synthetic owner',roles:['owner']};
 const shared={listingNumber:'L-000001',brokerId:id(2),brokerName:'Synthetic Trading'};
 const opportunity={...shared,id:id(1),name:'Synthetic basmati rice',categoryId:id(3),originCountryId:id(4),destinationCountryId:id(5),status:'live',fundingTargetCents:'10000000',expectedSaleCents:'15000000',cycleDays:45,submittedAt:'2026-12-05T10:00:00+00:00',canOpen:true};
 const deal={...shared,id:id(1),name:'Synthetic basmati rice',status:'live',targetCents:'10000000',fundedCents:'10000000',remainingCents:'0',fundedPercent:100,brokerCents:'2000000',investorCents:'7000000',treasuryCents:'1000000',liveAt:'2026-12-10T09:00:00+00:00',canOpen:false};

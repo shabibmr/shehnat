@@ -4,7 +4,7 @@ const broker='01900000-0000-7000-8000-000000000001';
 const renewal='01900000-0000-7000-8000-00000000000a';
 const registration='01900000-0000-7000-8000-00000000000b';
 const me={id:staff,accountType:'staff',partyId:null,permissions:['application.review','application.approve'],canReopenRegistrations:true};
-const identity={id:staff,email:'owner@example.invalid',displayName:'Synthetic owner',roles:['owner']};
+const identity={id:staff,email:'owner@example.invalid',username:null,displayName:'Synthetic owner',roles:['owner']};
 const queued=(id,subject_type)=>({id,subject_type,status:'pending',current_step_id:'01900000-0000-7000-8000-0000000000ff',assigned_to:staff,version:1,requested_at:'2026-12-11T00:00:00Z',step_name:'Reviewer decision',applicant_name:'Synthetic Person'});
 
 async function signIn(page,path){

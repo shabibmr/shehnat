@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { authMode, useAuth } from '../auth/auth';
 
 export function LoginPage() {
-  const { state, signIn, signInWithToken, resolver, enrollment, startEnrollment, finishEnrollment, completeChallenge, cancelMfa } = useAuth();
+  const { state, signIn, signInWithPassword, signInWithToken, resolver, enrollment, startEnrollment, finishEnrollment, completeChallenge, cancelMfa } = useAuth();
   const [token, setToken] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [factor, setFactor] = useState('');
   const [busy, setBusy] = useState(false);
@@ -16,6 +18,7 @@ export function LoginPage() {
   };
   const mfaRequired = state.status === 'signedOut' && state.mfaRequired;
   const error = state.status === 'signedOut' ? state.error : undefined;
+  const notice = state.status === 'signedOut' ? state.notice : undefined;
 
   return (
     <main className="login">
@@ -27,6 +30,7 @@ export function LoginPage() {
             <span className="status-word">Error</span> {error}
           </div>
         )}
+        {notice && <div className="status status-success" role="status">{notice}</div>}
         {localError && <p role="alert">{localError}</p>}
         {resolver || enrollment || mfaRequired ? (
           <div>
@@ -41,9 +45,29 @@ export function LoginPage() {
             <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void run(cancelMfa)}>Cancel and sign in again</button>
           </div>
         ) : authMode === 'firebase' ? (
-          <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void run(signIn)}>
-            Sign in with Google
-          </button>
+          <>
+            <form
+              className="login-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(async () => { await signInWithPassword(username, password); setPassword(''); });
+              }}
+            >
+              <label className="field">
+                <span className="label">Username</span>
+                <input required autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} />
+              </label>
+              <label className="field">
+                <span className="label">Password</span>
+                <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </label>
+              <button type="submit" className="btn btn-primary btn-block" disabled={busy || !username.trim() || !password}>Sign in</button>
+            </form>
+            <p className="muted">or</p>
+            <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => void run(signIn)}>
+              Sign in with Google
+            </button>
+          </>
         ) : (
           <form
             onSubmit={(e) => {
