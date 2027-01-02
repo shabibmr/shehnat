@@ -48,7 +48,7 @@ function counters(pool:Pool){
 export function snapshotDatabaseTelemetry(pool:Pool){
  return {pool:{total:pool.totalCount,idle:pool.idleCount,waiting:pool.waitingCount},transactions:{...counters(pool)}};
 }
-export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>,options:{readOnlySnapshot?:true}={}):Promise<T>{
+export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>,options:{readOnlySnapshot?:true;snapshot?:true}={}):Promise<T>{
  const metrics=counters(pool),started=performance.now();
  metrics.attempts++;metrics.inFlight++;
  let c:PoolClient|undefined;
@@ -56,7 +56,7 @@ export async function tx<T>(pool:Pool,work:(c:PoolClient)=>Promise<T>,options:{r
  try{
   try{c=await pool.connect()}catch(e){metrics.acquisitionFailures++;throw e}
   try{
-   await c.query(options.readOnlySnapshot?'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY':'BEGIN ISOLATION LEVEL READ COMMITTED');
+   await c.query(options.readOnlySnapshot?'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY':options.snapshot?'BEGIN ISOLATION LEVEL REPEATABLE READ':'BEGIN ISOLATION LEVEL READ COMMITTED');
    const result=await work(c);
    await c.query('COMMIT');
    metrics.committed++;

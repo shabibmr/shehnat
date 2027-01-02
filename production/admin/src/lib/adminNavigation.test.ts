@@ -33,8 +33,8 @@ describe('Admin app structure', () => {
   });
   it('requires an explicit capability for financial workbenches', () => {
     expect(screens({cap: {operations: false, finance: false}})).toEqual([]);
-    expect(screens({cap: {finance: true}})).toEqual(['/sales-proceeds', '/overrun']);
-    expect(screens({cap: {operations: true}})).toEqual(['/sales-proceeds', '/overrun']);
+    expect(screens({cap: {finance: true}})).toEqual(['/opportunities/all', '/opportunities/funding', '/shipments', '/sales-proceeds', '/overrun']);
+    expect(screens({cap: {operations: true}})).toEqual(['/opportunities/all', '/opportunities/funding', '/shipments', '/sales-proceeds', '/overrun']);
   });
   it('does not expose staff navigation to a customer', () => {
     expect(sections({permissions: ['application.review'], reopen: true, ownerRole: true, accountType: 'customer'})).toEqual([]);

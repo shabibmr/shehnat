@@ -37,7 +37,6 @@ const routes=[
   read('/treasury/requests','treasury.manage'),
   write('POST','/treasury/requests/'+target+'/execute','treasury.manage',undefined),
   read('/listings','listing.review'),
-  read('/listings/'+target,'listing.review'),
   read('/listings/'+target+'/funding-reconciliation','listing.review'),
   read('/listing-reviews/'+target,'listing.review'),
   read('/listing-reviews/'+target+'/documents/'+target,'listing.review'),
@@ -216,6 +215,17 @@ const versioned={version:1,reason};
 // the current actor's domain capability in SQL rather than a generic staff
 // guard. The SQL mock below tests delegation, not the actual role policy.
 const delegated=[
+  // The database opens every listing to owner, operations and finance, and keeps reviewers to their own.
+  read('/listings/'+target,'staff_required'),
+  read('/opportunities','staff_required'),
+  read('/active-deals','staff_required'),
+  read('/shipments','staff_required'),
+  read('/deals/'+target,'staff_required'),
+  read('/deals/'+target+'/escrow','staff_required'),
+  read('/deals/'+target+'/payout','staff_required'),
+  write('POST','/deals/'+target+'/payout','staff_required',{revision:0}),
+  write('POST','/deals/'+target+'/payout/decision','staff_required',{proposalId:target,candidateHash:'a'.repeat(64),action:'return',reason}),
+  write('POST','/deals/'+target+'/payout/payment','staff_required',{proposalId:target}),
   read('/investors','staff_required'),
   read('/investors/hub','staff_required'),
   read('/investors/'+target,'staff_required'),

@@ -11,6 +11,8 @@ import { KycReviewPage } from './pages/KycReviewPage';
 import { ListingDetailPage } from './pages/ListingDetailPage';
 import { ListingReviewPage } from './pages/ListingReviewPage';
 import { ListingsPage } from './pages/ListingsPage';
+import { ActiveDealsPage, OpportunitiesPage, ShipmentsPage } from './pages/DealListPages';
+import { ShipmentPage } from './pages/ShipmentPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManagerReviewPage } from './pages/ManagerReviewPage';
 import { RejectedRegistrationsPage } from './pages/RejectedRegistrationsPage';
@@ -113,6 +115,10 @@ export function App() {
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
           <Route path="listings/:id" element={<ListingDetailPage />} />
+          <Route path="opportunities/all" element={<OpportunitiesPage />} />
+          <Route path="opportunities/funding" element={<ActiveDealsPage />} />
+          <Route path="shipments" element={<ShipmentsPage />} />
+          <Route path="shipments/:id" element={<ShipmentPage />} />
           <Route path="rejected-registrations" element={<RejectedRegistrationsPage />} />
           <Route path="shareholders" element={<ShareholdersPage />} />
           <Route path="sales-proceeds" element={<SalesProceedsPage />} />
