@@ -31,9 +31,9 @@ const knownFields = new Set([
   'sourceOfFunds',
   'idType',
   'idNumber',
-  'idExpiryDate',
   'documentVersionIds',
   'acknowledged',
+  'applicationType',
 ]);
 
 function extraFields(s: KycSubmission): Record<string, unknown> {
@@ -79,20 +79,21 @@ export function KycReviewPage() {
   if (q.isPending) return <Page title="Identity review"><Loading /></Page>;
   if (q.error) return <Page title="Identity review"><ErrorNote error={q.error} /></Page>;
   const k = q.data;
+  const renewal = k.submission.applicationType === 'kyc_renewal';
   const checkPending = addCheck.isPending || decide.isPending || q.isFetching;
   const checkDisabled = !hasCheckDetails || checkPending;
-  const renewal = k.applicationType === 'kyc_renewal';
 
   return (
-    <Page title={`${renewal ? 'Identity renewal' : 'Identity review'}: ${k.displayName ?? 'Unnamed applicant'}`}>
+    <Page title={`${renewal ? 'KYC renewal' : 'Identity review'}: ${k.displayName ?? 'Unnamed applicant'}`}>
+      {renewal && (
+        <p className="muted">
+          The ID expired or is about to. Check the new ID and proof of address; the other details are the ones already approved.
+          Returning or rejecting keeps the current approval, and the applicant can submit again.
+        </p>
+      )}
       <p className="muted">
         Application revision {k.revision}. Every view and document download is recorded in the audit log.
       </p>
-      {renewal && (
-        <p className="muted">
-          Approving replaces the identity details on record. Rejecting or returning leaves the current approval as it is.
-        </p>
-      )}
       <div className="grid-2">
         <Card title="Submitted details">
           <dl className="details">
@@ -104,9 +105,8 @@ export function KycReviewPage() {
               ['Source of funds', snapshotText(k.submission.sourceOfFunds) ?? '—'],
               ['ID type', idTypes[snapshotText(k.submission.idType) ?? ''] ?? humanize(snapshotText(k.submission.idType))],
               ['ID number', snapshotText(k.submission.idNumber) ?? '—'],
-              ['ID valid until', snapshotText(k.submission.idExpiryDate) ?? '—'],
-              ...(renewal ? [['Current approved ID valid until', k.previousExpiryDate ?? 'Not recorded']] : []),
-              ['Declaration accepted', k.submission.acknowledged === true ? 'Yes' : 'No'],
+              // A renewal asks for no new declaration.
+              ...(renewal ? [] : [['Declaration accepted', k.submission.acknowledged === true ? 'Yes' : 'No']]),
             ].map(([label, value]) => (
               <div key={label} className="details-row">
                 <dt>{label}</dt>

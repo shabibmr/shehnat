@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {observeDraftCommit} from './fixtures/draft-commit.mjs';
-import {approvedIdentity} from './fixtures/identity-expiry.mjs';
+import {approvedIdentity,publishRenewal} from './fixtures/identity-expiry.mjs';
 import {planTotals} from '../dist/listings.js';
 const shipment={name:'Container 1',startDays:0,goodsCostCents:'100000',saleCents:'150000',items:[{description:'Goods',quantity:'1',unit:'lot'}],steps:Array.from({length:5},(_,i)=>({name:'Stage '+(i+1),ownerKind:'operations',durationDays:1,costCents:'1000',stageNo:i+1,verificationRequired:true,requiredDocuments:[]}))};
 test('exact plan totals and stage coverage',()=>{assert.deepEqual(planTotals({shipments:[shipment,shipment],minimumInvestmentCents:'1000'}),{target:'210000',sale:'300000',cycle:5,gross:'90000'});assert.throws(()=>planTotals({shipments:[{...shipment,steps:shipment.steps.slice(0,4)}],minimumInvestmentCents:'1000'}))});
@@ -60,6 +60,7 @@ assert.deepEqual(observation.finish(),[true],'201 must follow successful transac
  await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='listing_review' AND status='draft'");
  // An expired identity blocks a new listing; it stays a draft. Valid through the expiry date itself.
  const identity=await approvedIdentity(pool,partyId,userId,-1);
+ await publishRenewal(pool);
  const expired=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:saved.json().version});assert.equal(expired.statusCode,422,expired.body);assert.equal(expired.json().code,'id_expired');
  assert.equal((await pool.query('SELECT status FROM listings WHERE id=$1',[id])).rows[0].status,'draft');
  await identity.set(0);

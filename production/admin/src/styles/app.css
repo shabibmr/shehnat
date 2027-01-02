@@ -165,6 +165,25 @@ a {
   margin: 0;
   padding: var(--space-3) 0;
 }
+.card-form {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.card-form > .grid-2 {
+  inline-size: 100%;
+}
+.investor-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-block-end: var(--space-2);
+}
+.investor-tabs [aria-current='page'],
+.investor-tabs [aria-current='page']:hover {
+  background: var(--emerald);
+  color: var(--white);
+}
 .error-text {
   color: var(--danger);
 }

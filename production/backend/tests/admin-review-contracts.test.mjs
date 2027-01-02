@@ -12,7 +12,7 @@ const fixtures=[
  ['shareholderSave',{partyId:id,status:'active',version:2}],
  ['review',review],['review',{...review,standInBps:2000,standInCents:'9007199254740993',candidates:[{id,display_name:null}]}],
  ['reviewSave',{buyerPartyId:null,waiverRequested:false,version:2,financialExecutionEnabled:false}],
- ['kycDetail',{applicationId:id,applicationType:'kyc_renewal',previousExpiryDate:'2026-01-01',revision:2,version:3,displayName:null,submission:{firstName:'Synthetic',address:{city:'Test'},legalDocumentIds:[id],acknowledged:true},documents:[{...doc,size_bytes:'12345'}],checks:[{check_type:'identity',result:null,status:'pending',reviewed_by:null,reviewed_at:null,expires_at:null}]}],
+ ['kycDetail',{applicationId:id,revision:2,version:3,displayName:null,submission:{firstName:'Synthetic',address:{city:'Test'},legalDocumentIds:[id],acknowledged:true},documents:[{...doc,size_bytes:'12345'}],checks:[{check_type:'identity',result:null,status:'pending',reviewed_by:null,reviewed_at:null,expires_at:null}]}],
  ['managerDetail',{applicationId:id,version:1,profile:{tradingName:'Synthetic',yearsOfExperience:5,acknowledged:true},documents:[doc],defaultExposureLimitCents:'9007199254740993',exposureSettingVersion:1,canOverrideExposureLimit:false}],
 ];
 test('review serializers preserve historical snapshots, nullable fields and exact cents',async()=>{

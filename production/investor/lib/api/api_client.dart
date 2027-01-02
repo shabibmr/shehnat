@@ -359,6 +359,12 @@ class InvestorApi {
     );
   }
 
+  Future<Map<String, dynamic>> kycRenewal() =>
+      _client.getJson('/api/v1/me/kyc/renewal');
+
+  Future<Map<String, dynamic>> submitKycRenewal(Map<String, dynamic> body) =>
+      _client.sendJson('POST', '/api/v1/me/kyc/renewal', body);
+
   Future<Map<String, dynamic>> documents() =>
       _client.getJson('/api/v1/me/documents');
 

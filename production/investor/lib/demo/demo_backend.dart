@@ -178,6 +178,14 @@ class DemoBackend extends http.BaseClient {
     ]),
     ['applications', _, 'comments'] => _items([], {'nextBefore': null}),
     ['me', 'kyc', 'profile'] => _profile(e),
+    ['me', 'kyc', 'renewal'] => <String, dynamic>{
+      'idExpiryDate': null,
+      'canSubmit': false,
+      'status': null,
+      'decisionReason': null,
+      'submittedAt': null,
+      'preparedDocuments': <Json>[],
+    },
     ['me', 'kyc', 'evidence'] => _items([
       for (final d in e.list('documents').take(2))
         {

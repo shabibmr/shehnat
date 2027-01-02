@@ -29,7 +29,7 @@ test('broker queue → renewal approval, and registration approval → broker pr
    decisions.push([p,route.request().postDataJSON().action]);
    return fulfill(p.includes('/kyc/')?{status:'approved',version:2,investorActivated:false}:{status:'approved',version:2,managerActivated:true,exposureLimitCents:'50000000',partyId:broker});
   }
-  if(p===`/api/v1/staff/kyc/${renewal}`)return fulfill({applicationId:broker,applicationType:'kyc_renewal',previousExpiryDate:'2026-12-31',revision:1,version:1,displayName:'Synthetic Person',submission:{idExpiryDate:'2031-01-01'},documents:[],checks:[]});
+  if(p===`/api/v1/staff/kyc/${renewal}`)return fulfill({applicationId:broker,revision:1,version:1,displayName:'Synthetic Person',submission:{applicationType:'kyc_renewal',idExpiryDate:'2031-01-01'},documents:[],checks:[]});
   if(p===`/api/v1/staff/manager-applications/${registration}`)return fulfill({applicationId:broker,version:1,profile:{tradingName:'Synthetic Trading'},documents:[],defaultExposureLimitCents:'50000000',exposureSettingVersion:1,canOverrideExposureLimit:true});
   return fulfill({code:'not_found',requestId:'test-unexpected'},404);
  });
@@ -42,9 +42,9 @@ test('broker queue → renewal approval, and registration approval → broker pr
  expect(queries).toContain('broker');
 
  await page.getByRole('link',{name:`Open review: KYC renewal ${renewal}`}).click();
- await expect(page).toHaveURL(new RegExp(`/kyc-renewals/${renewal}$`));
- await expect(page.getByRole('heading',{name:'Identity renewal: Synthetic Person'})).toBeVisible();
- await expect(page.getByText('2026-12-31')).toBeVisible();
+ await expect(page).toHaveURL(new RegExp(`/kyc/${renewal}$`));
+ await expect(page.getByRole('heading',{name:'KYC renewal: Synthetic Person'})).toBeVisible();
+ await expect(page.getByText('2031-01-01')).toBeVisible();
  await page.screenshot({path:'test-results/broker-renewal.png',fullPage:true});
  const approve=async()=>{await page.getByRole('radio',{name:'Approve'}).check();await page.getByRole('button',{name:'Confirm: approve'}).click();};
  await approve();

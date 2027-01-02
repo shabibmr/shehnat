@@ -16,7 +16,7 @@ const total={type:'string',pattern:'^[0-9]{1,30}$'},flag={type:'boolean'},codes=
 const directory=page({party_id:uuid,trading_name:nullableString,exposure_limit_cents:nullableCents,profile_version:version,role_status:string,role_version:version,
  party_number:string,display_name:string,email:string,registration_country_id:nullableUuid,kyc_status:string,exposure_used_cents:total,live_listing_count:{type:'integer'},approved_at:nullableTimestamp});
 const profile=response({partyId:uuid,profileVersion:version,roleVersion:version,roleStatus:string,kycStatus:string,
- party:object({partyNumber:string,displayName:string,email:string,userStatus:string,nationalityId:nullableUuid,residenceCountryId:nullableUuid,kycVerifiedAt:nullableTimestamp,createdAt:timestamp,idExpiryDate:nullableString,idExpired:{type:'boolean'}}),
+ party:object({partyNumber:string,displayName:string,email:string,userStatus:string,nationalityId:nullableUuid,residenceCountryId:nullableUuid,kycVerifiedAt:nullableTimestamp,createdAt:timestamp,idExpiryDate:nullableString,idExpired:{type:'boolean'},idBlocksListings:{type:'boolean'}}),
  trading:object({name:nullableString,registrationCountryId:nullableUuid,registrationNumber:nullableString,activities:nullableString,yearsOfExperience:nullableInteger,previousShipmentCount:nullableInteger,approvedAt:nullableTimestamp}),
  exposure:object({limitCents:nullableCents,usedCents:total,availableCents:nullableCents}),
  listingCounts:{type:'object',additionalProperties:{type:'integer'}},

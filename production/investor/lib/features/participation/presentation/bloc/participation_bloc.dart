@@ -226,7 +226,7 @@ final class ParticipationBloc
       }
     } catch (error) {
       final definitive = existing == null && savedBeforeDispatch == false && dispatched && error is ApiException &&
-          const {'funding_rejected','insufficient_funds','investment_review_changed','financial_execution_disabled'}.contains(error.code);
+          const {'id_expired','funding_rejected','insufficient_funds','investment_review_changed','financial_execution_disabled'}.contains(error.code);
       if (definitive) {
         try {
           retained = await _clearIfMatching(data.account.id, intent);
