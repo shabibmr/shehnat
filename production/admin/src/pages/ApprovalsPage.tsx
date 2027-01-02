@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { type AssignmentFilter } from '../lib/reviewQueueFilter';
-import { approvalQueuePage, queueSubjectTypes, type QueueCursor } from '../api/approvalQueue';
+import { approvalQueuePage, brokerQueueTypes, queueSubjectTypes, type QueueCursor, type QueueScope } from '../api/approvalQueue';
 import { dateTime } from '../lib/format';
 import '../styles/review-queue.css';
 import { validReviewerSelection } from '../lib/reviewPolicy';
@@ -12,7 +12,7 @@ import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { ExportButtons } from '../components/ExportButtons';
 import { reviewQueueReport } from '../lib/reports';
 
-export function ApprovalsPage() {
+export function ApprovalsPage({scope}:{scope?:QueueScope}) {
   const me = useMe();
   const qc = useQueryClient();
   // ?type= lets another page open the queue already filtered.
@@ -21,8 +21,8 @@ export function ApprovalsPage() {
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('all');
   const [cursors, setCursors] = useState<(QueueCursor|null)[]>([null]);
   const cursor = cursors[cursors.length-1] ?? null;
-  const q = useQuery({queryKey:['approvals','page',me.id,typeFilter,assignmentFilter,cursor],
-    queryFn:()=>approvalQueuePage(typeFilter,assignmentFilter,cursor),retry:false});
+  const q = useQuery({queryKey:['approvals','page',me.id,typeFilter,assignmentFilter,cursor,...(scope?[scope]:[])],
+    queryFn:()=>approvalQueuePage(typeFilter,assignmentFilter,cursor,scope),retry:false});
   const visibleRows = q.data?.items ?? [];
   const [selection, setSelection] = useState<{id:string;version:number}|null>(null);
   const [reviewer,setReviewer] = useState('');
@@ -46,19 +46,19 @@ export function ApprovalsPage() {
 
   return (
     <Page
-      title="Review queue"
+      title={scope === 'broker' ? 'Pending broker approvals' : 'Review queue'}
       actions={
         <button type="button" className="btn btn-secondary" onClick={() => { resetPage(); void qc.invalidateQueries({queryKey:['approvals']}); }} disabled={busy}>
           {q.isFetching ? 'Refreshing…' : 'Refresh'}
         </button>
       }
     >
-      <p className="muted">Pending approvals you are eligible to review, oldest first. Assign one to yourself to open it.</p>
+      <p className="muted">{scope === 'broker' ? 'Pending Deal Broker approvals you are eligible to review: registrations, identity checks and renewals, and listings.' : 'Pending approvals you are eligible to review.'} Oldest first. Assign one to yourself to open it.</p>
       <section className="card review-queue-filters" aria-label="Review queue filters">
         <label className="field"><span className="label">Request type</span>
           <select value={typeFilter} onChange={e => { setTypeFilter(e.target.value); resetPage(); }}>
             <option value="">All types</option>
-            {queueSubjectTypes.map(type => <option key={type} value={type}>{subjectLabel(type)}</option>)}
+            {(scope === 'broker' ? brokerQueueTypes : queueSubjectTypes).map(type => <option key={type} value={type}>{subjectLabel(type)}</option>)}
           </select>
         </label>
         <label className="field"><span className="label">Assignment</span>
@@ -75,7 +75,7 @@ export function ApprovalsPage() {
         <button type="button" className="btn btn-secondary" onClick={() => { setTypeFilter(''); setAssignmentFilter('all'); resetPage(); }}>Clear filters</button>
         {q.data && !q.error && <p className="muted review-queue-count" role="status">Page {cursors.length} · {visibleRows.length} requests.{q.data.hasMore ? ' More requests are available.' : ' End of queue.'}</p>}
       </section>
-      <ExportButtons report="review-queue" name="Review queue" build={() => reviewQueueReport(typeFilter, assignmentFilter, me.id)} />
+      <ExportButtons report="review-queue" name={scope === 'broker' ? 'Pending broker approvals' : 'Review queue'} build={() => reviewQueueReport(typeFilter, assignmentFilter, me.id, scope)} />
       {assign.error && <ErrorNote error={assign.error} />}
       {selection && <section className="card" aria-label="Assign reviewer">
         <h2 className="section-title">Assign eligible reviewer</h2>

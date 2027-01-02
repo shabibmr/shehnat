@@ -48,7 +48,7 @@ export const adminDomainResponses={
  kycCheck:read(object({checkId:string,version:integer})),
  kycDecision:read(decision({investorActivated:boolean})),
  managerExposure:read(object({defaultExposureLimitCents:cents,version:integer})),
- managerDecision:read(decision({managerActivated:boolean,exposureLimitCents:{...cents,nullable:true}})),
+ managerDecision:read(decision({managerActivated:boolean,exposureLimitCents:{...cents,nullable:true},partyId:string})),
 };
 
 // Effective master data and shareholder SQL projections (001,002,045,053,059).
@@ -65,6 +65,7 @@ const productRow=object({id:string,code:string,name:string,category_id:string,un
  origin_country_id:nullableString,shelf_life_days:{...integer,nullable:true},storage_conditions:nullableString,
  certificates:array(string),is_active:boolean,version:integer,created_at:string,updated_at:string});
 const unitRow=object({id:string,code:string,name:string,is_active:boolean,version:integer,created_at:string,updated_at:string});
+const portRow=object({id:string,code:string,name:string,country_id:string,is_active:boolean,version:integer,created_at:string,updated_at:string});
 // Four table projections share id/version; other fields remain kind-specific.
 const masterRow=object({...categoryFields,...restrictionFields,...goodsFields},['id','version']);
 export const adminMasterResponses={
@@ -76,6 +77,8 @@ export const adminMasterResponses={
  productSave:read(productRow),
  unitList:read(object({items:array(unitRow)})),
  unitSave:read(unitRow),
+ portList:read(object({items:array(portRow)})),
+ portSave:read(portRow),
  shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
   version:integer,approved_at:nullableString,reason:nullableString}))),
  shareholderSave:read(object({partyId:string,status:string,version:integer})),
@@ -237,7 +240,7 @@ export const adminSalesResponses={
 // (005, 038, 063). Numeric and bigint columns from pg remain exact strings.
 // Additional historical columns and terms snapshots must survive serialization.
 const listingPlan=object({id:string,listing_id:string,revision:integer,name:string,category_id:string,
- origin_country_id:string,destination_country_id:string,manager_capital_pct:string,investor_profit_pct:string,
+ origin_country_id:string,destination_country_id:string,loading_port_id:nullableString,discharge_port_id:nullableString,loading_port_name:nullableString,discharge_port_name:nullableString,manager_capital_pct:string,investor_profit_pct:string,
  minimum_investment_cents:cents,funding_target_cents:cents,expected_sale_cents:cents,cycle_days:integer,
  product_certificate:nullableString,financial_rule_version_id:string,terms_snapshot:snapshot,created_by:string,created_at:string});
 const listingStep=object({id:string,sequence_no:integer,name:string,owner_kind:string,planned_duration_days:integer,

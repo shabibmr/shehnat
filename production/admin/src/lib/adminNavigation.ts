@@ -32,9 +32,9 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
       items: [
         ...when(reopen && has('settings.manage'), '/masters/products', 'Products'),
         ...when(reopen && has('settings.manage'), '/masters/units', 'Units'),
+        ...when(reopen && has('settings.manage'), '/masters/ports', 'Ports'),
         ...when(has('settings.manage'), '/settings', 'Settings'),
       ],
-      missing: ['Port master: there is no port table or API yet.'],
     },
     {
       to: '/investors',
@@ -51,7 +51,10 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
     {
       to: '/brokers',
       label: 'Brokers',
-      items: when(ownerRole, '/deal-brokers', 'Deal Brokers'),
+      items: [
+        ...when(ownerRole, '/deal-brokers', 'Deal Brokers'),
+        ...when(has('application.review'), '/brokers/approvals', 'Pending approvals'),
+      ],
     },
     {
       to: '/opportunities',

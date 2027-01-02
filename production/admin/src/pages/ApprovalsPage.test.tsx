@@ -24,6 +24,17 @@ describe('approval queue',()=>{
  it('allows the current reviewer to open a request',()=>{
   const html=render([{...item,assigned_to:'staff'}]);expect(html).toContain('Open review');expect(html).toContain('/kyc/request-1');
  });
+ it('opens an identity renewal on its own route',()=>{
+  expect(render([{...item,subject_type:'kyc_renewal',assigned_to:'staff'}])).toContain('/kyc/request-1');
+ });
+ it('limits the Brokers queue to broker work and keeps its cache apart',()=>{
+  const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
+  client.setQueryData(['approvals','page','staff','','all',null,'broker'],{items:[item],hasMore:false,nextCursor:null} satisfies QueuePage);
+  const html=renderToStaticMarkup(<MemoryRouter><QueryClientProvider client={client}><ApprovalsPage scope="broker"/></QueryClientProvider></MemoryRouter>);
+  expect(html).toContain('Pending broker approvals');expect(html).toContain('Synthetic applicant');
+  expect(html).toContain('value="kyc_renewal"');
+  for(const type of ['investor_registration','treasury_funding'])expect(html).not.toContain(`value="${type}"`);
+ });
  it('does not offer opening another reviewer’s request',()=>{
   expect(render([{...item,assigned_to:'other'}])).not.toContain('Open review');
  });

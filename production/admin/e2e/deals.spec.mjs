@@ -14,7 +14,7 @@ test('shipments list → one shipment → escrow → a second person approves, a
  await page.route('**/api/v1/**',async route=>{
   const request=route.request(),url=new URL(request.url()),p=url.pathname,reply=(json,status=200)=>route.fulfill({json,status});
   if(p==='/api/v1/me')return reply(me);
-  if(p==='/api/v1/staff/identity')return reply({id:id(9),email:'finance@example.invalid',displayName:'Synthetic finance',roles:['finance']});
+  if(p==='/api/v1/staff/identity')return reply({id:id(9),email:'finance@example.invalid',username:null,displayName:'Synthetic finance',roles:['finance'],roleNames:['finance']});
   if(p==='/api/v1/staff/notifications')return reply({items:[],nextCursor:null,unreadCount:'0'});
   if(p==='/api/v1/staff/overrun/capabilities')return reply({operations:false,finance:true});
   if(p==='/api/v1/meta/countries')return reply({items:[{id:id(4),iso2:'IN',name:'India'},{id:id(5),iso2:'AE',name:'United Arab Emirates'}]});

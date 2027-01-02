@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { auditReport, bankAccountsReport, investorProfileReport, investorTransactionsReport, listingReport, listingsReport, masterDataReport, staffReport, treasuryQueuesReport } from './reports';
+import { auditReport, bankAccountsReport, dealBrokersReport, investorProfileReport, investorTransactionsReport, listingReport, listingsReport, masterDataReport, reviewQueueReport, staffReport, treasuryQueuesReport } from './reports';
 import { cellText, type Report } from './exportReport';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -87,4 +87,19 @@ it('shows which goods lines come from the product list', async () => {
     ? { listing: { id: id(1), listing_number: 'L-1', status: 'in_review', created_at: at }, plan: null, shipments: [{ id: id(2), shipment_number: 1, name: 'One', steps: [], items: [goods(3, 'Dates · A'), goods(4, null)] }] }
     : { items: [] }));
   expect(table(await listingReport(id(1)), 'Goods')).toEqual([['1', 'Goods 3', 'Dates · A', '2', 'carton'], ['1', 'Goods 4', '—', '2', 'carton']]);
+});
+
+it('exports the Deal Brokers that match the filters, named like the list', async () => {
+  const calls = serve(() => ({ items: [{ party_id: id(1), trading_name: null, exposure_limit_cents: '500', profile_version: 1, role_version: 1, role_status: 'active', party_number: 'P-1', display_name: 'Zoë', email: 'z@example.invalid', registration_country_id: id(7), kyc_status: 'approved', exposure_used_cents: '0', live_listing_count: 0, approved_at: null }], hasMore: false, nextCursor: null }));
+  const r = await dealBrokersReport({ q: 'zo', status: 'active', kycStatus: '', countryId: id(7) }, 'Oman');
+  expect(r.filters).toEqual([['Search', 'zo'], ['Role status', 'Active'], ['Registration country', 'Oman']]);
+  expect(table(r, 'Deal Brokers')).toEqual([['Zoë', 'Active', 'USD 5.00', id(1)]]);
+  expect(calls[0]).toContain('q=zo&status=active');
+});
+
+it('exports only Deal Broker requests from the broker approvals page', async () => {
+  const calls = serve(() => ({ items: [], hasMore: false, nextCursor: null }));
+  expect((await reviewQueueReport('', 'all', id(1), 'broker')).title).toBe('Pending broker approvals');
+  expect((await reviewQueueReport('', 'all', id(1))).title).toBe('Review queue');
+  expect(calls.map((c) => c.includes('scope=broker'))).toEqual([true, false]);
 });

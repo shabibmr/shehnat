@@ -15,7 +15,7 @@ describe('Admin app structure', () => {
   });
   it('does not advertise screens for permissions a staff member lacks', () => {
     expect(screens()).toEqual([]);
-    expect(screens({permissions: ['application.review']})).toEqual(['/approvals', '/investors/directory', '/investors/renewals','/investors/new']);
+    expect(screens({permissions: ['application.review']})).toEqual(['/approvals', '/investors/directory', '/investors/renewals','/investors/new', '/brokers/approvals']);
     expect(screens({permissions: ['listing.review']})).toEqual(['/listings']);
   });
   it('offers bank accounts only with the bank permission', () => {
@@ -25,7 +25,7 @@ describe('Admin app structure', () => {
   it('requires both the server owner flag and endpoint permission for owner links', () => {
     expect(screens({permissions: ['application.approve', 'settings.manage']})).toEqual(['/settings']);
     expect(screens({permissions: ['application.approve'], reopen: true})).toEqual(['/rejected-registrations']);
-    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/masters/units', '/settings', '/shareholders']);
+    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/masters/units', '/masters/ports', '/settings', '/shareholders']);
     expect(screens({reopen: true})).toEqual([]);
   });
   it('offers owner-role screens only to the owner role', () => {

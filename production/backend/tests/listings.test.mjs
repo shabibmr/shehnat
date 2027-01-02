@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {Pool} from 'pg';import {buildApp} from '../dist/app.js';import {syntheticEvidence} from './fixtures/evidence.mjs';import {observeDraftCommit} from './fixtures/draft-commit.mjs';
+import {approvedIdentity,publishRenewal} from './fixtures/identity-expiry.mjs';
 import {planTotals} from '../dist/listings.js';
 const shipment={name:'Container 1',startDays:0,goodsCostCents:'100000',saleCents:'150000',items:[{description:'Goods',quantity:'1',unit:'lot'}],steps:Array.from({length:5},(_,i)=>({name:'Stage '+(i+1),ownerKind:'operations',durationDays:1,costCents:'1000',stageNo:i+1,verificationRequired:true,requiredDocuments:[]}))};
 test('exact plan totals and stage coverage',()=>{assert.deepEqual(planTotals({shipments:[shipment,shipment],minimumInvestmentCents:'1000'}),{target:'210000',sale:'300000',cycle:5,gross:'90000'});assert.throws(()=>planTotals({shipments:[{...shipment,steps:shipment.steps.slice(0,4)}],minimumInvestmentCents:'1000'}))});
@@ -27,6 +28,7 @@ assert.deepEqual(observation.finish(),[true],'201 must follow successful transac
  const foreignDoc=await call('POST','/api/v1/me/documents',other,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'foreign.pdf',base64:evidence.bytes.toString('base64')});assert.equal(foreignDoc.statusCode,201,foreignDoc.body);
  const unlinkedDoc=await call('POST','/api/v1/me/documents',token,{documentType:'listing_evidence',mimeType:'application/pdf',filename:'unlinked.pdf',base64:evidence.bytes.toString('base64')});assert.equal(unlinkedDoc.statusCode,201,unlinkedDoc.body);
  const picks=await call('GET','/api/v1/meta/listing-products?q=nothing-matches',token);assert.equal(picks.statusCode,200,picks.body);assert.deepEqual(picks.json(),{items:[],hasMore:false});
+ const noPorts=await call('GET','/api/v1/meta/listing-ports?countryId='+origin,token);assert.equal(noPorts.statusCode,200,noPorts.body);assert.ok(Array.isArray(noPorts.json().items));
  const badPick=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{version:l.json().version,name:'Synthetic trade',categoryId:cat,originCountryId:origin,destinationCountryId:dest,managerCapitalPct:20,investorProfitPct:60,minimumInvestmentCents:'1000',financialRuleVersionId:rule,buyerName:'Synthetic buyer',buyerCountryId:dest,shipments:[{...shipment,items:[{...shipment.items[0],productId:crypto.randomUUID()}]}],documentVersionIds:[dv]});assert.equal(badPick.statusCode,422,badPick.body);assert.equal(badPick.json().code??badPick.json().error?.code,'invalid_product');
  const plan={version:l.json().version,name:'Synthetic trade',categoryId:cat,originCountryId:origin,destinationCountryId:dest,managerCapitalPct:20,investorProfitPct:60,minimumInvestmentCents:'1000',financialRuleVersionId:rule,buyerName:'Synthetic buyer',buyerCountryId:dest,shipments:[shipment,shipment],documentVersionIds:[dv]};
  const saved=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,plan);assert.equal(saved.statusCode,200,saved.body);assert.equal(saved.json().totals.target,'210000');
@@ -59,6 +61,12 @@ assert.deepEqual(observation.finish(),[true],'201 must follow successful transac
  const unchanged=(await pool.query('SELECT status,version FROM listings WHERE id=$1',[id])).rows[0];assert.equal(unchanged.status,'draft');assert.equal(unchanged.version,saved.json().version);
  }
  await pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='listing_review' AND status='draft'");
+ // An expired identity blocks a new listing; it stays a draft. Valid through the expiry date itself.
+ const identity=await approvedIdentity(pool,partyId,userId,-1);
+ await publishRenewal(pool);
+ const expired=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:saved.json().version});assert.equal(expired.statusCode,422,expired.body);assert.equal(expired.json().code,'id_expired');
+ assert.equal((await pool.query('SELECT status FROM listings WHERE id=$1',[id])).rows[0].status,'draft');
+ await identity.set(0);
  const submitted=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:saved.json().version});assert.equal(submitted.statusCode,200,submitted.body);
  const frozen=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:submitted.json().version});assert.equal(frozen.statusCode,409,frozen.body);
 
@@ -109,10 +117,13 @@ assert.deepEqual(observation.finish(),[true],'201 must follow successful transac
  assert.equal((await call('GET',download+dv,staffToken)).statusCode,403);
  const versions=(await pool.query('SELECT revision,manager_capital_pct,investor_profit_pct,minimum_investment_cents FROM listing_versions WHERE listing_id=$1 ORDER BY revision',[id])).rows;assert.equal(versions.length,2);assert.equal(Number(versions[0].manager_capital_pct),20);assert.equal(Number(versions[1].manager_capital_pct),25);assert.equal(Number(versions[1].investor_profit_pct),65);
  const duplicate=await call('POST','/api/v1/me/listings/'+id+'/terms-response',token,{version:offer.listing_version,offerId:offer.id,decision:'accept'});assert.equal(duplicate.statusCode,409,duplicate.body);
+ await identity.set(-1);
+ const lapsed=await call('POST','/api/v1/staff/listing-reviews/'+accepted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'approve'});assert.equal(lapsed.statusCode,422,lapsed.body);assert.equal(lapsed.json().code,'id_expired');
  const fresh=await call('POST','/api/v1/staff/listing-reviews/'+accepted.json().approvalRequestId+'/decision',staffToken,{version:1,action:'return',reason:'Synthetic return'});assert.equal(fresh.statusCode,200,fresh.body);
  const reopened=await call('POST','/api/v1/me/listings/'+id+'/reopen',token,{version:fresh.json().listingVersion});assert.equal(reopened.statusCode,200,reopened.body);
  assert.equal(fresh.json().listingStatus,'returned');
  const oldRevision=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:reopened.json().version});assert.equal(oldRevision.statusCode,409,oldRevision.body);
+ await identity.set(365);
  const revised=await call('PUT','/api/v1/me/listings/'+id+'/plan',token,{...plan,version:reopened.json().version});assert.equal(revised.statusCode,200,revised.body);
  const resubmitted=await call('POST','/api/v1/me/listings/'+id+'/submit',token,{version:revised.json().version});assert.equal(resubmitted.statusCode,200,resubmitted.body);
  const storage=(await pool.query('SELECT storage_key FROM document_versions WHERE id=$1',[dv])).rows[0].storage_key;

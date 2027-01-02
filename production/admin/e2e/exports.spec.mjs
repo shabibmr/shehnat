@@ -8,7 +8,7 @@ async function install(page,{refuse=false}={}){
  await page.route('**/api/v1/**',async route=>{
   const req=route.request(),url=new URL(req.url()),p=url.pathname,reply=(json,status=200)=>route.fulfill({json,status});
   if(p==='/api/v1/me')return reply({id:id(50),accountType:'staff',partyId:null,permissions:['application.review'],canReopenRegistrations:true});
-  if(p==='/api/v1/staff/identity')return reply({id:id(50),email:'owner@example.invalid',username:null,displayName:'Synthetic owner',roles:['owner']});
+  if(p==='/api/v1/staff/identity')return reply({id:id(50),email:'owner@example.invalid',username:null,displayName:'Synthetic owner',roles:['owner'],roleNames:['owner']});
   if(p==='/api/v1/staff/notifications')return reply({items:[],nextCursor:null,unreadCount:'0'});
   if(p==='/api/v1/staff/investors')return reply(url.searchParams.get('cursor')===cursor?{items:[investor(3)],nextCursor:null}:{items:[investor(1),investor(2)],nextCursor:cursor});
   if(p==='/api/v1/staff/audit-log')return reply({items:[],hasMore:false,nextCursor:null});

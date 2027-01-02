@@ -1,8 +1,8 @@
-import { approvalQueuePage, type QueueCursor } from '../api/approvalQueue';
+import { approvalQueuePage, type QueueCursor, type QueueScope } from '../api/approvalQueue';
 import { readCancellation, readExposure, readOperationsOverdue } from '../api/adminReviewModels';
 import type { AuditFilters, auditExport } from '../api/auditInbox';
 import { bankQueue, type BankStatus } from '../api/bankAccounts';
-import { dealBrokers, exposureHistory, type Broker } from '../api/dealBrokers';
+import { dealBrokers, exposureHistory, type Broker, type BrokerFilters } from '../api/dealBrokers';
 import { api, subjectLabel, type MasterKind } from '../api/endpoints';
 import { financialOverview, readTreasuryActivity } from '../api/financialOverview';
 import { investorDirectory, investorHub, investorInvestments, investorProfile, investorStatement, investorTransactions, investorWallet, moneyGroups, type InvestorTransactions, type MoneyGroup } from '../api/investors';
@@ -217,11 +217,11 @@ export async function rejectedRegistrationsReport(): Promise<Report> {
   return { title: 'Rejected registrations', note: capped(items), sections: [{ title: 'Registrations', columns: ['Applicant', 'Type', 'Revision', 'Reason', 'Application'], rows: items.map((x) => [x.display_name, subjectLabel(x.application_type), x.current_revision, x.decision_reason, x.id]) }] };
 }
 
-export async function reviewQueueReport(type: string, assignment: AssignmentFilter, me: string): Promise<Report> {
-  const items = await collect<Awaited<ReturnType<typeof approvalQueuePage>>['items'][number], QueueCursor>((c) => approvalQueuePage(type, assignment, c));
+export async function reviewQueueReport(type: string, assignment: AssignmentFilter, me: string, scope?: QueueScope): Promise<Report> {
+  const items = await collect<Awaited<ReturnType<typeof approvalQueuePage>>['items'][number], QueueCursor>((c) => approvalQueuePage(type, assignment, c, scope));
   const assignments: Record<AssignmentFilter, string> = { all: 'All assignments', mine: 'Assigned to me', unassigned: 'Unassigned', other: 'Other reviewer' };
   return {
-    title: 'Review queue',
+    title: scope === 'broker' ? 'Pending broker approvals' : 'Review queue',
     filters: [['Request type', type ? subjectLabel(type) : 'All types'], ['Assignment', assignments[assignment]]],
     note: 'Only requests you may review.',
     sections: [{ title: 'Requests', columns: ['Type', 'Applicant', 'Requested', 'Step', 'Status', 'Assigned to', 'Request'], rows: items.map((r) => [subjectLabel(r.subject_type), r.applicant_name, time(r.requested_at), r.step_name, humanize(r.status), assigned(r.assigned_to, me), r.id]) }],
@@ -230,9 +230,10 @@ export async function reviewQueueReport(type: string, assignment: AssignmentFilt
 
 // Brokers and opportunities
 
-export async function dealBrokersReport(): Promise<Report> {
-  const items = await collect<Broker, string>(dealBrokers);
-  return { title: 'Deal Brokers', sections: [{ title: 'Deal Brokers', columns: ['Deal Broker', 'Role status', 'Exposure limit', 'Record'], rows: items.map((b) => [b.name, humanize(b.status), money(b.limit), b.id]) }] };
+export async function dealBrokersReport(filters: BrokerFilters, country: string): Promise<Report> {
+  const items = await collect<Broker, string>((c) => dealBrokers(c, filters));
+  const used: [string, string][] = [['Search', filters.q], ['Role status', filters.status && humanize(filters.status)], ['KYC', filters.kycStatus && humanize(filters.kycStatus)], ['Registration country', filters.countryId && country]];
+  return { title: 'Deal Brokers', filters: used.filter(([, v]) => v), sections: [{ title: 'Deal Brokers', columns: ['Deal Broker', 'Role status', 'Exposure limit', 'Record'], rows: items.map((b) => [b.name ?? b.displayName, humanize(b.status), money(b.limit), b.id]) }] };
 }
 
 export async function exposureHistoryReport(id: string, name: string): Promise<Report> {

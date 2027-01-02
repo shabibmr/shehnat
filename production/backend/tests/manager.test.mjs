@@ -72,6 +72,10 @@ const assigned=await call('POST','/api/v1/staff/approvals/'+resubmitted.json().a
 const badReviewer=await call('POST','/api/v1/staff/manager-applications/'+resubmitted.json().approvalRequestId+'/decision',reviewer,{version:ver,action:'approve'});assert.equal(badReviewer.statusCode,422,badReviewer.body);
 const override=await call('POST','/api/v1/staff/manager-applications/'+resubmitted.json().approvalRequestId+'/decision',reviewer,{version:ver,action:'approve',tradingVerified:true,exposureLimitCents:'60000000'});assert.equal(override.statusCode,403,override.body);
 const yes=await call('POST','/api/v1/staff/manager-applications/'+resubmitted.json().approvalRequestId+'/decision',reviewer,{version:ver,action:'approve',tradingVerified:true});assert.equal(yes.statusCode,200,yes.body);assert.equal(yes.json().managerActivated,true);
+// Only the owner is given the new broker profile to link to (252).
+assert.equal(yes.json().partyId,undefined);
+const brokerFor=async actorId=>(await runtime.query('SELECT public.staff_registration_broker($1,$2) id',[actorId,resubmitted.json().approvalRequestId])).rows[0].id;
+assert.equal(await brokerFor(uid),partyId);assert.equal(await brokerFor(reviewerId),null);
 const profile=await call('GET','/api/v1/me/manager-profile',token);assert.equal(profile.json().role,'active');assert.equal(profile.json().profile.exposure_limit,'50000000');
 }finally{await app.close();if(runtime!==pool)await runtime.end();await pool.end();await evidence.close();delete process.env.KYC_ENCRYPTION_KEY_HEX;delete process.env.KYC_ENCRYPTION_KEY_ID}
 });

@@ -88,7 +88,7 @@ export function KycReviewPage() {
       {renewal && (
         <p className="muted">
           The ID expired or is about to. Check the new ID and proof of address; the other details are the ones already approved.
-          Returning or rejecting keeps the current approval, and the investor can submit again.
+          Returning or rejecting keeps the current approval, and the applicant can submit again.
         </p>
       )}
       <p className="muted">
@@ -238,6 +238,7 @@ export function KycReviewPage() {
           draftKey={`kyc:${id}`}
           pending={decide.isPending || addCheck.isPending || q.isFetching}
           error={decide.error ?? undefined}
+          rejectNote={renewal ? 'This renewal is closed. The applicant can send a new one. To ask for changes to this one, choose Return for changes instead.' : undefined}
           onSubmit={(action, reason) => decide.mutate({ action, reason })}
         />
       </Card>

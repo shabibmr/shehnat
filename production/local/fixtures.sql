@@ -11,7 +11,7 @@ BEGIN
   u:=public.iam_provision_staff(owner_id,'https://securetoken.google.com/adm-006-local',rec.subject,rec.subject||'@adm006.example.invalid',rec.role_code,'Synthetic ADM-006 fixture');
   IF rec.subject='suspended' THEN PERFORM public.iam_set_staff_status(owner_id,u,(SELECT version FROM users WHERE id=u),'suspended','Synthetic ADM-006 fixture'); END IF;
  END LOOP;
- UPDATE approval_workflows SET status='published',published_at=now() WHERE code IN ('identity_kyc','manager_registration','listing_review') AND status='draft';
+ UPDATE approval_workflows SET status='published',published_at=now() WHERE code IN ('identity_kyc','kyc_renewal','manager_registration','listing_review') AND status='draft';
  INSERT INTO legal_documents(code,locale,revision,title,body,content_hash,created_by)
  SELECT code,'en',1,code,'Synthetic ADM006 only',encode(sha256(convert_to('Synthetic ADM006 only','UTF8')),'hex'),owner_id FROM (VALUES ('terms_of_service'),('privacy_notice')) AS v(code);
  UPDATE legal_documents SET status='published',effective_from=now(),published_by=owner_id WHERE status='draft' AND body='Synthetic ADM006 only';

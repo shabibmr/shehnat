@@ -27,7 +27,8 @@ import {StaffDirectoryPage} from './pages/StaffDirectoryPage';
 import { StaffCreatePage } from './pages/StaffCreatePage';
 import { RolesPage } from './pages/RolesPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
-import {DealBrokersPage} from './pages/DealBrokersPage';
+import {BrokersPage} from './pages/BrokersPage';
+import {BrokerProfilePage} from './pages/BrokerProfilePage';
 import {AuditLogPage} from './pages/AuditLogPage';
 import {StaffNotificationsPage} from './pages/StaffNotificationsPage';
 import { SectionPage } from './pages/SectionPage';
@@ -35,6 +36,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { MastersPage } from './pages/MastersPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { UnitsPage } from './pages/UnitsPage';
+import { PortsPage } from './pages/PortsPage';
 import { AccountingPage } from './pages/AccountingPage';
 import { InvestorCreatePage } from './pages/InvestorCreatePage';
 import { AddInvestmentPage } from './pages/AddInvestmentPage';
@@ -95,6 +97,7 @@ export function App() {
           <Route path="masters" element={<MastersPage />} />
           <Route path="masters/products" element={<ProductsPage />} />
           <Route path="masters/units" element={<UnitsPage />} />
+          <Route path="masters/ports" element={<PortsPage />} />
           {['/brokers','/opportunities','/shipments-payouts','/treasury-desk','/users-access','/documents'].map(
             (to) => <Route key={to} path={to} element={<SectionPage to={to} />} />,
           )}
@@ -112,6 +115,8 @@ export function App() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="kyc/:id" element={<KycReviewPage />} />
+          {/* The key keeps filters and pages apart from the general review queue. */}
+          <Route path="brokers/approvals" element={<ApprovalsPage key="broker" scope="broker" />} />
           <Route path="deal-broker-registrations/:id" element={<ManagerReviewPage />} />
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />
           <Route path="listings" element={<ListingsPage />} />
@@ -132,7 +137,8 @@ export function App() {
           <Route path="create-staff" element={<StaffCreatePage />} />
           <Route path="roles" element={<RolesPage />} />
           <Route path="change-password" element={<ChangePasswordPage />} />
-          <Route path="deal-brokers" element={<DealBrokersPage />} />
+          <Route path="deal-brokers" element={<BrokersPage />} />
+          <Route path="deal-brokers/:partyId/:tab?" element={<BrokerProfilePage />} />
           <Route path="audit-log" element={<AuditLogPage />} />
           <Route path="notifications" element={<StaffNotificationsPage />} />
           <Route path="*" element={<NotFound />} />

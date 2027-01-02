@@ -9,8 +9,10 @@ const errors=Object.fromEntries([400,401,403,409,429,500,503].map(status=>[statu
 const response={200:object({items:{type:'array',items:object({id:uuid,subject_type:string,status:string,current_step_id:uuid,assigned_to:nullableString,version:{type:'integer'},requested_at:string,step_name:string,applicant_name:nullableString})},hasMore:{type:'boolean'},nextCursor:{...object({requestedAt:string,id:uuid}),nullable:true}}),...errors};
 const types=['identity_kyc','investor_registration','manager_registration','kyc_renewal','listing_review','treasury_funding'];
 const assignments=['all','mine','unassigned','other'];
-const querystring=object({type:{type:'string',enum:types},assignment:{type:'string',enum:assignments},afterAt:{type:'string',format:'date-time',maxLength:40},afterId:uuid,limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'}},[]);
-interface Query{type?:string;assignment?:string;afterAt?:string;afterId?:string;limit?:string}
+// scope=broker limits the queue to Deal Broker work (migration 252).
+const brokerTypes=['identity_kyc','manager_registration','kyc_renewal','listing_review'];
+const querystring=object({scope:{type:'string',enum:['broker']},type:{type:'string',enum:types},assignment:{type:'string',enum:assignments},afterAt:{type:'string',format:'date-time',maxLength:40},afterId:uuid,limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'}},[]);
+interface Query{scope?:string;type?:string;assignment?:string;afterAt?:string;afterId?:string;limit?:string}
 // Migration 075 uses exact PostgreSQL timestamptz and UUID keyset ordering.
 const queueIdPattern=new RegExp(uuid.pattern);
 function queueInstant(value:unknown):bigint{
@@ -43,7 +45,7 @@ export function validateApprovalQueuePage(value:unknown,limit:number,scope?:{act
   if(seen.has(id)||(previous&&(instant<previous.instant||(instant===previous.instant&&id<=previous.id))))return invalid();
   if(scope){
    const assigned=row.assigned_to===null?null:row.assigned_to.toLowerCase(),actorId=scope.actorId.toLowerCase(),q=scope.query;
-   if((q.type!==undefined&&row.subject_type!==q.type)||
+   if((q.scope==='broker'&&!brokerTypes.includes(row.subject_type))||(q.type!==undefined&&row.subject_type!==q.type)||
     (q.assignment==='mine'&&assigned!==actorId)||(q.assignment==='unassigned'&&assigned!==null)||
     (q.assignment==='other'&&(assigned===null||assigned===actorId)))return invalid();
   }
@@ -59,7 +61,7 @@ export function registerAdminQueue(app:FastifyInstance,pool:Pool,verify:Verify){
   const a=await actor(req,pool,verify);staff(a,'application.review');reply.header('Cache-Control','no-store');
   const q=req.query;
   if(Boolean(q.afterAt)!==Boolean(q.afterId))throw new ApiError(400,'invalid_request');
-  try{const limit=Number(q.limit??100);return validateApprovalQueuePage((await pool.query('SELECT public.staff_approval_queue_page($1,$2,$3,$4,$5,$6) result',[a.id,q.type??null,q.assignment??'all',q.afterAt??null,q.afterId??null,limit])).rows[0]?.result,limit,{actorId:a.id,query:q});}
+  try{const limit=Number(q.limit??100);return validateApprovalQueuePage((await pool.query(q.scope==='broker'?'SELECT public.staff_broker_approval_queue_page($1,$2,$3,$4,$5,$6) result':'SELECT public.staff_approval_queue_page($1,$2,$3,$4,$5,$6) result',[a.id,q.type??null,q.assignment??'all',q.afterAt??null,q.afterId??null,limit])).rows[0]?.result,limit,{actorId:a.id,query:q});}
   catch(e){const code=(e as {code?:string}).code;if(code==='42501')throw new ApiError(403,'forbidden');if(code==='22023'||code==='22007'||code==='22008')throw new ApiError(400,'invalid_request');throw e;}
  });
 }

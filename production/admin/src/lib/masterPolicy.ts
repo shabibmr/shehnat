@@ -34,3 +34,10 @@ export function unitProblem(d:UnitDraft):string|null{
  if(!/^[a-z][a-z0-9_-]{0,29}$/.test(d.code))return 'Code: start with a small letter; then small letters, digits, - or _ (30 at most).';
  return validName(d.name,40)?null:'Enter a name (40 characters at most).';
 }
+export interface PortDraft {code:string;name:string;countryId:string;active:boolean}
+export const emptyPort:PortDraft={code:'',name:'',countryId:'',active:true};
+export function portProblem(d:PortDraft):string|null{
+ if(!/^[A-Z]{2}[A-Z2-9]{3}$/.test(d.code))return 'Code: the five-character UN/LOCODE in capitals, for example INMUN.';
+ if(!validName(d.name,100))return 'Enter a name.';
+ return d.countryId?null:'Choose a country.';
+}
