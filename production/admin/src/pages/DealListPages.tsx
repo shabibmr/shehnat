@@ -46,8 +46,16 @@ function Listing({to,number,name}:{to:string;number:string;name:string}){
 }
 const Money=({cents}:{cents:string})=><td className="num"><bdi>{usd(cents)}</bdi></td>;
 
+export function OpportunityList({filters}:{filters:Record<string,string>}){
+ const country=useCountryName(),category=useCategoryName();
+ return <PagedList name="staff-opportunities" filters={filters} load={cursor=>deals.opportunities(cursor,filters)} empty={empty}
+   head={['Listing','Name','Deal Broker','Status','Category','Route','Funding target','Expected sale','Cycle','Submitted']}
+   row={r=><><Listing to={`/listings/${r.id}`} number={r.listingNumber} name={r.name}/><td className="deal-name"><bdi>{r.brokerName}</bdi></td><td><Status value={r.status}/></td>
+    <td>{category(r.categoryId)}</td><td>{country(r.originCountryId)} → {country(r.destinationCountryId)}</td><Money cents={r.fundingTargetCents}/><Money cents={r.expectedSaleCents}/>
+    <td className="num">{r.cycleDays} days</td><td>{dateTime(r.submittedAt)}</td></>}/>;
+}
 export function OpportunitiesPage(){
- const state=useFilters(),country=useCountryName(),category=useCategoryName();
+ const state=useFilters();
  const countries=useQuery({queryKey:['meta','countries'],queryFn:api.countries,staleTime:3600000});
  const categories=useQuery({queryKey:['meta','categories'],queryFn:api.categories,staleTime:3600000});
  const filters={...state.applied,status:state.pick('status',v=>listingStatuses.includes(v)),categoryId:state.pick('categoryId',v=>uuid.test(v)),
@@ -60,11 +68,7 @@ export function OpportunitiesPage(){
    <Select label="Origin" value={filters.originCountryId} onChange={v=>state.choose('originCountryId',v)} options={countryOptions}/>
    <Select label="Destination" value={filters.destinationCountryId} onChange={v=>state.choose('destinationCountryId',v)} options={countryOptions}/>
   </Filters>
-  <Card><PagedList name="staff-opportunities" filters={filters} load={cursor=>deals.opportunities(cursor,filters)} empty={empty}
-   head={['Listing','Name','Deal Broker','Status','Category','Route','Funding target','Expected sale','Cycle','Submitted']}
-   row={r=><><Listing to={`/listings/${r.id}`} number={r.listingNumber} name={r.name}/><td className="deal-name"><bdi>{r.brokerName}</bdi></td><td><Status value={r.status}/></td>
-    <td>{category(r.categoryId)}</td><td>{country(r.originCountryId)} → {country(r.destinationCountryId)}</td><Money cents={r.fundingTargetCents}/><Money cents={r.expectedSaleCents}/>
-    <td className="num">{r.cycleDays} days</td><td>{dateTime(r.submittedAt)}</td></>}/></Card>
+  <Card><OpportunityList filters={filters}/></Card>
  </Page>;
 }
 
@@ -84,8 +88,16 @@ export function pendingActions(r:Pick<DealShipment,'awaitingVerification'|'expen
  const count=(n:number,one:string,many:string)=>n?[`${n} ${n===1?one:many}`]:[];
  return [...count(r.awaitingVerification,'step to verify','steps to verify'),...count(r.expensesAwaiting,'expense to decide','expenses to decide'),...count(r.changesAwaiting,'plan change open','plan changes open')].join(', ')||'None';
 }
+export function ShipmentList({filters}:{filters:Record<string,string>}){
+ const country=useCountryName();
+ return <PagedList name="staff-shipments" filters={filters} load={cursor=>deals.shipments(cursor,filters)} empty="No fully funded opportunity matches here."
+   head={['Listing','Shipment','Stage','Deal Broker','Route','Current step','Planned','Timing','Waiting on staff']}
+   row={r=><><Listing to={`/shipments/${r.listingId}`} number={r.listingNumber} name={r.shipmentName}/><td>{r.opened?r.stageName??stages[r.stageNo]:'Not opened'}</td><td className="deal-name"><bdi>{r.brokerName}</bdi></td>
+    <td>{country(r.originCountryId)} → {country(r.destinationCountryId)}</td>
+    <td>{r.currentStep?<bdi>{r.currentStep}</bdi>:'—'}</td><td>{dateTime(r.plannedAt)}</td><td>{r.late?<Status value="late"/>:r.plannedAt?'On time':'—'}</td><td>{pendingActions(r)}</td></>}/>;
+}
 export function ShipmentsPage(){
- const state=useFilters(),country=useCountryName();
+ const state=useFilters();
  const filters={broker:state.applied.broker,status:state.pick('status',v=>v==='live'||v==='completed'),stage:state.pick('stage',v=>/^[0-6]$/.test(v)),lateOnly:state.pick('lateOnly',v=>v==='true')};
  return <Page title="Shipments">
   <Filters state={state}>
@@ -93,10 +105,6 @@ export function ShipmentsPage(){
    <Select label="Stage" value={filters.stage} onChange={v=>state.choose('stage',v)} options={stages.map((name,i)=>[String(i),name])}/>
    <Select label="Timing" value={filters.lateOnly} onChange={v=>state.choose('lateOnly',v)} options={[['true','Late only']]}/>
   </Filters>
-  <Card><PagedList name="staff-shipments" filters={filters} load={cursor=>deals.shipments(cursor,filters)} empty="No fully funded opportunity matches here."
-   head={['Listing','Shipment','Stage','Deal Broker','Route','Current step','Planned','Timing','Waiting on staff']}
-   row={r=><><Listing to={`/shipments/${r.listingId}`} number={r.listingNumber} name={r.shipmentName}/><td>{r.opened?r.stageName??stages[r.stageNo]:'Not opened'}</td><td className="deal-name"><bdi>{r.brokerName}</bdi></td>
-    <td>{country(r.originCountryId)} → {country(r.destinationCountryId)}</td>
-    <td>{r.currentStep?<bdi>{r.currentStep}</bdi>:'—'}</td><td>{dateTime(r.plannedAt)}</td><td>{r.late?<Status value="late"/>:r.plannedAt?'On time':'—'}</td><td>{pendingActions(r)}</td></>}/></Card>
+  <Card><ShipmentList filters={filters}/></Card>
  </Page>;
 }

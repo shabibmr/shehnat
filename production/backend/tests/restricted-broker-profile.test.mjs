@@ -113,6 +113,12 @@ test('restricted Broker list and profile: filters, exposure, blockers, scoped ev
   assert.equal(row.exposure_used_cents,String(expected));assert.equal(row.live_listing_count,2);assert.equal(row.email,alpha.email);assert.equal(row.party_number,alpha.number);
   const views=async id=>(await one("SELECT count(*)::int n FROM audit_logs WHERE action='manager.profile_view' AND details->>'partyId'=$1",[id])).n;
   assert.equal(await views(alpha.id),0,'listing does not count as opening a profile');
+
+  // The profile's Listings and Shipments tabs read the staff deal lists by party number.
+  const dealRows=(await get('/api/v1/staff/opportunities?limit=100&broker='+encodeURIComponent(alpha.number))).json().items;
+  assert.equal(dealRows.length,(await one("SELECT count(*)::integer n FROM listings WHERE manager_party_id=$1 AND status<>'draft'",[alpha.id])).n);
+  assert.ok(dealRows.length>0&&dealRows.every(x=>x.brokerId===alpha.id),'only this broker');
+  assert.ok((await get('/api/v1/staff/shipments?broker='+encodeURIComponent(alpha.number))).json().items.every(x=>x.brokerId===alpha.id));
   const response=await get(`${ROOT}/${alpha.id}`),profile=response.json();
   assert.equal(await views(alpha.id),1);
   assert.equal(response.headers['cache-control'],'no-store');
