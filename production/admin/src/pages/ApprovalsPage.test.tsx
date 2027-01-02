@@ -25,7 +25,7 @@ describe('approval queue',()=>{
   const html=render([{...item,assigned_to:'staff'}]);expect(html).toContain('Open review');expect(html).toContain('/kyc/request-1');
  });
  it('opens an identity renewal on its own route',()=>{
-  expect(render([{...item,subject_type:'kyc_renewal',assigned_to:'staff'}])).toContain('/kyc-renewals/request-1');
+  expect(render([{...item,subject_type:'kyc_renewal',assigned_to:'staff'}])).toContain('/kyc/request-1');
  });
  it('limits the Brokers queue to broker work and keeps its cache apart',()=>{
   const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});

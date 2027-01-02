@@ -22,7 +22,7 @@ it('preserves exact historical approval and unknown original fields',()=>{
 });
 
 const profile:BrokerProfile={partyId:id,profileVersion:2,roleVersion:1,roleStatus:'active',kycStatus:'approved',
- party:{partyNumber:'P-1',displayName:'Synthetic',email:'broker@example.invalid',userStatus:'active',nationalityId:null,residenceCountryId:null,kycVerifiedAt:null,createdAt:'2026-12-01T00:00:00Z',idExpiryDate:null,idExpired:false},
+ party:{partyNumber:'P-1',displayName:'Synthetic',email:'broker@example.invalid',userStatus:'active',nationalityId:null,residenceCountryId:null,kycVerifiedAt:null,createdAt:'2026-12-01T00:00:00Z',idExpiryDate:null,idExpired:false,idBlocksListings:false},
  trading:{name:null,registrationCountryId:null,registrationNumber:null,activities:null,yearsOfExperience:null,previousShipmentCount:null,approvedAt:null},
  exposure:{limitCents:'999999999999999998',usedCents:'0',availableCents:'999999999999999998'},listingCounts:{live:1},restrictions:[],
  actions:{canSuspend:false,suspendBlockers:['open_listings'],canReactivate:false,reactivateBlockers:[]}};

@@ -270,6 +270,7 @@ void main() {
       expect(target('wallet.topup_credited'), '/wallet/add');
       expect(target('contribution.refunded'), '/wallet');
       expect(target('listing.funded'), '/portfolio');
+      expect(target('listing.staff_funded'), '/portfolio');
       expect(target('shipment.start'), '/portfolio');
       expect(target('listing.approved'), isNull);
       expect(target('account_notice'), isNull);

@@ -60,6 +60,10 @@ const restrictionFields={id:string,country_id:string,restriction_type:string,rea
  revoked_by:nullableString,created_at:string,version:integer};
 const goodsFields={id:string,name:string,reason:string,is_active:boolean,version:integer,
  created_at:string,updated_at:string};
+const productRow=object({id:string,code:string,name:string,category_id:string,unit:string,description:nullableString,
+ hs_code:nullableString,grade:nullableString,packaging:nullableString,net_weight_kg:nullableString,
+ origin_country_id:nullableString,shelf_life_days:{...integer,nullable:true},storage_conditions:nullableString,
+ certificates:array(string),is_active:boolean,version:integer,created_at:string,updated_at:string});
 // Four table projections share id/version; other fields remain kind-specific.
 const masterRow=object({...categoryFields,...restrictionFields,...goodsFields},['id','version']);
 export const adminMasterResponses={
@@ -67,6 +71,8 @@ export const adminMasterResponses={
  categorySave:read(object(categoryFields)),
  countryBlock:read(object(restrictionFields)),
  goodsSave:read(object(goodsFields)),
+ productList:read(paged(productRow)),
+ productSave:read(productRow),
  shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
   version:integer,approved_at:nullableString,reason:nullableString}))),
  shareholderSave:read(object({partyId:string,status:string,version:integer})),
@@ -89,7 +95,7 @@ export const adminReviewResponses={
   candidates:array(object({id:string,display_name:nullableString})),hasMore:boolean,financialExecutionEnabled:boolean,
   financialRulesReady:boolean,standInBps:nullableInteger,standInCents:{...cents,nullable:true},independentApprover:boolean})),
  reviewSave:read(object({buyerPartyId:nullableString,waiverRequested:boolean,version:integer,financialExecutionEnabled:boolean})),
- kycDetail:read(object({applicationId:string,applicationType:{type:'string',enum:['identity_kyc','kyc_renewal']},previousExpiryDate:nullableString,revision:integer,version:integer,displayName:nullableString,
+ kycDetail:read(object({applicationId:string,revision:integer,version:integer,displayName:nullableString,
   submission:snapshot,documents:array(object({...documentFields,size_bytes:cents})),
   checks:array(object({id:string,notes:nullableString,lookup_reference:nullableString,created_at:nullableString,check_type:string,result:nullableString,status:string,reviewed_by:nullableString,reviewed_at:nullableString,expires_at:nullableString},['check_type','result','status','reviewed_by','reviewed_at','expires_at']))})),
  managerDetail:read(object({applicationId:string,version:integer,profile:snapshot,documents:array(object(documentFields)),

@@ -114,7 +114,7 @@ function Overview({profile}:{profile:BrokerProfile}){
    ['Registration number',trading.registrationNumber??'None (individual trader)'],['Activities',trading.activities],
    ['Years of experience',trading.yearsOfExperience],['Previous shipments (declared)',trading.previousShipmentCount],['Approved on',dateTime(trading.approvedAt)],
   ]}/></Card>
-  {party.idExpired&&<p role="alert" className="error-text">The approved ID expired on {party.idExpiryDate}. New listings are blocked until a renewal is approved.</p>}
+  {party.idExpired&&<p role="alert" className="error-text">The approved ID expired on {party.idExpiryDate}. {party.idBlocksListings?'New listings are blocked until a renewal is approved.':'New listings are not blocked yet: ID renewal is not switched on.'}</p>}
   <Card title="Person"><Fields rows={[
    ['Party number',party.partyNumber],['Name',party.displayName],['Email',party.email],['Account status',humanize(party.userStatus)],
    ['Nationality',country(party.nationalityId)],['Residence',country(party.residenceCountryId)],
@@ -161,7 +161,7 @@ function Bank({partyId}:{partyId:string}){
 // Only an application still waiting for a decision has a review page to open.
 function reviewPath(type:string,status:string,id:string){
  if(status!=='submitted'&&status!=='under_review')return null;
- return type==='manager_registration'?`/deal-broker-registrations/${id}`:type==='identity_kyc'?`/kyc/${id}`:type==='kyc_renewal'?`/kyc-renewals/${id}`:null;
+ return type==='manager_registration'?`/deal-broker-registrations/${id}`:type==='identity_kyc'||type==='kyc_renewal'?`/kyc/${id}`:null;
 }
 
 function History({partyId}:{partyId:string}){

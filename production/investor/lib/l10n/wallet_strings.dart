@@ -304,6 +304,7 @@ mixin WalletStrings {
   String get identityCheckApproved => 'Identity check approved';
   String get identityCheckRejected => 'Identity check rejected';
   String get identityCheckReturned => 'Identity check returned';
+  String get idRenewalDue => 'Your ID expires soon. Renew it';
   String get managerApplicationSubmitted => 'Manager application submitted';
   String get managerApplicationApproved => 'Manager application approved';
   String get managerApplicationRejected => 'Manager application rejected';
@@ -312,6 +313,7 @@ mixin WalletStrings {
   String get listingApproved => 'Listing approved';
   String get listingReviewClosed => 'Listing review closed';
   String get listingFundingRecorded => 'Listing funding recorded';
+  String get staffAddedInvestment => 'Our staff added an investment for you';
   String get listingWithdrawn => 'Listing withdrawn';
   String get expenseOverrunApproved => 'Expense overrun approved';
   String get expenseOverrunRejected => 'Expense overrun rejected';

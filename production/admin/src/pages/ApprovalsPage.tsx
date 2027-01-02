@@ -5,7 +5,7 @@ import { dateTime } from '../lib/format';
 import '../styles/review-queue.css';
 import { validReviewerSelection } from '../lib/reviewPolicy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { api, reviewPath, subjectLabel, type ApprovalRequest } from '../api/endpoints';
 import { useMe } from '../auth/auth';
 import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
@@ -13,7 +13,9 @@ import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 export function ApprovalsPage({scope}:{scope?:QueueScope}) {
   const me = useMe();
   const qc = useQueryClient();
-  const [typeFilter, setTypeFilter] = useState('');
+  // ?type= lets another page open the queue already filtered.
+  const requested = useSearchParams()[0].get('type');
+  const [typeFilter, setTypeFilter] = useState<string>(() => queueSubjectTypes.find(type => type === requested) ?? '');
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>('all');
   const [cursors, setCursors] = useState<(QueueCursor|null)[]>([null]);
   const cursor = cursors[cursors.length-1] ?? null;

@@ -8,6 +8,7 @@ final noticeLabels=<String,String>{
   'kyc.approved':InvestorStrings().identityCheckApproved,
   'kyc.rejected':InvestorStrings().identityCheckRejected,
   'kyc.returned':InvestorStrings().identityCheckReturned,
+  'kyc.renewal_due':InvestorStrings().idRenewalDue,
   'manager.submitted':InvestorStrings().managerApplicationSubmitted,
   'manager.approved':InvestorStrings().managerApplicationApproved,
   'manager.rejected':InvestorStrings().managerApplicationRejected,
@@ -16,6 +17,7 @@ final noticeLabels=<String,String>{
   'listing.approved':InvestorStrings().listingApproved,
   'listing.review_closed':InvestorStrings().listingReviewClosed,
   'listing.funded':InvestorStrings().listingFundingRecorded,
+  'listing.staff_funded':InvestorStrings().staffAddedInvestment,
   'listing.withdrawn':InvestorStrings().listingWithdrawn,
   'overrun.approve':InvestorStrings().expenseOverrunApproved,
   'overrun.reject':InvestorStrings().expenseOverrunRejected,
@@ -73,7 +75,7 @@ final class InboxItem {
     final path=NotificationMessage(notice:notice,recordId:recordId).destination;
     if(path!=notificationInboxPath)return path;
     // Without a record id, a list page is still better than nowhere.
-    return notice=='listing.funded'||notice.startsWith('shipment.')?'/portfolio':null;
+    return notice=='listing.funded'||notice=='listing.staff_funded'||notice.startsWith('shipment.')?'/portfolio':null;
   }
   static void validateTimestamp(String value) {
     final parsed=DateTime.tryParse(value);

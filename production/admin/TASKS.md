@@ -1,7 +1,7 @@
 # SHEHNAT Admin — Workspace Development Task Register
 
 **Current owner scope:** 2027-01-01 (UAE) · **Source baseline:** `ui-by-claude` @ `105f9f285499286c9aa829247dde4b2c8a05d549`  
-**Active register:** 61 tasks, ADW-001–061, grouped into 5 delivery milestones. All are initially open for source reconciliation; these are scoped deliverables, not 61 necessarily unimplemented features.
+**Active register:** 62 tasks, ADW-001–062, grouped into 5 delivery milestones. All are initially open for source reconciliation; these are scoped deliverables, not 62 necessarily unimplemented features.
 
 ## Scope and supersession
 
@@ -21,11 +21,11 @@ The owner redefined Admin as an entity-centric business workspace rather than a 
 | Milestone | Task IDs | Count | Exit criteria |
 | --- | --- | ---: | --- |
 | M1 — Foundation, Master Data & Access | ADW-001–003, 048–056 | 12 | Permission-aware shell, master records and direct staff/user access management ready; reuse audit completed. |
-| M2 — Investor & Broker Workspaces | ADW-006–013, 015–021 | 15 | Both hubs, directories, selected-party profiles, reports, direct onboarding and secure KYC uploads ready; financial detail consumes authoritative read contracts. |
+| M2 — Investor & Broker Workspaces | ADW-006–013, 015–021, 062 | 16 | Both hubs, directories, selected-party profiles, reports, direct onboarding and secure KYC uploads ready; financial detail consumes authoritative read contracts. |
 | M3 — Deals & Consignment Workspaces | ADW-022–035 | 14 | Listings, active deals and consignments separate; Admin creates deals/consignments, uploads shipment evidence and accesses approvals/tracking. |
 | M4 — Financial Workspaces | ADW-014, 036–047 | 13 | Independent Admin investment, Treasury five-day queue and approved escrow transfer, Accounting and Banks verified; no gate activation. |
 | M5 — Dashboard, Notifications & Acceptance | ADW-004–005, 057–061 | 7 | Integrated dashboard, alerts, exact contracts, mandatory CI and scoped synthetic acceptance evidence; staging/release gated separately. |
-| **Total** | **ADW-001–061** | **61** | No duplicate active task IDs. |
+| **Total** | **ADW-001–062** | **62** | No duplicate active task IDs. |
 
 M1 establishes navigation and access; M2 and nonconflicting M3 slices may be developed in parallel after shared contracts are agreed. M4 depends on the corresponding party and Deal contracts. Build backend contracts alongside each feature (ADW-059), not at the end; M5 consolidates verification. Final UI/report drilldowns may only claim completion when their authoritative data dependencies are available. Keep existing engineering architecture and financial restrictions; no implementation, merge, deployment, live migration or financial activation is authorized by this register.
 
@@ -72,6 +72,7 @@ M1 establishes navigation and access; M2 and nonconflicting M3 slices may be dev
 - [ ] **ADW-011** — P1 — **Investor 360 — Reports.** Provide investor-scoped account statement, investment/return and transaction reports with date filters, totals and drilldowns.
 - [ ] **ADW-012** — P0 — **Create Investor.** Authorized Admin creates an Investor directly without impersonating a self-service session; validate duplicates, identity binding, registration requirements, lifecycle and audit actor.
 - [ ] **ADW-013** — P0 — **Admin KYC upload.** Authorized Admin uploads documents on behalf of selected investor, with applicant, uploader, timestamp, evidence type, secure storage and scan history; retain separate review and approval.
+- [ ] **ADW-062** — P1 — **KYC renewals.** Added by owner request 2027-01-02. Renewals list (expiring, expired, waiting for review), renewal submission and review, and a renewal step in the Investor app. Owner-approved rules: (1) remind the investor 30 days and again 7 days before the ID expires; (2) after expiry block new investments until the renewal is approved; (3) existing investments continue and returns are still credited; (4) withdrawals stay open after expiry; (5) a rejected renewal can be submitted again. Do not enable the investment block before a renewal can be submitted and approved.
 
 #### Deal Brokers
 
