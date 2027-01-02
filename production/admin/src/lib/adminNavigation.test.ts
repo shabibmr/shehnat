@@ -25,7 +25,7 @@ describe('Admin app structure', () => {
   it('requires both the server owner flag and endpoint permission for owner links', () => {
     expect(screens({permissions: ['application.approve', 'settings.manage']})).toEqual(['/settings']);
     expect(screens({permissions: ['application.approve'], reopen: true})).toEqual(['/rejected-registrations']);
-    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/masters/units', '/masters/ports', '/settings', '/shareholders']);
+    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/masters/units', '/masters/ports', '/masters/countries', '/masters/currencies', '/settings', '/shareholders']);
     expect(screens({reopen: true})).toEqual([]);
   });
   it('offers owner-role screens only to the owner role', () => {

@@ -79,6 +79,8 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/listings/{id}/waiver-assessment",
   "GET /api/v1/staff/manager-applications/{id}",
   "GET /api/v1/staff/manager-applications/{id}/documents/{documentId}",
+  "GET /api/v1/staff/master-data/countries",
+  "GET /api/v1/staff/master-data/currencies",
   "GET /api/v1/staff/master-data/ports",
   "GET /api/v1/staff/master-data/products",
   "GET /api/v1/staff/master-data/units",
@@ -116,6 +118,8 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/manager-applications/{id}/decision",
   "POST /api/v1/staff/master-data/country-restrictions",
   "POST /api/v1/staff/master-data/country-restrictions/{id}/revoke",
+  "POST /api/v1/staff/master-data/countries",
+  "POST /api/v1/staff/master-data/currencies",
   "POST /api/v1/staff/master-data/ports",
   "POST /api/v1/staff/master-data/products",
   "POST /api/v1/staff/master-data/units",
@@ -227,7 +231,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
       assert.ok(staff.has(key),'Previously audited staff operation removed: '+key);
-    assert.equal(staffContractedBaseline.size,132,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 3 staff roles + 1 export record + 2 unit master + 9 deals and payout + 2 port master + 6 Deal Broker profile reads)');
+    assert.equal(staffContractedBaseline.size,136,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 3 staff roles + 1 export record + 2 unit master + 9 deals and payout + 2 port master + 4 country and currency masters + 6 Deal Broker profile reads)');
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');

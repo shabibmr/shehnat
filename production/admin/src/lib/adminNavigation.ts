@@ -34,6 +34,8 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
         ...when(reopen && has('settings.manage'), '/masters/products', 'Products'),
         ...when(reopen && has('settings.manage'), '/masters/units', 'Units'),
         ...when(reopen && has('settings.manage'), '/masters/ports', 'Ports'),
+        ...when(reopen && has('settings.manage'), '/masters/countries', 'Countries'),
+        ...when(reopen && has('settings.manage'), '/masters/currencies', 'Currencies'),
         ...when(has('settings.manage'), '/settings', 'Settings'),
       ],
     },

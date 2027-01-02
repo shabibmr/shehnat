@@ -41,3 +41,18 @@ export function portProblem(d:PortDraft):string|null{
  if(!validName(d.name,100))return 'Enter a name.';
  return d.countryId?null:'Choose a country.';
 }
+export interface CountryDraft {iso2:string;iso3:string;name:string;phoneCode:string;active:boolean}
+export const emptyCountry:CountryDraft={iso2:'',iso3:'',name:'',phoneCode:'',active:true};
+export function countryProblem(d:CountryDraft):string|null{
+ if(!/^[A-Z]{2}$/.test(d.iso2)||!/^[A-Z]{3}$/.test(d.iso3))return 'Codes: the two-letter and three-letter ISO codes in capitals, for example AE and ARE.';
+ if(!validName(d.name,150))return 'Enter a name.';
+ return !d.phoneCode.trim()||/^\+[0-9]{1,4}(-[0-9]{1,4})?$/.test(d.phoneCode.trim())?null:'Phone code: + and digits, for example +971.';
+}
+export interface CurrencyDraft {code:string;name:string;symbol:string;minorUnits:string;active:boolean}
+export const emptyCurrency:CurrencyDraft={code:'',name:'',symbol:'',minorUnits:'2',active:true};
+export function currencyProblem(d:CurrencyDraft):string|null{
+ if(!/^[A-Z]{3}$/.test(d.code))return 'Code: the three-letter ISO 4217 code in capitals, for example AED.';
+ if(!validName(d.name,100))return 'Enter a name.';
+ if(d.symbol.trim().length>8)return 'Symbol: 8 characters at most.';
+ return /^[0-4]$/.test(d.minorUnits)?null:'Decimal places: 0 to 4.';
+}

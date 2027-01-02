@@ -66,6 +66,8 @@ const productRow=object({id:string,code:string,name:string,category_id:string,un
  certificates:array(string),is_active:boolean,version:integer,created_at:string,updated_at:string});
 const unitRow=object({id:string,code:string,name:string,is_active:boolean,version:integer,created_at:string,updated_at:string});
 const portRow=object({id:string,code:string,name:string,country_id:string,is_active:boolean,version:integer,created_at:string,updated_at:string});
+const countryFields={id:string,iso2:string,iso3:string,name:string,phone_code:nullableString,is_active:boolean,version:integer,updated_at:string};
+const currencyRow=object({id:string,code:string,name:string,symbol:nullableString,minor_units:integer,is_active:boolean,version:integer,created_at:string,updated_at:string});
 // Four table projections share id/version; other fields remain kind-specific.
 const masterRow=object({...categoryFields,...restrictionFields,...goodsFields},['id','version']);
 export const adminMasterResponses={
@@ -79,6 +81,10 @@ export const adminMasterResponses={
  unitSave:read(unitRow),
  portList:read(object({items:array(portRow)})),
  portSave:read(portRow),
+ countryList:read(object({items:array(object({...countryFields,restrictions:array(string)}))})),
+ countrySave:read(object(countryFields)),
+ currencyList:read(object({items:array(currencyRow)})),
+ currencySave:read(currencyRow),
  shareholders:read(paged(object({party_id:string,display_name:nullableString,status:string,
   version:integer,approved_at:nullableString,reason:nullableString}))),
  shareholderSave:read(object({partyId:string,status:string,version:integer})),
