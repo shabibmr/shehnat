@@ -37,7 +37,6 @@ const routes=[
   read('/treasury/requests','treasury.manage'),
   write('POST','/treasury/requests/'+target+'/execute','treasury.manage',undefined),
   read('/listings','listing.review'),
-  read('/listings/'+target,'listing.review'),
   read('/listings/'+target+'/funding-reconciliation','listing.review'),
   read('/listing-reviews/'+target,'listing.review'),
   read('/listing-reviews/'+target+'/documents/'+target,'listing.review'),
@@ -55,6 +54,10 @@ const routes=[
   write('POST','/configuration/templates/reconcile','settings.manage',{requestId:target,kind:'step',code:'synthetic',name:'Synthetic',subjectType:null,expected:null,items:[{sequence:1,name:'Synthetic Step',plannedDurationDays:1,stageId:null,verificationRequired:false}],reason:'Synthetic denial'}),
   read('/master-data/products','settings.manage'),
   write('POST','/master-data/products','settings.manage',{code:'synthetic',name:'Synthetic',categoryId:target,unit:'bag',active:true,reason:'Synthetic'}),
+  read('/master-data/ports','settings.manage'),
+  write('POST','/master-data/ports','settings.manage',{code:'INSYN',name:'Synthetic',countryId:target,active:true,reason:'Synthetic'}),
+  read('/master-data/units','settings.manage'),
+  write('POST','/master-data/units','settings.manage',{code:'synthetic',name:'Synthetic',active:true,reason:'Synthetic'}),
   read('/master-data/product-categories','settings.manage'),
   write('POST','/master-data/product-categories/categories','settings.manage',{code:'synthetic',name:'Synthetic',active:true,sortOrder:0,reason:'Synthetic'}),
   write('POST','/master-data/country-restrictions','settings.manage',{countryId:target,restrictionType:'registration',reason:'Synthetic'}),
@@ -142,14 +145,17 @@ async function denyBeforeDomain(name,account,selected,status,code,verifyIdentity
     },
     connect:async()=>{domainCalls++;throw Error('Unexpected domain transaction');}
   };
-  const app=await buildApp(config,pool,verifyIdentity);
-  try{
-    for(const {permission,...route} of selected){
-      assertError(await app.inject({...route,headers:authHeaders}),status,code,name+' '+route.method+' '+route.url);
-    }
-    assert.equal(domainCalls,0,name+' must not access the domain');
-    assert.equal(lookups,status===401?0:selected.length,name+' fresh actor lookup per authenticated request');
-  }finally{await app.close()}
+  // A fresh app for each batch keeps the route list under the 100-a-minute rate limit.
+  for(let start=0;start<selected.length;start+=100){
+    const app=await buildApp(config,pool,verifyIdentity);
+    try{
+      for(const {permission,...route} of selected.slice(start,start+100)){
+        assertError(await app.inject({...route,headers:authHeaders}),status,code,name+' '+route.method+' '+route.url);
+      }
+    }finally{await app.close()}
+  }
+  assert.equal(domainCalls,0,name+' must not access the domain');
+  assert.equal(lookups,status===401?0:selected.length,name+' fresh actor lookup per authenticated request');
 }
 for(const [role,permissions] of Object.entries({owner,reviewer,operations,finance})){
   const denied=routes.filter(r=>r.permission&&!permissions.includes(r.permission));
@@ -211,6 +217,17 @@ const versioned={version:1,reason};
 // the current actor's domain capability in SQL rather than a generic staff
 // guard. The SQL mock below tests delegation, not the actual role policy.
 const delegated=[
+  // The database opens every listing to owner, operations and finance, and keeps reviewers to their own.
+  read('/listings/'+target,'staff_required'),
+  read('/opportunities','staff_required'),
+  read('/active-deals','staff_required'),
+  read('/shipments','staff_required'),
+  read('/deals/'+target,'staff_required'),
+  read('/deals/'+target+'/escrow','staff_required'),
+  read('/deals/'+target+'/payout','staff_required'),
+  write('POST','/deals/'+target+'/payout','staff_required',{revision:0}),
+  write('POST','/deals/'+target+'/payout/decision','staff_required',{proposalId:target,candidateHash:'a'.repeat(64),action:'return',reason}),
+  write('POST','/deals/'+target+'/payout/payment','staff_required',{proposalId:target}),
   read('/investors','staff_required'),
   read('/investors/hub','staff_required'),
   read('/investors/'+target,'staff_required'),
@@ -236,6 +253,7 @@ const delegated=[
   write('POST','/shipment-incidents/'+target+'/resale-preflight','sql',{version:1,buyerName:'Synthetic',buyerCountryId:target,amountCents:'100',documentVersionId:target}),
   write('POST','/financial-command-outcomes','staff_required',{family:'sales',key:'synthetic',kind:'receipt_decision',targetId:target,payload:{...versioned,action:'confirm'}}),
   read('/overrun/capabilities','staff_required'),
+  write('POST','/exports','staff_required',{report:'investors',format:'pdf',rows:1}),
   read('/overrun/discovery','staff_required'),
   write('POST','/expenses/'+target+'/overrun-requests','sql',{expenseVersion:1,reason,documentVersionId:target,quoteDigest:'a'.repeat(64)}),
   write('POST','/overrun-requests/'+target+'/decision','sql',{...versioned,action:'reject'}),

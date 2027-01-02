@@ -3,6 +3,8 @@ import {useState} from 'react';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {api,subjectLabel,type RejectedRegistration} from '../api/endpoints';
 import {Page,Card,Status,Loading,ErrorNote,Empty} from '../components/ui';
+import { ExportButtons } from '../components/ExportButtons';
+import { rejectedRegistrationsReport } from '../lib/reports';
 function ReopenRow({item}:{item:RejectedRegistration}){
  const [reason,setReason]=useState('');
  const qc=useQueryClient();
@@ -21,5 +23,5 @@ export function RejectedRegistrationsPage(){
  const allowed=useMe().canReopenRegistrations===true;
  const q=useQuery({queryKey:['rejected-registrations'],queryFn:api.rejectedRegistrations,retry:false,enabled:allowed});
  if(!allowed)return <Page title="Rejected registrations"><Empty>Owner access required.</Empty></Page>;
- return <Page title="Rejected registrations">{q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:q.data.items.length?q.data.items.map(item=><ReopenRow key={item.id} item={item}/>):<Empty>No rejected registrations.</Empty>}</Page>;
+ return <Page title="Rejected registrations" actions={<ExportButtons report="rejected-registrations" name="Rejected registrations" build={() => rejectedRegistrationsReport()} />}>{q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:q.data.items.length?q.data.items.map(item=><ReopenRow key={item.id} item={item}/>):<Empty>No rejected registrations.</Empty>}</Page>;
 }

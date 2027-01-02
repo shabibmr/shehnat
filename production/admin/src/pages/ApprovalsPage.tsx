@@ -9,6 +9,8 @@ import { Link, useSearchParams } from 'react-router';
 import { api, reviewPath, subjectLabel, type ApprovalRequest } from '../api/endpoints';
 import { useMe } from '../auth/auth';
 import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
+import { ExportButtons } from '../components/ExportButtons';
+import { reviewQueueReport } from '../lib/reports';
 
 export function ApprovalsPage({scope}:{scope?:QueueScope}) {
   const me = useMe();
@@ -73,6 +75,7 @@ export function ApprovalsPage({scope}:{scope?:QueueScope}) {
         <button type="button" className="btn btn-secondary" onClick={() => { setTypeFilter(''); setAssignmentFilter('all'); resetPage(); }}>Clear filters</button>
         {q.data && !q.error && <p className="muted review-queue-count" role="status">Page {cursors.length} · {visibleRows.length} requests.{q.data.hasMore ? ' More requests are available.' : ' End of queue.'}</p>}
       </section>
+      <ExportButtons report="review-queue" name={scope === 'broker' ? 'Pending broker approvals' : 'Review queue'} build={() => reviewQueueReport(typeFilter, assignmentFilter, me.id, scope)} />
       {assign.error && <ErrorNote error={assign.error} />}
       {selection && <section className="card" aria-label="Assign reviewer">
         <h2 className="section-title">Assign eligible reviewer</h2>

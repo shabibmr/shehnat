@@ -7,6 +7,8 @@ import {EvidencePreview} from '../components/EvidencePreview';
 import {dateTime,usd,usdToCents} from '../lib/format';
 import {base64,isProofType,validProof} from '../lib/proofFile';
 import {TopupReversal} from './TopupReversal';
+import { ExportButtons } from '../components/ExportButtons';
+import { topupsReport } from '../lib/reports';
 
 export function ManualTopupsPage(){
  const me=useMe();
@@ -30,6 +32,7 @@ export function ManualTopupsPage(){
     <option value="pending">Waiting for approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
    </select></label>
   {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<Card title="Entries">
+   <ExportButtons report="bank-topups" name="Bank top-ups" build={() => topupsReport(status, me.id)} />
    {q.data.items.length===0?<Empty>No entries with this status.</Empty>:<div className="table-wrap"><table className="table">
     <thead><tr><th scope="col">Party</th><th scope="col">Amount</th><th scope="col">Bank reference</th><th scope="col">Received</th><th scope="col">Recorded by</th><th scope="col">Actions</th></tr></thead>
     <tbody>{q.data.items.map(row=><tr key={row.id}><td><bdi>{row.partyName}</bdi> <span className="muted">{row.partyNumber}</span></td><td>{usd(row.amountCents)}{row.reversed&&<span className="muted"> Reversed</span>}</td><td><bdi>{row.bankReference}</bdi></td><td>{row.receivedOn}</td><td>{row.recordedBy===me.id?'You':'Another staff member'}</td>

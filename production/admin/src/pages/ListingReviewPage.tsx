@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { captureApiSession } from '../api/client';
 import { createReviewCommandLock, type ReviewCommandRunner } from '../lib/reviewCommandLock';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useClearDrafts, useDraft } from '../lib/draft';
 import { api, type AssessmentOutcome, type DecisionAction } from '../api/endpoints';
 import { ShareholderReviewPanel } from '../components/ShareholderReviewPanel';
@@ -92,12 +92,21 @@ export function ListingReviewPage() {
       return api.listingDecision(id, { version: q.data.version, ...v });
     }),
     retry: false,
-    onSuccess: () => {
+    onSuccess: (result) => {
       clearDrafts(`listing:${id}`);
-      navigate('/approvals');
+      if (!result.walletShortCents) navigate('/approvals');
     },
   });
 
+  if (decide.data?.walletShortCents) return (
+    <Page title="Returned to the Deal Broker">
+      <p role="status">
+        The listing was not approved. The Deal Broker's Wallet is {usd(decide.data.walletShortCents)} short of the Broker contribution,
+        so it was returned automatically and no escrow account was opened.
+      </p>
+      <p><Link to="/approvals">Back to the review queue</Link></p>
+    </Page>
+  );
   if (q.isPending) return <Page title="Listing review"><Loading /></Page>;
   if (q.error) return <Page title="Listing review"><ErrorNote error={q.error} /></Page>;
   const r = q.data;
@@ -108,7 +117,7 @@ export function ListingReviewPage() {
     <Page title={detail.data?.plan ? `Listing review: ${detail.data.plan.name}` : 'Listing review'}>
       <p className="muted">
         Revision {r.revision}. Approval needs an effective financial rule and an acceptable market assessment, and creates
-        the listing's escrow account.
+        the listing's escrow account. When Wallet funding is switched on, it also moves the Broker contribution into it.
       </p>
 
       {detail.isPending ? (

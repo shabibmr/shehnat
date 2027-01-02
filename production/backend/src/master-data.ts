@@ -14,9 +14,11 @@ const kindParams=(values:string[])=>body({kind:{type:'string',enum:values}},['ki
 const idParams=body({id:uuid},['id']);
 type Category={id?:string;version?:number;code:string;name:string;parentId?:string;active:boolean;sortOrder:number;reason:string};
 type Goods={id?:string;version?:number;name:string;active:boolean;reason:string};
+type Unit={id?:string;version?:number;code:string;name:string;active:boolean;reason:string};
+type Port={id?:string;version?:number;code:string;name:string;countryId:string;active:boolean;reason:string};
 type Product={id?:string;version?:number;code:string;name:string;categoryId:string;unit:string;description?:string;hsCode?:string;grade?:string;packaging?:string;netWeightKg?:string;originCountryId?:string;shelfLifeDays?:number;storageConditions?:string;certificates?:string[];active:boolean;reason:string};
 const productBody=body({id:uuid,version:ver,code:{type:'string',pattern:'^[a-z][a-z0-9_-]{0,29}$'},name:str(200),categoryId:uuid,unit:str(40),description:str(2000),hsCode:{type:'string',pattern:'^[0-9]{6,12}$'},grade:str(200),packaging:str(200),netWeightKg:{type:'string',pattern:'^(?=.*[1-9])[0-9]{1,9}(\\.[0-9]{1,3})?$'},originCountryId:uuid,shelfLifeDays:{type:'integer',minimum:1,maximum:3650},storageConditions:str(500),certificates:{type:'array',maxItems:20,items:str(100)},active:{type:'boolean'},reason:str(1000)},['code','name','categoryId','unit','active','reason']);
-function fail(e:unknown):never{const err=e as {code?:string;message?:string};switch(err.code){case '42501':throw new ApiError(403,'forbidden');case 'P0002':throw new ApiError(404,'not_found');case '40001':case '23505':throw new ApiError(409,err.code==='23505'?'duplicate_master':'stale_version');case '22023':throw new ApiError(400,'invalid_request');case '23514':throw new ApiError(422,['category_cycle','active_children','invalid_parent','invalid_category'].includes(err.message??'')?err.message!:'invalid_master');default:throw e}}
+function fail(e:unknown):never{const err=e as {code?:string;message?:string};switch(err.code){case '42501':throw new ApiError(403,'forbidden');case 'P0002':throw new ApiError(404,'not_found');case '40001':case '23505':throw new ApiError(409,err.code==='23505'?'duplicate_master':'stale_version');case '22023':throw new ApiError(400,'invalid_request');case '23514':throw new ApiError(422,['category_cycle','active_children','invalid_parent','invalid_category','invalid_unit','port_country_mismatch'].includes(err.message??'')?err.message!:'invalid_master');default:throw e}}
 export function registerMasterData(app:FastifyInstance,pool:Pool,verify:Verify){
  const nullableString={type:'string',nullable:true};
  const catalogueRow={type:'object',additionalProperties:false,required:['id','code','revision','name','status','context','effective_from','effective_to'],properties:{id:uuid,code:{type:'string'},revision:ver,name:{type:'string'},status:{type:'string',enum:['draft','approved','published','retired']},context:nullableString,effective_from:nullableString,effective_to:nullableString}};
@@ -32,6 +34,22 @@ export function registerMasterData(app:FastifyInstance,pool:Pool,verify:Verify){
  app.post<{Body:Product}>('/api/v1/staff/master-data/products',{schema:{security,response:adminMasterResponses.productSave,body:productBody}},async req=>{
  const a=await actor(req,pool,verify);staff(a,'settings.manage');const {id,version,reason,...fields}=req.body;
  return tx(pool,async c=>{try{return (await c.query('SELECT public.product_save($1,$2,$3,$4::jsonb,$5) result',[a.id,id??null,version??null,JSON.stringify(fields),reason])).rows[0].result}catch(e){fail(e)}});
+ });
+ app.get('/api/v1/staff/master-data/units',{schema:{security,response:adminMasterResponses.unitList}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);staff(a,'settings.manage');reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.unit_read($1) result',[a.id])).rows[0].result}catch(e){fail(e)}
+ });
+ app.post<{Body:Unit}>('/api/v1/staff/master-data/units',{schema:{security,response:adminMasterResponses.unitSave,body:body({id:uuid,version:ver,code:{type:'string',pattern:'^[a-z][a-z0-9_-]{0,29}$'},name:str(40),active:{type:'boolean'},reason:str(1000)},['code','name','active','reason'])}},async req=>{
+ const a=await actor(req,pool,verify);staff(a,'settings.manage');const b=req.body;
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.unit_save($1,$2,$3,$4,$5,$6,$7) result',[a.id,b.id??null,b.version??null,b.code,b.name,b.active,b.reason])).rows[0].result}catch(e){fail(e)}});
+ });
+ app.get('/api/v1/staff/master-data/ports',{schema:{security,response:adminMasterResponses.portList}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);staff(a,'settings.manage');reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.port_read($1) result',[a.id])).rows[0].result}catch(e){fail(e)}
+ });
+ app.post<{Body:Port}>('/api/v1/staff/master-data/ports',{schema:{security,response:adminMasterResponses.portSave,body:body({id:uuid,version:ver,code:{type:'string',pattern:'^[A-Z]{2}[A-Z2-9]{3}$'},name:str(100),countryId:uuid,active:{type:'boolean'},reason:str(1000)},['code','name','countryId','active','reason'])}},async req=>{
+ const a=await actor(req,pool,verify);staff(a,'settings.manage');const b=req.body;
+ return tx(pool,async c=>{try{return (await c.query('SELECT public.port_save($1,$2,$3,$4,$5,$6,$7,$8) result',[a.id,b.id??null,b.version??null,b.code,b.name,b.countryId,b.active,b.reason])).rows[0].result}catch(e){fail(e)}});
  });
  app.get<{Params:{kind:string};Querystring:{offset?:string}}>('/api/v1/staff/master-data/:kind',{schema:{security,response:adminMasterResponses.masterList,params:kindParams(kinds),querystring:body({offset:{type:'string',pattern:'^[0-9]{1,6}$'}},[])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);staff(a,'settings.manage');reply.header('Cache-Control','no-store');

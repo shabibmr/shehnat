@@ -8,6 +8,8 @@ import {useMe} from '../auth/auth';
 import {Page,Card,Empty,Loading,ErrorNote,Status} from '../components/ui';
 import {usd,dateTime,humanize} from '../lib/format';
 import '../styles/deal-brokers.css';
+import {ExportButtons} from '../components/ExportButtons';
+import {dealBrokersReport} from '../lib/reports';
 
 const roleStatuses=['active','suspended','revoked'];
 const kycStatuses=['approved','pending','returned','rejected','expired'];
@@ -48,6 +50,7 @@ export function BrokersPage(){
   </form>
   {input.trim().length===1&&<p className="muted">Type at least 2 characters to search.</p>}
   {countries.error&&<ErrorNote error={countries.error}/>}
+  <ExportButtons report="deal-brokers" name="Deal Brokers" build={()=>dealBrokersReport(filters,country(filters.countryId||null))}/>
   <Card>
    {list.isPending?<Loading/>:list.error?<><ErrorNote error={list.error}/><button type="button" className="btn btn-secondary" onClick={()=>void list.refetch()}>Try again</button></>:<>
     {!list.data.items.length?<Empty>{filtered?'No Deal Brokers match these filters.':'No Deal Brokers yet.'}</Empty>:

@@ -25,7 +25,7 @@ describe('Admin app structure', () => {
   it('requires both the server owner flag and endpoint permission for owner links', () => {
     expect(screens({permissions: ['application.approve', 'settings.manage']})).toEqual(['/settings']);
     expect(screens({permissions: ['application.approve'], reopen: true})).toEqual(['/rejected-registrations']);
-    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/settings', '/shareholders']);
+    expect(screens({permissions: ['settings.manage'], reopen: true})).toEqual(['/masters/products', '/masters/units', '/masters/ports', '/settings', '/shareholders']);
     expect(screens({reopen: true})).toEqual([]);
   });
   it('offers owner-role screens only to the owner role', () => {
@@ -33,8 +33,8 @@ describe('Admin app structure', () => {
   });
   it('requires an explicit capability for financial workbenches', () => {
     expect(screens({cap: {operations: false, finance: false}})).toEqual([]);
-    expect(screens({cap: {finance: true}})).toEqual(['/sales-proceeds', '/overrun']);
-    expect(screens({cap: {operations: true}})).toEqual(['/sales-proceeds', '/overrun']);
+    expect(screens({cap: {finance: true}})).toEqual(['/opportunities/all', '/opportunities/funding', '/shipments', '/sales-proceeds', '/overrun']);
+    expect(screens({cap: {operations: true}})).toEqual(['/opportunities/all', '/opportunities/funding', '/shipments', '/sales-proceeds', '/overrun']);
   });
   it('does not expose staff navigation to a customer', () => {
     expect(sections({permissions: ['application.review'], reopen: true, ownerRole: true, accountType: 'customer'})).toEqual([]);

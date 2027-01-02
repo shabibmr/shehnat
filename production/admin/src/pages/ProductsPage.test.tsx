@@ -11,12 +11,18 @@ function render(owner=true){
  const client=new QueryClient({defaultOptions:{queries:{retry:false,staleTime:Infinity}}});
  client.setQueryData(['products',{q:'',categoryId:''},0],{hasMore:false,items:[product]});
  client.setQueryData(['master-data','product-categories',0],{hasMore:false,items:[{id:'c',name:'Food',is_active:true,version:1}]});
+ client.setQueryData(['units'],{items:[{id:'u',name:'carton',is_active:true},{id:'v',name:'retired',is_active:false}]});
  return renderToStaticMarkup(<QueryClientProvider client={client}><ProductsPage/></QueryClientProvider>);
 }
 describe('products page',()=>{
  it('lists products with their category and status',()=>{
   const html=render();
   for(const text of ['Basmati rice','Food','100630','Inactive','Add product'])expect(html).toContain(text);
+ });
+ it('offers only active units',()=>{
+  const html=render();
+  expect(html).toContain('<option value="carton">');
+  expect(html).not.toContain('retired');
  });
  it('shows nothing to staff who are not the owner',()=>{
   const html=render(false);

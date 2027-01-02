@@ -21,8 +21,8 @@ export function decodeExecution(v:unknown,id:string){
  const steps=list(o.steps).map(x=>{const s=obj(x);return {id:str(s.id),sequence:int(s.effective_sequence_no),name:str(s.name),owner:str(s.effective_owner_kind),ownerUser:nullable(s.effective_owner_user_id),status:str(s.status),verification:bool(s.verification_required),completedBy:nullable(s.completed_by)};});
  if(new Set(steps.map(s=>s.id)).size!==steps.length||new Set(steps.map(s=>s.sequence)).size!==steps.length)throw Error('Invalid shipment execution steps');
  const version=int(o.version);
- const history=list(o.history).map(x=>{const h=obj(x);const event={id:str(h.id),stepId:nullable(h.step_id),actorId:str(h.actor_id),action:str(h.action),version:int(h.version),createdAt:str(h.created_at)};
-  if(!event.id||!event.actorId||!event.action||event.version<1||event.version>version||!Number.isFinite(Date.parse(event.createdAt)))throw Error('Invalid shipment execution history');
+ const history=list(o.history).map(x=>{const h=obj(x);const event={id:str(h.id),stepId:nullable(h.step_id),actorId:nullable(h.actor_id),action:str(h.action),version:int(h.version),createdAt:str(h.created_at)};
+  if(!event.id||event.actorId===''||!event.action||event.version<1||event.version>version||!Number.isFinite(Date.parse(event.createdAt)))throw Error('Invalid shipment execution history');
   return event;
  });
  // The server orders immutable events by execution version. Keep historical
