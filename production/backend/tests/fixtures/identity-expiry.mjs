@@ -23,5 +23,5 @@ export async function approvedIdentity(pool,partyId,userId,daysFromToday){
  return {version,set};
 }
 
-// Expiry blocks nothing until renewals can be approved (237, 245).
+// Expiry blocks nothing until renewals can be approved (237, 246).
 export const publishRenewal=pool=>pool.query("UPDATE approval_workflows SET status='published',published_at=now() WHERE code='kyc_renewal' AND status='draft'");

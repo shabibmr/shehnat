@@ -1,6 +1,6 @@
 # ADW-049 — Product master plan
 
-Written 2027-01-02 from a source read of the `admin` branch. **Phase 1 is built (2027-01-02); phase 2 is not started.** Checked locally: `database/validate.sh` on PostgreSQL 17, Admin tests, typecheck, build and API drift check, and a browser run of add, edit, deactivate, duplicate and search against a local backend. Backend tests: 565 pass, 73 skipped, 2 fail in `a09-scanner-execution.test.mjs`, which this work does not touch. Not reviewed, not in CI, not deployed.
+Written 2027-01-02 from a source read of the `admin` branch. **Phases 1 and 2 are built (2027-01-02), not deployed.** Checked locally: `database/validate.sh` on PostgreSQL 17, Admin tests, typecheck, build and API drift check, and a browser run of add, edit, deactivate, duplicate and search against a local backend. Backend tests: 565 pass, 73 skipped, 2 fail in `a09-scanner-execution.test.mjs`, which this work does not touch. Not reviewed, not in CI, not deployed.
 Task: [ADW-049](../TASKS.md). Currencies (ADW-051) are set aside for now.
 
 ## Goal
@@ -91,6 +91,8 @@ Work:
 The `broker` branch plans to move the Listing routes to a separate server (`production/deal_broker/milestones/Tasks.md`). Agree who makes steps 2 and 4 before starting.
 
 [ADR 0027](../../../docs/adr/0027-single-container-product-and-route-step-autofill.md) also calls for one product per Listing and more container fields. That is separate work and is not in this plan.
+
+Built as `database/migrations/244_listing_item_product.sql`. A new pick must be an active product; a product already on the draft stays if it is later deactivated. Accepted amended terms copy the link. The Broker reads active products from `GET /api/v1/meta/listing-products`. When the Listing routes move to a Broker backend, `productId` and that route move with them.
 
 ## Not included
 

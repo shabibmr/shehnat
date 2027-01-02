@@ -3,7 +3,7 @@ import type {Pool} from 'pg';
 import {actor,ApiError,type Verify} from './auth.js';
 import {apiErrorResponse} from './admin-read-contracts.js';
 
-// Owner lists across all Deal Brokers (migration 246). The database checks the
+// Owner lists across all Deal Brokers (migration 247). The database checks the
 // owner, filters and pages; this layer only validates and describes the wire.
 const string={type:'string'},nullableString={type:'string',nullable:true},boolean={type:'boolean'};
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
