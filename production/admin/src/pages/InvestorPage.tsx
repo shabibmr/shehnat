@@ -1,5 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router';
+import { startBrokerRegistration } from '../api/brokerRegistrations';
+import { ApiError } from '../api/client';
 import { subjectLabel } from '../api/endpoints';
 import { investorProfile, type InvestorProfile } from '../api/investors';
 import { useMe } from '../auth/auth';
@@ -113,6 +115,20 @@ export function InvestorDetails({ data }: { data: InvestorProfile }) {
   );
 }
 
+function RegisterAsBroker({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const open = () => void navigate(`/brokers/registrations/${id}`);
+  const start = useMutation({
+    mutationFn: () => startBrokerRegistration(id),
+    onSuccess: open,
+    onError: (e) => { if (e instanceof ApiError && e.code === 'registration_exists') open(); },
+  });
+  return <>
+    <button type="button" className="btn btn-secondary" disabled={start.isPending} onClick={() => start.mutate()}>Register as Deal Broker</button>
+    {start.error && <ErrorNote error={start.error} />}
+  </>;
+}
+
 export function InvestorPage() {
   const { id = '' } = useParams();
   const me = useMe();
@@ -123,6 +139,7 @@ export function InvestorPage() {
       title={q.data ? q.data.account.displayName : 'Investor'}
       actions={q.data && <>
         {me.permissions.includes('application.review') && <Link className="btn btn-primary" to={`/investors/${q.data.partyId}/kyc`}>Prepare KYC</Link>}
+        {me.permissions.includes('application.review') && !q.data.account.roles.some((r) => r.role === 'manager') && <RegisterAsBroker id={q.data.partyId} />}
         {me.canReopenRegistrations === true && <Link className="btn btn-secondary" to={`/audit-log?entityId=${q.data.partyId}`}>Audit log</Link>}
       </>}
     >

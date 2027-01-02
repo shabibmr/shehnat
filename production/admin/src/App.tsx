@@ -29,6 +29,7 @@ import { RolesPage } from './pages/RolesPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import {BrokersPage} from './pages/BrokersPage';
 import {BrokerProfilePage} from './pages/BrokerProfilePage';
+import {BrokerRegistrationPage,BrokerRegistrationsPage} from './pages/BrokerRegistrationPages';
 import {AuditLogPage} from './pages/AuditLogPage';
 import {StaffNotificationsPage} from './pages/StaffNotificationsPage';
 import { SectionPage } from './pages/SectionPage';
@@ -120,6 +121,10 @@ export function App() {
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="kyc/:id" element={<KycReviewPage />} />
           {/* The key keeps filters and pages apart from the general review queue. */}
+          <Route path="brokers/new" element={<InvestorCreatePage key="broker" broker />} />
+          <Route path="brokers/registrations" element={<BrokerRegistrationsPage />} />
+          <Route path="brokers/registrations/:id" element={<BrokerRegistrationPage />} />
+          <Route path="brokers/registrations/:id/kyc" element={<InvestorKycPage broker />} />
           <Route path="brokers/approvals" element={<ApprovalsPage key="broker" scope="broker" />} />
           <Route path="deal-broker-registrations/:id" element={<ManagerReviewPage />} />
           <Route path="listing-reviews/:id" element={<ListingReviewPage />} />

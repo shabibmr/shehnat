@@ -57,6 +57,8 @@ export function visibleAdminNavigation(me: Identity, cap?: Capabilities, ownerRo
       items: [
         ...when(ownerRole, '/deal-brokers', 'Deal Brokers'),
         ...when(has('application.review'), '/brokers/approvals', 'Pending approvals'),
+        ...when(has('application.review'), '/brokers/registrations', 'Registrations in progress'),
+        ...when(has('application.review'), '/brokers/new', 'Create Deal Broker'),
       ],
     },
     {
