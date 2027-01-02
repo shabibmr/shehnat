@@ -28,3 +28,9 @@ export function productFields(d:ProductDraft){
  const optional=Object.fromEntries((['description','hsCode','grade','packaging','netWeightKg','originCountryId','storageConditions'] as const).flatMap(key=>d[key].trim()?[[key,d[key].trim()]]:[]));
  return {...optional,code:d.code,name:d.name.trim(),categoryId:d.categoryId,unit:d.unit.trim(),active:d.active,certificates:certificateList(d.certificates),...(d.shelfLifeDays.trim()?{shelfLifeDays:Number(d.shelfLifeDays)}:{})};
 }
+export interface UnitDraft {code:string;name:string;active:boolean}
+export const emptyUnit:UnitDraft={code:'',name:'',active:true};
+export function unitProblem(d:UnitDraft):string|null{
+ if(!/^[a-z][a-z0-9_-]{0,29}$/.test(d.code))return 'Code: start with a small letter; then small letters, digits, - or _ (30 at most).';
+ return validName(d.name,40)?null:'Enter a name (40 characters at most).';
+}

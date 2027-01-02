@@ -4,6 +4,8 @@ import {bankDetail,bankProof,bankQueue,decideBankAccount,type BankDetail,type Ba
 import {useMe} from '../auth/auth';
 import {Page,Card,Loading,ErrorNote,Empty,Status} from '../components/ui';
 import {EvidencePreview} from '../components/EvidencePreview';
+import { ExportButtons } from '../components/ExportButtons';
+import { bankAccountsReport } from '../lib/reports';
 
 export function BankAccountsPage(){
  const me=useMe();
@@ -22,6 +24,7 @@ export function BankAccountsPage(){
     <option value="pending">Waiting for verification</option><option value="verified">Verified</option><option value="returned">Returned for correction</option><option value="rejected">Rejected</option>
    </select></label>
   {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<Card title="Accounts">
+   <ExportButtons report="bank-accounts" name="Bank accounts" build={() => bankAccountsReport(status)} />
    {q.data.items.length===0?<Empty>No accounts with this status.</Empty>:<div className="table-wrap"><table className="table">
     <thead><tr><th scope="col">Party</th><th scope="col">Bank</th><th scope="col">Country</th><th scope="col">Ending</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
     <tbody>{q.data.items.map(row=><tr key={row.id}><td><bdi>{row.partyName}</bdi> <span className="muted">{row.partyNumber}</span></td><td><bdi>{row.bankName}</bdi></td><td>{row.bankCountry}</td><td>{row.lastFour??'—'}</td><td><Status value={row.status}/></td>

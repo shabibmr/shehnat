@@ -8,6 +8,8 @@ import { useMe } from '../auth/auth';
 import { Card, Empty, ErrorNote, Loading } from '../components/ui';
 import { dateTime, humanize, usd } from '../lib/format';
 import { SectionPage } from './SectionPage';
+import { ExportButtons } from '../components/ExportButtons';
+import { investorHubReport } from '../lib/reports';
 
 type Count = { count: number; more: boolean };
 
@@ -44,6 +46,7 @@ function Totals() {
   ];
   return (
     <>
+      <ExportButtons report="investor-summary" name="Investor summary" build={() => investorHubReport()} />
       <Card title="Investors">
         <p className="muted">Counts every customer, Deal Brokers included. As of {dateTime(q.data.asOf)}</p>
         <dl className="details">

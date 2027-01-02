@@ -20,7 +20,7 @@ export function ShipmentPage(){
    {!shipment.opened&&<p role="status">This is not a shipment yet. It opens when the opportunity is fully funded and shipment operations are switched on.</p>}
    <nav className="investor-tabs" aria-label="Shipment">{tabs.map(([key,label])=><Link key={key} to={`?tab=${key}`} className="btn btn-secondary" aria-current={key===tab?'page':undefined}>{label}</Link>)}</nav>
    {tab==='tracking'&&(plan.isPending?<Loading/>:plan.error?<ErrorNote error={plan.error}/>:plan.data.shipments?.map(x=><ShipmentOperations key={x.id} shipment={x} initiallyOpen/>))}
-   {tab==='sales'&&<SalesWorkspace key={shipment.id} deal={{listing:deal.id,shipment:shipment.id}}/>}
+   {tab==='sales'&&<SalesWorkspace key={shipment.id} deal={{listing:deal.id,shipment:shipment.id,name:`${deal.listingNumber} · ${deal.name} · ${shipment.name}`}}/>}
    {tab==='escrow'&&<><FundingCard deal={deal} onShipment/><EscrowCard deal={deal}/></>}
    {tab==='payout'&&<PayoutPanel id={deal.id}/>}
   </>}

@@ -35,6 +35,7 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/investments/options",
   "GET /api/v1/staff/investments/{id}",
   "GET /api/v1/staff/investments/{id}/consent",
+  "POST /api/v1/staff/exports",
   "POST /api/v1/staff/investments",
   "POST /api/v1/staff/investments/consent",
   "POST /api/v1/staff/investments/{id}/decision",
@@ -70,6 +71,7 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/manager-applications/{id}",
   "GET /api/v1/staff/manager-applications/{id}/documents/{documentId}",
   "GET /api/v1/staff/master-data/products",
+  "GET /api/v1/staff/master-data/units",
   "GET /api/v1/staff/master-data/{kind}",
   "GET /api/v1/staff/overrun/capabilities",
   "GET /api/v1/staff/overrun/commands",
@@ -105,6 +107,7 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/master-data/country-restrictions",
   "POST /api/v1/staff/master-data/country-restrictions/{id}/revoke",
   "POST /api/v1/staff/master-data/products",
+  "POST /api/v1/staff/master-data/units",
   "POST /api/v1/staff/master-data/prohibited-goods",
   "POST /api/v1/staff/master-data/{kind}/categories",
   "POST /api/v1/staff/overrun-requests/{id}/decision",
@@ -213,7 +216,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
       assert.ok(staff.has(key),'Previously audited staff operation removed: '+key);
-    assert.equal(staffContractedBaseline.size,118,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 9 deals and payout)');
+    assert.equal(staffContractedBaseline.size,121,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 1 export record + 2 unit master + 9 deals and payout)');
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');

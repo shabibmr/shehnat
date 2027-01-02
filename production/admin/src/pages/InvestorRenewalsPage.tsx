@@ -5,6 +5,8 @@ import { investorDirectory } from '../api/investors';
 import { useMe } from '../auth/auth';
 import { Card, Empty, ErrorNote, Loading, Page } from '../components/ui';
 import { dateTime } from '../lib/format';
+import { ExportButtons } from '../components/ExportButtons';
+import { renewalsReport } from '../lib/reports';
 
 function Waiting() {
   const me = useMe();
@@ -83,12 +85,14 @@ function Expiry({ title, expiry, empty }: { title: string; expiry: 'expiring' | 
 }
 
 export function InvestorRenewalsPage() {
+  const me = useMe();
   return (
     <Page title="KYC renewals">
       <p className="muted">
         Investors are reminded 30 and 7 days before their ID expires. After expiry they cannot make new investments until a
         renewal is approved. Existing investments, returns and withdrawals continue.
       </p>
+      <ExportButtons report="kyc-renewals" name="KYC renewals" build={() => renewalsReport(me.id)} />
       <Waiting />
       <Expiry title="Expired" expiry="expired" empty="No approved investor has an expired ID." />
       <Expiry title="Expires within 30 days" expiry="expiring" empty="No ID expires in the next 30 days." />

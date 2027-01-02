@@ -4,6 +4,8 @@ import {api,type MasterKind,type MasterRow,type Setting} from '../api/endpoints'
 import {Card,ErrorNote,Loading} from './ui';
 import {humanize,usd} from '../lib/format';
 import {restrictionTypes,validReason,validVersion,validName,validCategory,positiveExposure,settingExposure} from '../lib/masterPolicy';
+import { ExportButtons } from './ExportButtons';
+import { masterDataReport } from '../lib/reports';
 
 type RestrictionType=typeof restrictionTypes[number];
 function Editor({kind}:{kind:MasterKind}){
@@ -25,6 +27,7 @@ function Editor({kind}:{kind:MasterKind}){
  const busy=q.isFetching||mutation.isPending;
  return <Card title={humanize(kind)}>
   {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<>
+   <ExportButtons report={kind} name={humanize(kind)} build={() => masterDataReport(kind)} />
    <div className="table-wrap"><table className="table"><thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Version</th><th scope="col">Action</th></tr></thead><tbody>
    {q.data.items.map(row=><tr key={row.id}><td>{blocked?(countries.data?.items.find(c=>c.id===row.country_id)?.name??row.country_id)+' · '+humanize(row.restriction_type):row.name}{category&&<div className="muted">{row.code}</div>}</td><td>{blocked?(row.revoked_at?'Revoked':'Not revoked'):row.is_active?'Active':'Inactive'}</td><td>{row.version}</td><td>{(!blocked||!row.revoked_at)&&<button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={()=>reset(row)}>{blocked?'Revoke':'Edit'}</button>}</td></tr>)}
    </tbody></table></div>

@@ -10,6 +10,8 @@ import { useMe } from '../auth/auth';
 import { usd } from '../lib/format';
 import { ListingPlanView } from '../components/ListingPlanView';
 import { Card, ErrorNote, Loading, Page, Status } from '../components/ui';
+import { ExportButtons } from '../components/ExportButtons';
+import { listingReport } from '../lib/reports';
 
 export function ListingDetailPage() {
   const { id = '' } = useParams();
@@ -29,7 +31,7 @@ export function ListingDetailPage() {
         </>
       }
     >
-      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <>{q.data.shareholder?.shareholderListing&&<Card title="Shareholder review"><Status value="shareholder_listing"/>{q.data.shareholder.managerShareholder&&<p>Deal Broker: Shareholder</p>}<p>{q.data.shareholder.waiverRequested?(q.data.shareholder.financialExecutionEnabled?'Waiver authorized · not funded':'Waiver authorized · execution blocked'):'Deposit waiver not requested'}</p></Card>}{q.data.approvedShareholder&&<Card title="Approved Shareholder terms"><Status value="shareholder_listing"/><p>{q.data.approvedShareholder.deposit_waived?'Deposit waived · locked':'Deposit required · locked'}</p>{q.data.approvedShareholder.deposit_waived&&<><p>Stand-in: {(q.data.approvedShareholder.stand_in_bps??0)/100}%</p><p>Treasury principal: {usd(q.data.approvedShareholder.stand_in_cents)}</p><p>{q.data.approvedShareholder.stand_in_refunded?'Treasury contribution refunded':q.data.approvedShareholder.stand_in_funded?'Treasury contribution recorded':'Treasury contribution not recorded'}</p></>}</Card>}<ListingPlanView detail={q.data} />{dealStaff&&<DealMoney id={id}/>}<ListingFundingReview listingId={q.data.listing.id} status={q.data.listing.status}/>{q.data.listing.status==='live'&&q.data.shipments?.map(shipment=><ShipmentOperations key={shipment.id} shipment={shipment}/>)}</>}
+      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <><ExportButtons report="listing-plan" name="Listing plan" entityId={id} build={() => listingReport(id)} />{q.data.shareholder?.shareholderListing&&<Card title="Shareholder review"><Status value="shareholder_listing"/>{q.data.shareholder.managerShareholder&&<p>Deal Broker: Shareholder</p>}<p>{q.data.shareholder.waiverRequested?(q.data.shareholder.financialExecutionEnabled?'Waiver authorized · not funded':'Waiver authorized · execution blocked'):'Deposit waiver not requested'}</p></Card>}{q.data.approvedShareholder&&<Card title="Approved Shareholder terms"><Status value="shareholder_listing"/><p>{q.data.approvedShareholder.deposit_waived?'Deposit waived · locked':'Deposit required · locked'}</p>{q.data.approvedShareholder.deposit_waived&&<><p>Stand-in: {(q.data.approvedShareholder.stand_in_bps??0)/100}%</p><p>Treasury principal: {usd(q.data.approvedShareholder.stand_in_cents)}</p><p>{q.data.approvedShareholder.stand_in_refunded?'Treasury contribution refunded':q.data.approvedShareholder.stand_in_funded?'Treasury contribution recorded':'Treasury contribution not recorded'}</p></>}</Card>}<ListingPlanView detail={q.data} />{dealStaff&&<DealMoney id={id}/>}<ListingFundingReview listingId={q.data.listing.id} status={q.data.listing.status}/>{q.data.listing.status==='live'&&q.data.shipments?.map(shipment=><ShipmentOperations key={shipment.id} shipment={shipment}/>)}</>}
     </Page>
   );
 }
