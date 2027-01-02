@@ -12,6 +12,7 @@ export type BrokerDocument=Read<'/api/v1/staff/deal-brokers/{id}/documents'>['it
 export type BrokerBankAccount=Read<'/api/v1/staff/deal-brokers/{id}/bank-accounts'>['items'][number];
 export type BrokerApplication=Read<'/api/v1/staff/deal-brokers/{id}/applications'>['items'][number];
 export type BrokerStatusChange=Read<'/api/v1/staff/deal-brokers/{id}/status-history'>['items'][number];
+export type BrokerOverview=Read<'/api/v1/staff/deal-brokers/overview'>;
 export interface BrokerFilters{q:string;status:string;kycStatus:string;countryId:string}
 // The version pair a command was reviewed against.
 export interface BrokerVersions{id:string;profileVersion:number;roleVersion:number}
@@ -67,6 +68,16 @@ export function decodeProfile(v:unknown):BrokerProfile{
  (p.restrictions as unknown[]).forEach(r=>shape(r,{type:text,reason:text,effectiveFrom:time,effectiveTo:optional(time)}));
  return p as unknown as BrokerProfile;
 }
+// A tile the server could not compute is null; anything else must be well formed.
+export function decodeOverview(v:unknown):BrokerOverview{
+ const o=shape(v,{asOf:time,pendingRegistrations:optional(whole),pendingListingReviews:optional(whole),brokers:optional(record),listingsByStatus:optional(record),
+  activeDeals:optional(record),exposure:optional(record),brokerContributionsCents:optional(total),lateShipments:optional(whole)});
+ if(o.brokers!==null)shape(o.brokers,{active:whole,suspended:whole,revoked:whole});
+ if(o.activeDeals!==null)shape(o.activeDeals,{count:whole,targetCents:total,fundedCents:total});
+ if(o.exposure!==null)shape(o.exposure,{limitCents:total,usedCents:total});
+ if(o.listingsByStatus!==null&&!Object.values(o.listingsByStatus as object).every(whole))return invalid();
+ return o as unknown as BrokerOverview;
+}
 function rows<T>(checks:Record<string,(v:unknown)=>boolean>,key='id'){
  return (v:unknown)=>{
   if(!record(v)||!Array.isArray(v.items))return invalid();
@@ -82,6 +93,7 @@ function url(path:string,cursor:string|null,extra:Record<string,string>={}){cons
 const root='/api/v1/staff/deal-brokers';
 const one=(id:string,tail='')=>root+'/'+encodeURIComponent(id)+tail;
 const read=async(path:string)=>request<unknown>('GET',path);
+export async function brokerOverview(){return decodeOverview(await read(root+'/overview'));}
 export async function dealBrokers(cursor:string|null,filters?:BrokerFilters){return decodeBrokers(await read(url(root,cursor,{...filters})));}
 export async function brokerProfile(id:string){const v=decodeProfile(await read(one(id)));if(v.partyId.toLowerCase()!==id.toLowerCase())return invalid();return v;}
 export async function exposureHistory(id:string,cursor:string|null){return decodeExposureHistory(await read(url(one(id,'/exposure-history'),cursor)));}

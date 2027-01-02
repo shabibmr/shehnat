@@ -15,6 +15,7 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/approval-queue",
   "GET /api/v1/staff/audit-log",
   "GET /api/v1/staff/deal-brokers",
+  "GET /api/v1/staff/deal-brokers/overview",
   "GET /api/v1/staff/deal-brokers/{id}",
   "GET /api/v1/staff/deal-brokers/{id}/documents",
   "GET /api/v1/staff/deal-brokers/{id}/documents/{versionId}",
@@ -231,7 +232,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
       assert.ok(staff.has(key),'Previously audited staff operation removed: '+key);
-    assert.equal(staffContractedBaseline.size,136,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 3 staff roles + 1 export record + 2 unit master + 9 deals and payout + 2 port master + 4 country and currency masters + 6 Deal Broker profile reads)');
+    assert.equal(staffContractedBaseline.size,137,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 3 staff roles + 1 export record + 2 unit master + 9 deals and payout + 2 port master + 4 country and currency masters + 6 Deal Broker profile reads + 1 Broker Hub)');
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');

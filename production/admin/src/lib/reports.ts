@@ -2,7 +2,7 @@ import { approvalQueuePage, type QueueCursor, type QueueScope } from '../api/app
 import { readCancellation, readExposure, readOperationsOverdue } from '../api/adminReviewModels';
 import type { AuditFilters, auditExport } from '../api/auditInbox';
 import { bankQueue, type BankStatus } from '../api/bankAccounts';
-import { dealBrokers, exposureHistory, type Broker, type BrokerFilters } from '../api/dealBrokers';
+import { dealBrokers, exposureHistory, type Broker, type BrokerFilters, brokerOverview } from '../api/dealBrokers';
 import { api, subjectLabel, type MasterKind } from '../api/endpoints';
 import { financialOverview, readTreasuryActivity } from '../api/financialOverview';
 import { investorDirectory, investorHub, investorInvestments, investorProfile, investorStatement, investorTransactions, investorWallet, moneyGroups, type InvestorTransactions, type MoneyGroup } from '../api/investors';
@@ -17,6 +17,7 @@ import { treasury } from '../api/treasury';
 import { validateCancellationEvidence } from './cancellationEvidence';
 import { roleLabel } from './roles';
 import { collect, collectOffset, facts, money, time, type Cell, type Report, type Section } from './exportReport';
+import { brokerHubSections } from './brokerHub';
 import { dateTime, humanize } from './format';
 import type { AssignmentFilter } from './reviewQueueFilter';
 
@@ -234,6 +235,16 @@ export async function dealBrokersReport(filters: BrokerFilters, country: string)
   const items = await collect<Broker, string>((c) => dealBrokers(c, filters));
   const used: [string, string][] = [['Search', filters.q], ['Role status', filters.status && humanize(filters.status)], ['KYC', filters.kycStatus && humanize(filters.kycStatus)], ['Registration country', filters.countryId && country]];
   return { title: 'Deal Brokers', filters: used.filter(([, v]) => v), sections: [{ title: 'Deal Brokers', columns: ['Deal Broker', 'Role status', 'Exposure limit', 'Record'], rows: items.map((b) => [b.name ?? b.displayName, humanize(b.status), money(b.limit), b.id]) }] };
+}
+
+export async function brokerHubReport(): Promise<Report> {
+  const h = await brokerOverview();
+  return {
+    title: 'Broker Hub',
+    filters: [['As of', dateTime(h.asOf)]],
+    sections: brokerHubSections(h).map((s) => facts(s.title, s.rows.map((r): [string, Cell] =>
+      [r.label, 'count' in r ? r.count ?? 'Unavailable' : r.cents === null ? 'Unavailable' : money(r.cents)]))),
+  };
 }
 
 export async function exposureHistoryReport(id: string, name: string): Promise<Report> {

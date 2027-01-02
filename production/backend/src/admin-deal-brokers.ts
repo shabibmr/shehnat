@@ -30,6 +30,12 @@ const statusHistory=page({id:uuid,createdAt:timestamp,from:nullableString,to:nul
 const history=page({id:uuid,actor_id:uuid,created_at:string,kind:{type:'string',enum:['initial_approval','amendment']},previous_cents:nullableCents,new_cents:cents,profile_version:{...version,nullable:true},reason:nullableString,exposure_source:nullableString});
 const changed=response({partyId:uuid,exposureLimitCents:cents,profileVersion:version,roleVersion:version});
 const security=[{bearerAuth:[]}];
+// Every tile can be null: "could not be computed" must not read as zero.
+const count={type:'integer',nullable:true},whole={type:'integer'};
+const tile=(properties:Record<string,unknown>)=>({...object(properties),nullable:true});
+const overview=response({asOf:timestamp,brokers:tile({active:whole,suspended:whole,revoked:whole}),pendingRegistrations:count,pendingListingReviews:count,
+ listingsByStatus:{type:'object',additionalProperties:{type:'integer'},nullable:true},activeDeals:tile({count:whole,targetCents:total,fundedCents:total}),
+ exposure:tile({limitCents:total,usedCents:total}),brokerContributionsCents:{...total,nullable:true},lateShipments:count});
 const querystring=object({cursor:uuid,limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'}},[]);
 const params=object({id:uuid});
 const filters=object({cursor:uuid,limit:querystring.properties.limit,q:{type:'string',minLength:2,maxLength:100},
@@ -49,6 +55,10 @@ export function registerAdminDealBrokers(app:FastifyInstance,pool:Pool,verify:Ve
  app.get<{Querystring:ListQuery}>('/api/v1/staff/deal-brokers',{schema:{security,response:directory,querystring:filters}},async(req,reply)=>{
   const a=await staffActor(req,reply),f=req.query;
   try{return (await pool.query('SELECT public.owner_deal_broker_list($1,$2,$3,$4,$5,$6,$7) result',[a.id,f.cursor??null,Number(f.limit??100),f.q??null,f.status??null,f.kycStatus??null,f.countryId??null])).rows[0].result;}catch(e){return mapError(e);}
+ });
+ app.get('/api/v1/staff/deal-brokers/overview',{schema:{security,response:overview}},async(req,reply)=>{
+  const a=await staffActor(req,reply);
+  try{return (await pool.query('SELECT public.owner_deal_broker_overview($1) result',[a.id])).rows[0].result;}catch(e){return mapError(e);}
  });
  app.get<{Params:{id:string}}>('/api/v1/staff/deal-brokers/:id',{schema:{security,response:profile,params}},async(req,reply)=>{
   const a=await staffActor(req,reply);

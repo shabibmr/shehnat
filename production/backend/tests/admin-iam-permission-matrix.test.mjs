@@ -243,6 +243,7 @@ const delegated=[
   read('/investors/hub','staff_required'),
   read('/investors/'+target,'staff_required'),
   read('/deal-brokers','staff_required'),
+  read('/deal-brokers/overview','staff_required'),
   read('/deal-brokers/'+target,'staff_required'),
   read('/deal-brokers/'+target+'/documents','staff_required'),
   read('/deal-brokers/'+target+'/bank-accounts','staff_required'),

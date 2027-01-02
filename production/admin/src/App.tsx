@@ -50,6 +50,7 @@ import { InvestorPage } from './pages/InvestorPage';
 import { InvestorRenewalsPage } from './pages/InvestorRenewalsPage';
 import { InvestorsPage } from './pages/InvestorsPage';
 import { InvestorsDashboardPage } from './pages/InvestorsDashboardPage';
+import { BrokerHubPage } from './pages/BrokerHubPage';
 import { ReportsPage } from './pages/ReportsPage';
 
 // A fresh cache for each mounted authorized session; never share prior staff data.
@@ -102,9 +103,10 @@ export function App() {
           <Route path="masters/ports" element={<PortsPage />} />
           <Route path="masters/countries" element={<CountriesPage />} />
           <Route path="masters/currencies" element={<CurrenciesPage />} />
-          {['/brokers','/opportunities','/shipments-payouts','/treasury-desk','/users-access','/documents'].map(
+          {['/opportunities','/shipments-payouts','/treasury-desk','/users-access','/documents'].map(
             (to) => <Route key={to} path={to} element={<SectionPage to={to} />} />,
           )}
+          <Route path="brokers" element={<BrokerHubPage />} />
           <Route path="investors" element={<InvestorsDashboardPage />} />
           <Route path="investors/directory" element={<InvestorsPage />} />
           <Route path="investors/renewals" element={<InvestorRenewalsPage />} />
