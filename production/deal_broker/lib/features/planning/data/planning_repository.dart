@@ -24,6 +24,11 @@ final class PlanningRepository {
     final data=await api.get('/api/v1/meta/listing-products${q.isEmpty?'':'?q=${Uri.encodeQueryComponent(q)}'}');
     return ProductPage((data['items'] as List).map((v)=>ProductOption.fromJson(Map<String,dynamic>.from(v as Map))).toList(),data['hasMore']==true);
   }
+  /// Active ports of one country from the owner's port list.
+  Future<List<PortOption>> ports(String countryId)async{
+    final data=await api.get('/api/v1/meta/listing-ports?countryId=${planId(countryId)}');
+    return (data['items'] as List).map((v)=>PortOption.fromJson(Map<String,dynamic>.from(v as Map))).toList();
+  }
   Future<PlanJson> detail(String id)async{
     final d=await api.get('/api/v1/me/listings/${planId(id)}');
     if(d['listing'] is! Map||d['listing']['id']!=id)throw StateError('Listing mismatch');

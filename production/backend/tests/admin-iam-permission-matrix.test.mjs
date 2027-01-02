@@ -54,6 +54,8 @@ const routes=[
   write('POST','/configuration/templates/reconcile','settings.manage',{requestId:target,kind:'step',code:'synthetic',name:'Synthetic',subjectType:null,expected:null,items:[{sequence:1,name:'Synthetic Step',plannedDurationDays:1,stageId:null,verificationRequired:false}],reason:'Synthetic denial'}),
   read('/master-data/products','settings.manage'),
   write('POST','/master-data/products','settings.manage',{code:'synthetic',name:'Synthetic',categoryId:target,unit:'bag',active:true,reason:'Synthetic'}),
+  read('/master-data/ports','settings.manage'),
+  write('POST','/master-data/ports','settings.manage',{code:'INSYN',name:'Synthetic',countryId:target,active:true,reason:'Synthetic'}),
   read('/master-data/units','settings.manage'),
   write('POST','/master-data/units','settings.manage',{code:'synthetic',name:'Synthetic',active:true,reason:'Synthetic'}),
   read('/master-data/product-categories','settings.manage'),

@@ -62,6 +62,7 @@ class _PlanReviewPageState extends State<PlanReviewPage> {
         Text(p['name'] as String),
         Text('Manager capital: ${p['manager_capital_pct']}% · Investor share: ${p['investor_profit_pct']}%'),
         Text('Minimum investment: USD ${usdMinorUnits(planCents(p['minimum_investment_cents']))}'),
+        if(p['loading_port_name']!=null||p['discharge_port_name']!=null)Text('Ports: ${p['loading_port_name']??'Not set'} → ${p['discharge_port_name']??'Not set'}'),
         for(final party in (d['parties'] as List).whereType<Map>())if(party['counterparty_name']!=null)Text('${party['role_code']}: ${party['counterparty_name']}'),
       ])),
       for(final sh in (d['shipments'] as List).whereType<Map>())ShehnatPanel(title:sh['name'] as String,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

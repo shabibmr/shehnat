@@ -103,6 +103,14 @@ class _EditorState extends State<_Editor>{
          items:rules.map((r)=>DropdownMenuItem(value:r['id'] as String,child:Text('${r['code']} · ${r['revision']} · ${r['status']}'))).toList(),
          onChanged:enabled?(v)=>change(()=>d['financialRuleVersionId']=v):null),
      ])),
+     ShehnatPanel(title:tr('Ports (optional)','الموانئ (اختياري)'),child:Column(children:[
+       _PortField(key:ValueKey((bloc.repo,d['originCountryId'],'loading')),repository:bloc.repo,countryId:d['originCountryId'] as String,
+         label:tr('Loading port','ميناء التحميل'),selected:d['loadingPortId'] as String?,savedName:d['loadingPortName'] as String?,
+         enabled:enabled,onChanged:(v)=>change(()=>v==null?d.remove('loadingPortId'):d['loadingPortId']=v)),
+       _PortField(key:ValueKey((bloc.repo,d['destinationCountryId'],'discharge')),repository:bloc.repo,countryId:d['destinationCountryId'] as String,
+         label:tr('Discharge port','ميناء التفريغ'),selected:d['dischargePortId'] as String?,savedName:d['dischargePortName'] as String?,
+         enabled:enabled,onChanged:(v)=>change(()=>v==null?d.remove('dischargePortId'):d['dischargePortId']=v)),
+     ])),
      if(published!=null)ShehnatPanel(title:tr('Published Step options','خيارات الخطوات المنشورة'),child:Column(children:[
        Text(tr('Select a published Step below when adding to a shipment. Owner, cost and evidence still require review.','اختر خطوة منشورة أدناه عند إضافتها إلى الشحنة. يجب مراجعة المسؤول والتكلفة والمستندات.')),
        if(published.items.isEmpty)Text(tr('No compatible published Steps on this page.','لا توجد خطوات منشورة متوافقة في هذه الصفحة.')),
@@ -182,6 +190,27 @@ class _EditorState extends State<_Editor>{
      ]),
    ]));
  }
+}
+class _PortField extends StatefulWidget{
+ const _PortField({super.key,required this.repository,required this.countryId,required this.label,required this.selected,required this.savedName,required this.enabled,required this.onChanged});
+ final PlanningRepository repository;
+ final String countryId,label;final String? selected,savedName;final bool enabled;final ValueChanged<String?> onChanged;
+ @override State<_PortField> createState()=>_PortFieldState();
+}
+class _PortFieldState extends State<_PortField>{
+ late final Future<List<PortOption>> ports=widget.repository.ports(widget.countryId);
+ String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ @override Widget build(BuildContext context)=>FutureBuilder<List<PortOption>>(future:ports,builder:(c,s){
+   final loaded=s.data??const <PortOption>[];
+   // A saved port stays listed even if it was deactivated afterwards.
+   final names={for(final p in loaded)p.id:p.label,
+     if(widget.selected!=null&&!loaded.any((p)=>p.id==widget.selected))widget.selected!:widget.savedName??widget.selected!};
+   return DropdownButtonFormField<String>(key:ValueKey((widget.selected,names.length)),initialValue:widget.selected??'',isExpanded:true,
+     decoration:InputDecoration(labelText:widget.label,helperText:s.hasError?tr('Port list unavailable.','قائمة الموانئ غير متاحة.'):null),
+     items:[DropdownMenuItem(value:'',child:Text(tr('Not set','غير محدد'))),
+       for(final e in names.entries)DropdownMenuItem(value:e.key,child:Text(e.value,overflow:TextOverflow.ellipsis))],
+     onChanged:widget.enabled?(v)=>widget.onChanged(v==null||v.isEmpty?null:v):null);
+ });
 }
 class _ProductPicker extends StatefulWidget{
  const _ProductPicker({required this.repository});

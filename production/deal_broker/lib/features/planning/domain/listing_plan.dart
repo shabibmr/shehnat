@@ -47,6 +47,12 @@ final class ProductPage {
   final bool hasMore;
 }
 
+final class PortOption {
+  PortOption.fromJson(PlanJson j) : id=planId(j['id']), name=j['name'] as String, code=j['code'] as String;
+  final String id, name, code;
+  String get label => '$name ($code)';
+}
+
 final class PlannedItem {
   const PlannedItem({required this.description, required this.quantity, required this.unit, this.productId});
   final String description, quantity, unit;
@@ -126,13 +132,15 @@ final class ListingPlan {
     required this.managerCapitalPct, required this.investorProfitPct,
     required this.minimumInvestmentCents, required this.financialRuleVersionId,
     required this.buyerName, required this.buyerCountryId,
-    required List<PlannedShipment> shipments, required List<String> documentVersionIds})
+    required List<PlannedShipment> shipments, required List<String> documentVersionIds,
+    this.loadingPortId, this.dischargePortId})
       : shipments = List.unmodifiable(shipments), documentVersionIds = List.unmodifiable(documentVersionIds);
   final int version, managerCapitalPct, investorProfitPct;
   final String name, categoryId, originCountryId, destinationCountryId,
     minimumInvestmentCents, financialRuleVersionId, buyerName, buyerCountryId;
   final List<PlannedShipment> shipments;
   final List<String> documentVersionIds;
+  final String? loadingPortId, dischargePortId;
 
   PlanTotals estimate() {
     if (shipments.isEmpty || shipments.length>20) throw const FormatException('Plan requires 1–20 shipments');
@@ -170,6 +178,8 @@ final class ListingPlan {
       'minimumInvestmentCents':planCents(minimumInvestmentCents,positive:true).toString(),
       'financialRuleVersionId':planId(financialRuleVersionId),
       'buyerName':planText(buyerName,200), 'buyerCountryId':planId(buyerCountryId),
+      if (loadingPortId != null) 'loadingPortId':planId(loadingPortId),
+      if (dischargePortId != null) 'dischargePortId':planId(dischargePortId),
       'shipments':shipments.map((s)=>s.toJson()).toList(),
       'documentVersionIds':documentVersionIds.map(planId).toList()};
   }
@@ -267,6 +277,14 @@ PlanJson hydratePlan(String id,PlanJson detail,PlanJson basics){
         if(i['product_id']!=null)'productId':planId(i['product_id'])}).toList(),
       'steps':steps});
   }
+  // A saved port is kept only while its country still matches the route.
+  for(final port in const [('loading','originCountryId','origin_country_id'),('discharge','destinationCountryId','destination_country_id')]){
+    final saved=p['${port.$1}_port_id'];
+    if(saved!=null&&'${p[port.$3]}'.toLowerCase()=='${basics[port.$2]}'.toLowerCase()){
+      result['${port.$1}PortId']=planId(saved);
+      result['${port.$1}PortName']=p['${port.$1}_port_name'];
+    }
+  }
   return {...result,'managerCapitalPct':storedPercent(p['manager_capital_pct']),'investorProfitPct':storedPercent(p['investor_profit_pct']),
     'minimumInvestmentCents':p['minimum_investment_cents'],'financialRuleVersionId':p['financial_rule_version_id'],
     'shipments':shipments,'documentVersionIds':(detail['evidence'] as List).cast<Map>().map((e)=>planId(e['document_version_id'])).toList()};
@@ -277,6 +295,7 @@ ListingPlan parseEditor(PlanJson j)=>ListingPlan(version:j['version'] as int,nam
   minimumInvestmentCents:j['minimumInvestmentCents'] as String,financialRuleVersionId:planId(j['financialRuleVersionId']),
   buyerName:j['buyerName'] as String,buyerCountryId:planId(j['buyerCountryId']),
   documentVersionIds:List<String>.from(j['documentVersionIds'] as List),
+  loadingPortId:j['loadingPortId'] as String?,dischargePortId:j['dischargePortId'] as String?,
   shipments:(j['shipments'] as List).cast<Map>().map((s)=>PlannedShipment(name:s['name'] as String,
     startDays:storedInt(s['startDays']),goodsCostCents:s['goodsCostCents'] as String,saleCents:s['saleCents'] as String,
     containerDescription:(s['containerDescription'] as String).trim().isEmpty?null:s['containerDescription'] as String,
