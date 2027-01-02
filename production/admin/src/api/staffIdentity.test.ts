@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {decodeStaffIdentity,decodeStaffDirectory} from './staffIdentity';
 const id='01900000-0000-7000-8000-000000000001';
-const identity={id,email:'staff@example.invalid',displayName:null,roles:['reviewer']};
+const identity={id,email:'staff@example.invalid',username:null,displayName:null,roles:['reviewer']};
 describe('staff identity response',()=>{
  it('preserves explicit missing name and actual roles',()=>expect(decodeStaffIdentity(identity,id)).toEqual(identity));
  it('rejects foreign identity or malformed roles',()=>{

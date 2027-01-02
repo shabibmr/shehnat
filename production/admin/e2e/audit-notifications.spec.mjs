@@ -21,7 +21,7 @@ async function install(page,{onExport,failSearch=false}={}){
   const actor=isOwner?owner:reviewer;
   const reply=(json,status=200)=>route.fulfill({json,status});
   if(p==='/api/v1/me')return reply({id:actor,accountType:'staff',partyId:null,permissions:['application.review'],canReopenRegistrations:isOwner});
-  if(p==='/api/v1/staff/identity')return reply({id:actor,email:'synthetic@example.invalid',displayName:isOwner?'Synthetic owner':'Synthetic reviewer',roles:[isOwner?'owner':'reviewer']});
+  if(p==='/api/v1/staff/identity')return reply({id:actor,email:'synthetic@example.invalid',username:null,displayName:isOwner?'Synthetic owner':'Synthetic reviewer',roles:[isOwner?'owner':'reviewer']});
   if(p==='/api/v1/staff/overrun/capabilities')return reply({code:'forbidden'},403);
   if(p==='/api/v1/staff/audit-log'){
    if(!isOwner)return reply({code:'forbidden'},403);

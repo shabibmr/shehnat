@@ -1,5 +1,5 @@
 // Staff sign-in. Two modes:
-//  - "firebase": Google sign-in through Firebase Authentication. The backend
+//  - "firebase": Google, or a staff username and password, through Firebase Authentication. The backend
 //    verifies the Firebase ID token (issuer securetoken.google.com/<project>).
 //  - "dev": paste a bearer token by hand. Only honoured by the Vite dev server
 //    (import.meta.env.DEV), so a production build can never enable it.
@@ -9,6 +9,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef, type ReactNode } from 'react';
 import { initializeApp } from 'firebase/app';
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   getMultiFactorResolver,
   multiFactor,
@@ -18,14 +19,18 @@ import {
   type TotpSecret,
   getAuth,
   onAuthStateChanged,
+  reauthenticateWithCredential,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut as fbSignOut,
+  updatePassword,
   type Auth,
 } from 'firebase/auth';
 import { ApiError, setTokenProvider, setUnauthorizedHandler, invalidateApiSession } from '../api/client';
 import { api, type Me } from '../api/endpoints';
 import { clearAllDrafts } from '../lib/draft';
 import { bindDraftOwner } from '../lib/draftStorage';
+import { passwordSignInError, staffAddress } from './passwords';
 import { createTokenReader } from './sessionToken';
 
 export const authMode: 'firebase' | 'dev' =
@@ -65,12 +70,15 @@ setTokenProvider(currentToken);
 
 type AuthState =
   | { status: 'loading' }
-  | { status: 'signedOut'; error?: string; mfaRequired?: boolean }
+  | { status: 'signedOut'; error?: string; notice?: string; mfaRequired?: boolean }
   | { status: 'signedIn'; me: Me };
 
 interface AuthApi {
   state: AuthState;
   signIn: () => Promise<void>;
+  signInWithPassword: (username: string, password: string) => Promise<void>;
+  hasAuthenticator: () => boolean;
+  changePassword: (current: string, next: string, code: string) => Promise<void>;
   signInWithToken: (token: string) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -253,6 +261,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 : (e as Error).message;
           setState({ status: 'signedOut', error: msg });
         }
+      },
+      signInWithPassword: async (username, password) => {
+        try {
+          await signInWithEmailAndPassword(firebaseAuth(), staffAddress(username), password);
+          setState({ status: 'loading' });
+          await refresh();
+        } catch (e) {
+          if ((e as { code?: string }).code === 'auth/multi-factor-auth-required') {
+            setResolver(getMultiFactorResolver(firebaseAuth(), e as MultiFactorError));
+            setState({ status: 'signedOut' });
+            return;
+          }
+          setState({ status: 'signedOut', error: passwordSignInError(e) });
+        }
+      },
+      hasAuthenticator: () => Boolean(auth?.currentUser && multiFactor(auth.currentUser).enrolledFactors.length),
+      changePassword: async (current, next, code) => {
+        const user = await currentFirebaseUser();
+        if (!user?.email) throw new Error('Session changed');
+        try {
+          await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+        } catch (e) {
+          if ((e as { code?: string }).code !== 'auth/multi-factor-auth-required') throw e;
+          const second = getMultiFactorResolver(firebaseAuth(), e as MultiFactorError);
+          const factor = second.hints.find((h) => h.factorId === 'totp');
+          if (!factor) throw e;
+          await second.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(factor.uid, code));
+        }
+        await updatePassword(user, next);
+        endApiSession();
+        await fbSignOut(firebaseAuth());
+        setState({ status: 'signedOut', notice: 'Password changed. Sign in with the new password.' });
       },
       signInWithToken: async (token: string) => {
         if (authMode !== 'dev') throw new Error('Token sign-in is disabled.');
