@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { auditReport, bankAccountsReport, dealBrokersReport, investorProfileReport, investorTransactionsReport, listingReport, listingsReport, masterDataReport, reviewQueueReport, staffReport, treasuryQueuesReport } from './reports';
+import { auditReport, bankAccountsReport, brokerHubReport, dealBrokersReport, investorProfileReport, investorTransactionsReport, listingReport, listingsReport, masterDataReport, reviewQueueReport, staffReport, treasuryQueuesReport } from './reports';
 import { cellText, type Report } from './exportReport';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -102,4 +102,12 @@ it('exports only Deal Broker requests from the broker approvals page', async () 
   expect((await reviewQueueReport('', 'all', id(1), 'broker')).title).toBe('Pending broker approvals');
   expect((await reviewQueueReport('', 'all', id(1))).title).toBe('Review queue');
   expect(calls.map((c) => c.includes('scope=broker'))).toEqual([true, false]);
+});
+
+it('exports the Broker Hub tiles and never turns an unknown number into zero', async () => {
+  serve(() => ({ asOf: at, brokers: { active: 2, suspended: 1, revoked: 0 }, pendingRegistrations: 3, pendingListingReviews: 0, listingsByStatus: { live: 4 },
+    activeDeals: null, exposure: { limitCents: '500000', usedCents: '100' }, brokerContributionsCents: null, lateShipments: 1 }));
+  const r = await brokerHubReport();
+  expect(table(r, 'Funding and live deals').map((x) => x[1])).toEqual(['Unavailable', 'Unavailable', 'Unavailable', 'Unavailable']);
+  expect(table(r, 'Deal Brokers by role status').map((x) => x[1])).toEqual(['2', '1', '0', 'USD 5,000.00', 'USD 1.00']);
 });

@@ -79,7 +79,22 @@ test('restricted deal flow: approval, escrow, shipment, receipt and payout',{ski
   const get=(who,path,status)=>http(who,'GET',path,undefined,status);
   for(const key of gates.slice(0,4))await gate(key,true);
 
-  let deal;
+  // Every Broker Hub number must equal what the list behind its tile shows.
+  const rows=async path=>{const all=[];let cursor=null;do{const page=await get(boss,path+(path.includes('?')?'&':'?')+'limit=100'+(cursor?'&cursor='+cursor:''));all.push(...page.items);cursor=page.nextCursor;}while(cursor);return all;};
+  const hub=async()=>{
+   const h=await get(boss,'/staff/deal-brokers/overview');
+   const listings=await rows('/staff/opportunities'),deals=await rows('/staff/active-deals'),late=await rows('/staff/shipments?lateOnly=true'),brokers=await rows('/staff/deal-brokers');
+   const sum=(items,key)=>items.reduce((a,x)=>a+BigInt(x[key]),0n).toString(),per=(items,key)=>items.reduce((a,x)=>({...a,[x[key]]:(a[x[key]]??0)+1}),{});
+   assert.deepEqual(h.listingsByStatus,per(listings,'status'));
+   assert.deepEqual(h.activeDeals,{count:deals.length,targetCents:sum(deals,'targetCents'),fundedCents:sum(deals,'fundedCents')});
+   assert.equal(h.brokerContributionsCents,sum(deals.filter(x=>x.status==='live'),'brokerCents'));
+   assert.equal(h.lateShipments,late.length);
+   assert.deepEqual(h.brokers,{active:0,suspended:0,revoked:0,...per(brokers,'role_status')});
+   const active=brokers.filter(x=>x.role_status==='active');
+   assert.deepEqual(h.exposure,{limitCents:sum(active.map(x=>({v:x.exposure_limit_cents??'0'})),'v'),usedCents:sum(active,'exposure_used_cents')});
+   return h;
+  };
+  let deal,start;
   await t.test('a short wallet returns the posting and opens no escrow',async()=>{
    const p=await posting();
    await credit(broker.party,20000);
@@ -94,8 +109,10 @@ test('restricted deal flow: approval, escrow, shipment, receipt and payout',{ski
   });
 
   await t.test('approval opens the escrow and credits the Broker contribution',async()=>{
+   start=await hub();
    deal=await posting();
    await credit(broker.party,15001);
+   assert.equal((await hub()).pendingListingReviews,start.pendingListingReviews+1);
    // Operations and finance read a posting still in review, without the reviewer's own flags.
    assert.equal((await get(ops,'/staff/listings/'+deal.listing)).shareholder,undefined);
    const r=await http(boss,'POST',`/staff/listing-reviews/${deal.request}/decision`,{version:1,action:'approve',reason:'Synthetic'});
@@ -108,6 +125,12 @@ test('restricted deal flow: approval, escrow, shipment, receipt and payout',{ski
    assert.deepEqual(s.items.map(x=>[x.kind,x.amountCents,x.balanceCents,x.otherSide]),[['listing_manager_funding','20001','20001',`${tag} broker`]]);
    assert.deepEqual((await get(ops,`/staff/active-deals?broker=${tag}`)).items.map(x=>x.id),[deal.listing]);
    assert.deepEqual((await get(ops,`/staff/shipments?broker=${tag}`)).items,[]);
+   const h=await hub();
+   assert.equal(h.pendingListingReviews,start.pendingListingReviews);
+   assert.equal(h.activeDeals.count,start.activeDeals.count+1);
+   assert.equal(BigInt(h.brokerContributionsCents)-BigInt(start.brokerContributionsCents),20001n);
+   await get(ops,'/staff/deal-brokers/overview',403);
+   await get(reviewer,'/staff/deal-brokers/overview',403);
   });
 
   await t.test('the last dollar turns the opportunity into a shipment',async()=>{
@@ -122,6 +145,13 @@ test('restricted deal flow: approval, escrow, shipment, receipt and payout',{ski
    await get(reviewer,`/shipments/${deal.shipment}/execution`,403);
    const s=(await get(finance,`/staff/shipments?broker=${tag}&status=live`)).items;
    assert.deepEqual(s.map(x=>[x.listingId,x.opened,x.stageNo]),[[deal.listing,true,0]]);
+   const h=await hub();
+   assert.equal(BigInt(h.activeDeals.fundedCents)-BigInt(start.activeDeals.fundedCents),100001n);
+   // Backdate this deal's funding so it is past its cycle, count it as late, then put the dates back.
+   const dates=(await owner.query('SELECT id,created_at::text at FROM contributions WHERE listing_id=$1',[deal.listing])).rows;
+   const backdate=async at=>{const c=await owner.connect();try{await c.query('BEGIN');await c.query("SET LOCAL session_replication_role='replica'");for(const d of dates)await c.query('UPDATE contributions SET created_at=$2 WHERE id=$1',[d.id,at??d.at]);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};
+   await backdate('2000-01-01T00:00:00Z');
+   try{assert.equal((await hub()).lateShipments,h.lateShipments+1);}finally{await backdate();}
    // Opening it by hand a second time changes nothing.
    await assert.rejects(fn('shipment_execute',ops.id,deal.shipment,null,0,'activate','[]'));
   });
@@ -222,6 +252,15 @@ test('restricted deal flow: approval, escrow, shipment, receipt and payout',{ski
    const cut=await get(finance,`/staff/deals/${deal.listing}/escrow?limit=2`);assert.equal(cut.hasMore,true);
    assert.deepEqual((await get(finance,`/staff/deals/${deal.listing}/escrow?limit=5&cursor=${cut.nextCursor}`)).items,all.slice(2));
    assert.deepEqual((await get(ops,`/staff/shipments?broker=${tag}&status=completed`)).items.map(x=>x.listingId),[deal.listing]);
+   const h=await hub();
+   assert.deepEqual([h.activeDeals,h.brokerContributionsCents],[start.activeDeals,start.brokerContributionsCents]);
+   assert.equal(h.listingsByStatus.completed,(start.listingsByStatus.completed??0)+1);
+   // A tile that cannot be computed reaches the screen as null, never as zero.
+   await owner.query('ALTER FUNCTION public.deal_funding(uuid) RENAME TO deal_funding_gone');
+   try{
+    const broken=await get(boss,'/staff/deal-brokers/overview');
+    assert.deepEqual([broken.activeDeals,broken.brokerContributionsCents,broken.brokers],[null,null,h.brokers]);
+   }finally{await owner.query('ALTER FUNCTION public.deal_funding_gone(uuid) RENAME TO deal_funding');}
   });
  }finally{
   for(const row of before)await gate(row.key,row.value);
