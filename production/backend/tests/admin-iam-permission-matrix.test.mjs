@@ -228,6 +228,7 @@ const delegated=[
   write('POST','/shipment-incidents/'+target+'/resale-preflight','sql',{version:1,buyerName:'Synthetic',buyerCountryId:target,amountCents:'100',documentVersionId:target}),
   write('POST','/financial-command-outcomes','staff_required',{family:'sales',key:'synthetic',kind:'receipt_decision',targetId:target,payload:{...versioned,action:'confirm'}}),
   read('/overrun/capabilities','staff_required'),
+  write('POST','/exports','staff_required',{report:'investors',format:'pdf',rows:1}),
   read('/overrun/discovery','staff_required'),
   write('POST','/expenses/'+target+'/overrun-requests','sql',{expenseVersion:1,reason,documentVersionId:target,quoteDigest:'a'.repeat(64)}),
   write('POST','/overrun-requests/'+target+'/decision','sql',{...versioned,action:'reject'}),

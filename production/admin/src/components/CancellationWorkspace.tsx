@@ -8,6 +8,8 @@ import {observedCancellation,validateCancellationEvidence,type CancellationInten
 import {TreasurySettlementDiagnostics} from './TreasurySettlementDiagnostics';
 import {usd,dateTime,humanize} from '../lib/format';
 import {Card,Empty,ErrorNote,Loading,Status} from './ui';
+import { ExportButtons } from './ExportButtons';
+import { cancellationReport } from '../lib/reports';
 function recover(owner:string,key:string,listingId:string):{intent:Intent|null;invalid:boolean}{
  try{if(!isDraftOwner(sessionStorage,owner))return {intent:null,invalid:true};const raw=sessionStorage.getItem(key);if(raw===null)return {intent:null,invalid:false};const x=JSON.parse(raw) as Intent;
  if(!x||x.listingId!==listingId||!['propose','approve','reject','execute'].includes(x.action)||!Number.isSafeInteger(x.listingVersion)||x.listingVersion<1||typeof x.reason!=='string'||!x.reason.trim()||x.reason.length>1000||x.action!=='propose'&&(!x.requestId||!Number.isSafeInteger(x.requestVersion)))return {intent:null,invalid:true};return {intent:x,invalid:false};
@@ -45,6 +47,7 @@ export function CancellationReviewPanel({listingId}:{listingId:string}){
   }catch(e){setError(e);}finally{lock.current=false;setBusy(false);await refresh();}
  }
  return <Card title="Cancellation and original-source refunds">
+ <ExportButtons report="cancellation-refunds" name="Cancellation and refunds" entityId={listingId} build={() => cancellationReport(listingId)} />
  <p>Server evidence and independent owner controls. No refund destination can be edited. All actual actions remain subject to the existing cancellation preflight, restrictions, exact ledger checks and execution gates.</p>
  {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<>
  <p>Listing {d!.listingStatus} · version {d!.listingVersion} · refund gate {d!.executionEnabled?'Enabled':'Closed'} · As of {dateTime(d!.asOf)}</p>

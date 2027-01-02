@@ -4,6 +4,8 @@ import { api, type Product } from '../api/endpoints';
 import { useMe } from '../auth/auth';
 import { Card, Empty, ErrorNote, Loading, Page } from '../components/ui';
 import { emptyProduct, productFields, productProblem, validReason, type ProductDraft } from '../lib/masterPolicy';
+import { ExportButtons } from '../components/ExportButtons';
+import { productsReport } from '../lib/reports';
 
 const draftOf = (p: Product): ProductDraft => ({
   code: p.code,
@@ -107,6 +109,7 @@ function Products() {
           </label>
           <button type="submit" className="btn btn-secondary btn-sm">Search</button>
         </form>
+        <ExportButtons report="products" name="Products" build={() => productsReport(filter.q, filter.categoryId)} />
         {categories.error && <ErrorNote error={categories.error} />}
         {list.isPending ? (
           <Loading />

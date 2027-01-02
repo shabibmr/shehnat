@@ -6,6 +6,8 @@ import { InvestorMoneyPage, Table } from '../components/InvestorMoney';
 import { Card, ErrorNote, Loading } from '../components/ui';
 import { usd } from '../lib/format';
 import '../styles/review-queue.css';
+import { ExportButtons } from '../components/ExportButtons';
+import { investorStatementReport } from '../lib/reports';
 
 const day = /^\d{4}-\d{2}-\d{2}$/;
 /** This calendar month so far, in UTC like every date on these pages. */
@@ -61,6 +63,7 @@ function Reports({ id }: { id: string }) {
         <label className="field"><span className="label">From (UTC)</span><input type="date" value={from} onChange={(e) => set('from', e.target.value)} /></label>
         <label className="field"><span className="label">To (UTC)</span><input type="date" value={to} onChange={(e) => set('to', e.target.value)} /></label>
       </section>
+      <ExportButtons report="investor-statement" name="Investor statement" entityId={id} disabled={reversed} build={() => investorStatementReport(id, from, to)} />
       {reversed ? <p role="alert" className="error-text">The From date is after the To date.</p> : q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <StatementView id={id} data={q.data} />}
     </>
   );

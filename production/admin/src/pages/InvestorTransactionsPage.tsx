@@ -7,13 +7,9 @@ import { InvestorMoneyPage, Rows, Table } from '../components/InvestorMoney';
 import { Card, ErrorNote, Loading, Status } from '../components/ui';
 import { dateTime, humanize, usd } from '../lib/format';
 import '../styles/review-queue.css';
+import { ExportButtons } from '../components/ExportButtons';
+import { investorTransactionsReport, kindName } from '../lib/reports';
 
-const kinds: Record<string, string> = {
-  wallet_topup: 'Bank top-up', wallet_topup_reversal: 'Top-up reversed', withdrawal_hold: 'Withdrawal requested', withdrawal_release: 'Withdrawal returned to Wallet',
-  listing_investor_funding: 'Investment', listing_manager_funding: 'Deal Broker capital', listing_contribution_refund: 'Investment refunded',
-  settlement_v11_distribution: 'Deal payout', settlement_late_recovery: 'Later recovery paid out',
-};
-const kindName = (kind: string) => kinds[kind] ?? humanize(kind);
 const signed = (cents: string) => (cents.startsWith('-') ? usd(cents) : `+${usd(cents)}`);
 
 export function WalletChecks({ wallet }: { wallet: InvestorWallet }) {
@@ -90,6 +86,7 @@ function Movements({ id, filters }: { id: string; filters: string }) {
         </label>
         {listing && <button type="button" className="btn btn-secondary" onClick={() => apply('listing', '')}>Show all deals</button>}
       </section>
+      <ExportButtons report="investor-transactions" name="Transactions" entityId={id} disabled={reversed} build={() => investorTransactionsReport(id, filters)} />
       <Card title={listing ? 'Wallet transactions for one deal' : 'Wallet transactions'}>
         {reversed ? <p role="alert" className="error-text">The From date is after the To date.</p> : q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : (
           <>

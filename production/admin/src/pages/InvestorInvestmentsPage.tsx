@@ -5,6 +5,8 @@ import { useMe } from '../auth/auth';
 import { InvestorMoneyPage, Rows, Table } from '../components/InvestorMoney';
 import { Card, Empty, ErrorNote, Loading, Status } from '../components/ui';
 import { dateTime, usd } from '../lib/format';
+import { ExportButtons } from '../components/ExportButtons';
+import { investorInvestmentsReport } from '../lib/reports';
 
 type Holding = InvestorInvestments['items'][number];
 
@@ -60,7 +62,12 @@ export function InvestmentsView({ id, data }: { id: string; data: InvestorInvest
 function Investments({ id }: { id: string }) {
   const me = useMe();
   const q = useQuery({ queryKey: ['investor-investments', me.id, id], queryFn: () => investorInvestments(id), retry: false });
-  return q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <InvestmentsView id={id} data={q.data} />;
+  return q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : (
+    <>
+      <ExportButtons report="investor-investments" name="Investments" entityId={id} build={() => investorInvestmentsReport(id)} />
+      <InvestmentsView id={id} data={q.data} />
+    </>
+  );
 }
 
 export const InvestorInvestmentsPage = () => <InvestorMoneyPage title="Investments">{(id) => <Investments id={id} />}</InvestorMoneyPage>;

@@ -3,11 +3,13 @@ import { Link } from 'react-router';
 import { api } from '../api/endpoints';
 import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { usd } from '../lib/format';
+import { ExportButtons } from '../components/ExportButtons';
+import { listingsReport } from '../lib/reports';
 
 export function ListingsPage() {
   const q = useQuery({ queryKey: ['staff-listings'], queryFn: api.staffListings });
   return (
-    <Page title="Listings in review">
+    <Page title="Listings in review" actions={<ExportButtons report="listings-in-review" name="Listings in review" build={() => listingsReport()} />}>
       {q.isPending ? (
         <Loading />
       ) : q.error ? (

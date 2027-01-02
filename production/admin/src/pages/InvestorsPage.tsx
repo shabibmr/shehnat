@@ -6,6 +6,8 @@ import { useMe } from '../auth/auth';
 import { Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { humanize } from '../lib/format';
 import '../styles/review-queue.css';
+import { ExportButtons } from '../components/ExportButtons';
+import { investorsReport } from '../lib/reports';
 
 const labels = { status: 'Account status', kyc: 'KYC status', expiry: 'ID expiry' };
 const optionLabel = (value: string) => (value === 'expiring' ? 'Expires within 30 days' : humanize(value));
@@ -68,6 +70,7 @@ function Directory({ filters }: { filters: string }) {
         ))}
         <button type="button" className="btn btn-secondary" disabled={!filters} onClick={() => setParams({})}>Clear filters</button>
       </form>
+      <ExportButtons report="investors" name="Investor directory" build={() => investorsReport(filters)} />
       {q.isPending ? (
         <Loading />
       ) : q.error ? (
