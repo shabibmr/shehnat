@@ -9,7 +9,7 @@ const errors=Object.fromEntries([400,401,403,409,429,500,503].map(status=>[statu
 const response={200:object({items:{type:'array',items:object({id:uuid,subject_type:string,status:string,current_step_id:uuid,assigned_to:nullableString,version:{type:'integer'},requested_at:string,step_name:string,applicant_name:nullableString})},hasMore:{type:'boolean'},nextCursor:{...object({requestedAt:string,id:uuid}),nullable:true}}),...errors};
 const types=['identity_kyc','investor_registration','manager_registration','kyc_renewal','listing_review','treasury_funding'];
 const assignments=['all','mine','unassigned','other'];
-// scope=broker limits the queue to Deal Broker work (migration 237).
+// scope=broker limits the queue to Deal Broker work (migration 245).
 const brokerTypes=['identity_kyc','manager_registration','kyc_renewal','listing_review'];
 const querystring=object({scope:{type:'string',enum:['broker']},type:{type:'string',enum:types},assignment:{type:'string',enum:assignments},afterAt:{type:'string',format:'date-time',maxLength:40},afterId:uuid,limit:{type:'string',pattern:'^(?:[1-9]|[1-9][0-9]|100)$'}},[]);
 interface Query{scope?:string;type?:string;assignment?:string;afterAt?:string;afterId?:string;limit?:string}

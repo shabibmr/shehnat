@@ -18,6 +18,12 @@ final class PlanningRepository {
     return data;
   }
   bool get isCurrent=>api.session.isCurrent;
+  /// Active products from the owner's product master. Picking one is optional.
+  Future<ProductPage> products(String search)async{
+    final q=search.trim();
+    final data=await api.get('/api/v1/meta/listing-products${q.isEmpty?'':'?q=${Uri.encodeQueryComponent(q)}'}');
+    return ProductPage((data['items'] as List).map((v)=>ProductOption.fromJson(Map<String,dynamic>.from(v as Map))).toList(),data['hasMore']==true);
+  }
   Future<PlanJson> detail(String id)async{
     final d=await api.get('/api/v1/me/listings/${planId(id)}');
     if(d['listing'] is! Map||d['listing']['id']!=id)throw StateError('Listing mismatch');

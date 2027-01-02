@@ -3278,6 +3278,7 @@ export interface paths {
                             goodsCostCents: string;
                             items: {
                                 description: string;
+                                productId?: string;
                                 quantity: string;
                                 unit: string;
                             }[];
@@ -5918,6 +5919,41 @@ export interface paths {
             parameters: {
                 query?: {
                     templateOffset?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meta/listing-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
                 };
                 header?: never;
                 path?: never;
@@ -20455,6 +20491,8 @@ export interface paths {
                                 items: ({
                                     description: string;
                                     id: string;
+                                    product_id: string | null;
+                                    product_name: string | null;
                                     quantity: string;
                                     unit: string;
                                 } & {
