@@ -117,7 +117,7 @@ Verify: `npm test`, `npm run typecheck`, `npm run gen:api:check`, then in a brow
 
 ## Phase 2 — Custom roles (owner)
 
-### 1. Database — `244_staff_custom_roles.sql`
+### 1. Database — `245_staff_custom_roles.sql`
 
 - Add `shipment.operate` and give it to Operations and Owner.
 - Let custom roles pass the checks that name a role. Built-in roles keep their exact current path:
@@ -155,7 +155,7 @@ Verify: in a browser, a "Junior Reviewer" role sees only its own screens, and re
 
 ## Phase 3 — Staff managers
 
-Migration `245_staff_managers.sql`. The database enforces these rules; the screens only reflect them.
+Migration `246_staff_managers.sql`. The database enforces these rules; the screens only reflect them.
 
 1. Manage only staff whose access is no wider than your own.
 2. Grant, create or edit only roles whose ticks you hold, both before and after the edit.
