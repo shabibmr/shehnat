@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import '../../../core/ui/broker_ledger.dart';
 import '../domain/listings.dart';
 import '../data/listings_repository.dart';
 import 'bloc/editor/editor_bloc.dart';
@@ -135,8 +136,16 @@ class _DetailBodyState extends State<_DetailBody>{
               if(e.value!=null)ShehnatMoneyRow(label:e.key,amount:formatListingCents(e.value),currency:'USD',asOf:'Saved revision',source:'Server'),
             for(final party in d.parties.where((v)=>v['counterparty_name']!=null))Text('${party['role_code']}: ${party['counterparty_name']}'),
           ])),
-          ShehnatPanel(title:tr('Shipments','الشحنات'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            for(final sh in d.shipments)Text(sh['name'] as String),
+          ShehnatPanel(title:tr('Shipments','الشحنات'),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            for(final entry in d.shipments.asMap().entries)...[
+              BrokerContainerDoorCard(
+                eyebrow:'${d.listing.reference} · #${entry.key+1}',
+                title:entry.value['name'] as String,
+                doorIndex:entry.key,
+                body:BrokerStatusPill(status:d.listing.status),
+              ),
+              if(entry.key<d.shipments.length-1)const SizedBox(height:12),
+            ],
             if(d.shipments.isEmpty)Text(tr('No saved shipments','لا توجد شحنات محفوظة')),
           ])),
           ShehnatButton(label:tr('Refresh','تحديث'),variant:ShehnatButtonVariant.secondary,onPressed:busy?null:reload),

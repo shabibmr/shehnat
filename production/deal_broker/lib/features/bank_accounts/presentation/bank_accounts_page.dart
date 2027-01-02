@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import '../../../core/ui/broker_ledger.dart';
 import '../data/bank_account_repository.dart';
 import 'bank_accounts_cubit.dart';
 
@@ -62,20 +63,55 @@ class BankAccountsPage extends StatelessWidget {
               ShehnatCallout(message: _t(context, 'Bank accounts are unavailable.', 'الحسابات المصرفية غير متاحة.')),
             if (snapshot != null) ...[
               if (snapshot.accounts.isEmpty) Text(_t(context, 'No bank accounts added yet.', 'لم تتم إضافة حسابات مصرفية.')),
-              for (final account in snapshot.accounts)
-                ListTile(
-                  title: Text(account.bankName),
-                  subtitle: Text([
-                    if (account.lastFour != null) '•••• ${account.lastFour}',
-                    _status(context, account.status),
-                    if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
-                  ].join(' · ')),
-                  trailing: IconButton(
-                    tooltip: _t(context, 'Remove ${account.bankName}', 'حذف ${account.bankName}'),
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
+              for (final account in snapshot.accounts) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: ShehnatTokens.of(context).surface,
+                    border: Border.all(color: BrokerLedgerColors.line),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(account.bankName, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                                BrokerStatusPill(
+                                  status: account.status == 'verified' ? 'settled' : account.status,
+                                  label: _status(context, account.status),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                if (account.lastFour != null) '•••• ${account.lastFour}',
+                                _status(context, account.status),
+                                if (account.status == 'rejected' || account.status == 'returned') ?account.decisionReason,
+                              ].join(' · '),
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ShehnatTokens.of(context).inkMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: _t(context, 'Remove ${account.bankName}', 'حذف ${account.bankName}'),
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: state.busy ? null : () => _confirmRemove(context, cubit, account),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 10),
+              ],
               if (snapshot.nextCursor != null)
                 TextButton(onPressed: state.busy ? null : cubit.more, child: Text(_t(context, 'Load more accounts', 'تحميل المزيد'))),
               _AddAccountForm(countries: snapshot.countries, busy: state.busy),

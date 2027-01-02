@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import '../../../core/ui/broker_ledger.dart';
 import '../../funding/domain/funding.dart';
 import '../data/wallet_repository.dart';
 import 'wallet_cubit.dart';
@@ -150,8 +151,26 @@ class _WalletBodyState extends State<_WalletBody> {
           ],
           if (snapshot != null) ...[
             if (snapshot.balance case final balance?) ...[
-              Text('${_t(context, 'Available', 'المتاح')}: ${_usd(balance.available)}', style: Theme.of(context).textTheme.titleLarge),
-              Text('${_t(context, 'Held for withdrawals', 'محجوز للسحب')}: ${_usd(balance.held)}'),
+              BrokerHeroCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${_t(context, 'Available', 'المتاح')}: ${_usd(balance.available)}',
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      )),
+                    const SizedBox(height: 6),
+                    Text('${_t(context, 'Held for withdrawals', 'محجوز للسحب')}: ${_usd(balance.held)}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: BrokerLedgerColors.goldOnBrand,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      )),
+                  ],
+                ),
+              ),
+              const SizedBox(height: ShehnatSpace.space2),
               if (balance.restricted)
                 ShehnatCallout(message: _t(context, 'Your account has a withdrawal restriction.', 'يوجد قيد على السحب من حسابك.')),
             ] else
