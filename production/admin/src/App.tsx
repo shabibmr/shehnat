@@ -22,6 +22,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import {ManualTopupsPage} from './pages/ManualTopupsPage';
 import {BankAccountsPage} from './pages/BankAccountsPage';
 import {StaffDirectoryPage} from './pages/StaffDirectoryPage';
+import { StaffCreatePage } from './pages/StaffCreatePage';
+import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import {BrokersPage} from './pages/BrokersPage';
 import {BrokerProfilePage} from './pages/BrokerProfilePage';
 import {AuditLogPage} from './pages/AuditLogPage';
@@ -119,6 +121,8 @@ export function App() {
           <Route path="bank-accounts" element={<BankAccountsPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="staff-directory" element={<StaffDirectoryPage />} />
+          <Route path="create-staff" element={<StaffCreatePage />} />
+          <Route path="change-password" element={<ChangePasswordPage />} />
           <Route path="deal-brokers" element={<BrokersPage />} />
           <Route path="deal-brokers/:partyId/:tab?" element={<BrokerProfilePage />} />
           <Route path="audit-log" element={<AuditLogPage />} />

@@ -6,7 +6,7 @@ const config={databaseUrl:'',issuer:'https://id.example.invalid/',audience:'test
 const url='/api/v1/staff/approvals/'+id+'/reviewers';
 test('reviewer picker binds actor and request, denies customer and suspended accounts',async()=>{
  let actor={id,account_type:'staff',permissions:['application.review']};let calls=0;let deny=false;
- const pool={query:async(sql,args)=>{if(sql.includes('staff_eligible_reviewers')){calls++;assert.deepEqual(args,[id,id]);if(deny)throw Object.assign(new Error('denied'),{code:'42501'});return {rows:[{result:{items:[{id,email:'reviewer@example.invalid'}],hasMore:false}}]}}return {rowCount:actor?1:0,rows:actor?[actor]:[]}}};
+ const pool={query:async(sql,args)=>{if(sql.includes('staff_eligible_reviewers')){calls++;assert.deepEqual(args,[id,id]);if(deny)throw Object.assign(new Error('denied'),{code:'42501'});return {rows:[{result:{items:[{id,email:'reviewer@example.invalid',username:null}],hasMore:false}}]}}return {rowCount:actor?1:0,rows:actor?[actor]:[]}}};
  const app=await buildApp(config,pool,async()=>({issuer:config.issuer,subject:'staff',emailVerified:true}));
  const inject=()=>app.inject({url,headers:{authorization:'Bearer test'}});
  try{assert.equal((await app.inject(url)).statusCode,401);let r=await inject();assert.equal(r.statusCode,200);assert.equal(r.headers['cache-control'],'no-store');assert.equal(r.json().items[0].id,id);
@@ -15,8 +15,8 @@ test('reviewer picker binds actor and request, denies customer and suspended acc
 
 test('staff IAM rejects foreign identity and inconsistent directory projections',async()=>{
  const target='01900000-0000-7000-8000-000000000002';
- const item={id:target,email:'synthetic@example.invalid',display_name:null,status:'active',version:1,roles:['reviewer']};
- let result={id,email:'owner@example.invalid',displayName:null,roles:['owner']};
+ const item={id:target,email:'synthetic@example.invalid',username:null,display_name:null,status:'active',version:1,roles:['reviewer']};
+ let result={id,email:'owner@example.invalid',username:null,displayName:null,roles:['owner']};
  let count=1;
  const pool={query:async(sql,args)=>{
   if(sql.includes('FROM users u'))return {rowCount:1,rows:[{id,account_type:'staff',permissions:[]}]};
