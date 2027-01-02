@@ -42,6 +42,12 @@ class _EditorState extends State<_Editor>{
      button(tr('Keep editing','متابعة التحرير'),()=>Navigator.pop(c,false)),
      ShehnatButton(label:tr('Discard','تجاهل'),onPressed:()=>Navigator.pop(c,true))]))??false;
  }
+ Future<void> pickProduct(PlanningRepository repo,PlanJson row)async{
+   final picked=await showDialog<ProductOption>(context:context,builder:(_)=>_ProductPicker(repository:repo));
+   if(picked==null||!mounted)return;
+   // New generation so the description and unit fields rebuild with the picked text.
+   change((){row['productId']=picked.id;row['description']=picked.label;row['unit']=picked.unit;formGeneration++;});
+ }
  Future<void> upload()async{
    if(picking)return;final bloc=context.read<PlanningBloc>();
    if(!widget.editable||!bloc.repo.allowWrites||!bloc.repo.allowUpload||!bloc.repo.isCurrent)return;
@@ -114,6 +120,11 @@ class _EditorState extends State<_Editor>{
          field(entry.value,'saleCents',tr('Expected sales (USD cents)','المبيعات المتوقعة بالسنت'),enabled),
          field(entry.value,'containerDescription',tr('Container description (optional)','وصف الحاوية (اختياري)'),enabled),
          for(final it in rows(entry.value,'items'))ShehnatPanel(key:ObjectKey(it),title:tr('Product item','بند المنتج'),child:Column(children:[
+           if(it['productId']!=null)Text(tr('Linked to the product list','مرتبط بقائمة المنتجات')),
+           Wrap(children:[
+             button(tr('Pick from product list','اختر من قائمة المنتجات'),enabled?()=>pickProduct(bloc.repo,it):null),
+             if(it['productId']!=null)button(tr('Unlink product','إلغاء ربط المنتج'),enabled?()=>change(()=>it.remove('productId')):null),
+           ]),
            field(it,'description',tr('Description','الوصف'),enabled),field(it,'quantity',tr('Quantity','الكمية'),enabled),field(it,'unit',tr('Unit','الوحدة'),enabled),
            button(tr('Remove item','حذف البند'),enabled?()=>change(()=>rows(entry.value,'items').remove(it)):null),
          ])),
@@ -171,6 +182,33 @@ class _EditorState extends State<_Editor>{
      ]),
    ]));
  }
+}
+class _ProductPicker extends StatefulWidget{
+ const _ProductPicker({required this.repository});
+ final PlanningRepository repository;
+ @override State<_ProductPicker> createState()=>_ProductPickerState();
+}
+class _ProductPickerState extends State<_ProductPicker>{
+ final search=TextEditingController();
+ late Future<ProductPage> page=widget.repository.products('');
+ String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
+ void run()=>setState((){page=widget.repository.products(search.text);});
+ @override void dispose(){search.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>AlertDialog(title:Text(tr('Product list','قائمة المنتجات')),
+   content:SizedBox(width:420,height:420,child:Column(children:[
+     ShehnatTextField(label:tr('Search name, code or HS code','ابحث بالاسم أو الرمز أو رمز النظام المنسق'),controller:search,onChanged:(_)=>run()),
+     Expanded(child:FutureBuilder<ProductPage>(future:page,builder:(c,s){
+       if(s.connectionState!=ConnectionState.done)return const Center(child:CircularProgressIndicator());
+       final result=s.data;
+       if(result==null)return Center(child:Text(tr('Product list unavailable. Type the item instead.','قائمة المنتجات غير متاحة. اكتب البند بدلاً من ذلك.')));
+       if(result.items.isEmpty)return Center(child:Text(tr('No matching product. Type the item instead.','لا يوجد منتج مطابق. اكتب البند بدلاً من ذلك.')));
+       return ListView(children:[
+         for(final p in result.items)Material(type:MaterialType.transparency,child:ListTile(title:Text(p.label),subtitle:Text(p.unit),onTap:()=>Navigator.pop(context,p))),
+         if(result.hasMore)Text(tr('More products exist. Search to narrow the list.','توجد منتجات أخرى. ابحث لتضييق القائمة.')),
+       ]);
+     })),
+   ])),
+   actions:[ShehnatButton(label:tr('Cancel','إلغاء'),variant:ShehnatButtonVariant.secondary,onPressed:()=>Navigator.pop(context))]);
 }
 class _PlanField extends StatefulWidget{
  const _PlanField({super.key,required this.initial,required this.label,required this.enabled,required this.onChanged});

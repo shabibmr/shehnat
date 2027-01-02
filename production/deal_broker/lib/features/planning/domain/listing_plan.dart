@@ -33,15 +33,31 @@ String usdMinorUnits(BigInt value) {
   return '${value.isNegative ? '-' : ''}${magnitude ~/ BigInt.from(100)}.${(magnitude % BigInt.from(100)).toString().padLeft(2,'0')}';
 }
 
+final class ProductOption {
+  ProductOption.fromJson(PlanJson j) : id=planId(j['id']), name=j['name'] as String,
+    grade=j['grade'] as String?, unit=j['unit'] as String;
+  final String id, name, unit;
+  final String? grade;
+  String get label => grade==null?name:'$name · $grade';
+}
+
+final class ProductPage {
+  ProductPage(List<ProductOption> items, this.hasMore) : items=List.unmodifiable(items);
+  final List<ProductOption> items;
+  final bool hasMore;
+}
+
 final class PlannedItem {
-  const PlannedItem({required this.description, required this.quantity, required this.unit});
+  const PlannedItem({required this.description, required this.quantity, required this.unit, this.productId});
   final String description, quantity, unit;
+  final String? productId;
   PlanJson toJson() {
     if (!RegExp(r'^[0-9]{1,12}(\.[0-9]{1,6})?$').hasMatch(quantity) ||
         BigInt.parse(quantity.replaceAll('.', '')) == BigInt.zero) {
       throw const FormatException('Quantity must be positive');
     }
-    return {'description': planText(description, 300), 'quantity': quantity, 'unit': planText(unit, 40)};
+    return {'description': planText(description, 300), 'quantity': quantity, 'unit': planText(unit, 40),
+      if (productId != null) 'productId': planId(productId)};
   }
 }
 
@@ -247,7 +263,8 @@ PlanJson hydratePlan(String id,PlanJson detail,PlanJson basics){
     }
     shipments.add({'name':sh['name'],'startDays':sh['planned_start_days'].toString(),'goodsCostCents':sh['expected_goods_cost_cents'],
       'saleCents':sh['expected_sale_cents'],'containerDescription':sh['container_description']??'',
-      'items':(sh['items'] as List).cast<Map>().map((i)=><String,dynamic>{'description':i['description'],'quantity':i['quantity'].toString(),'unit':i['unit']}).toList(),
+      'items':(sh['items'] as List).cast<Map>().map((i)=><String,dynamic>{'description':i['description'],'quantity':i['quantity'].toString(),'unit':i['unit'],
+        if(i['product_id']!=null)'productId':planId(i['product_id'])}).toList(),
       'steps':steps});
   }
   return {...result,'managerCapitalPct':storedPercent(p['manager_capital_pct']),'investorProfitPct':storedPercent(p['investor_profit_pct']),
@@ -263,7 +280,7 @@ ListingPlan parseEditor(PlanJson j)=>ListingPlan(version:j['version'] as int,nam
   shipments:(j['shipments'] as List).cast<Map>().map((s)=>PlannedShipment(name:s['name'] as String,
     startDays:storedInt(s['startDays']),goodsCostCents:s['goodsCostCents'] as String,saleCents:s['saleCents'] as String,
     containerDescription:(s['containerDescription'] as String).trim().isEmpty?null:s['containerDescription'] as String,
-    items:(s['items'] as List).cast<Map>().map((i)=>PlannedItem(description:i['description'] as String,quantity:i['quantity'] as String,unit:i['unit'] as String)).toList(),
+    items:(s['items'] as List).cast<Map>().map((i)=>PlannedItem(description:i['description'] as String,quantity:i['quantity'] as String,unit:i['unit'] as String,productId:i['productId'] as String?)).toList(),
     steps:(s['steps'] as List).cast<Map>().map((t)=>PlannedStep(name:t['name'] as String,ownerKind:t['ownerKind'] as String,
       durationDays:storedInt(t['durationDays']),costCents:t['costCents'] as String,stageNo:t['stageNo'] as int?,
       templateItemId:t['templateItemId']==null?null:planId(t['templateItemId']),
