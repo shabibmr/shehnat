@@ -32,7 +32,7 @@ export const adminReadResponses = {
     status:{type:'string',enum:['rejected']},version:integer,current_revision:integer,
     display_name:nullableString,decision_reason:nullableString}))),
   reviewers:read({type:'object',required:['items','hasMore'],properties:{items:array({
-    type:'object',required:['id','email'],properties:{id:{type:'string',
+    type:'object',required:['id','email','username'],properties:{username:nullableString,id:{type:'string',
       pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'},email:string}
   }),hasMore:boolean}}),
 };
@@ -242,7 +242,7 @@ const listingStep=object({id:string,sequence_no:integer,name:string,owner_kind:s
  requirements:array(object({document_type:string,required:boolean}))});
 const listingShipment=object({id:string,shipment_number:integer,name:string,planned_start_days:integer,
  expected_goods_cost_cents:cents,expected_sale_cents:cents,container_description:nullableString,
- items:array(object({id:string,description:string,quantity:string,unit:string})),steps:array(listingStep)});
+ items:array(object({id:string,description:string,quantity:string,unit:string,product_id:nullableString,product_name:nullableString})),steps:array(listingStep)});
 const approvedDisclosure=object({listing_version_id:string,shareholder_listing:boolean,deposit_waived:boolean,
  manager_shareholder:boolean,stand_in_bps:nullableInteger,stand_in_cents:nullableSignedCents,
  shareholder_share_bps:integer,reserve_share_bps:integer,stand_in_funded:boolean,stand_in_refunded:boolean});

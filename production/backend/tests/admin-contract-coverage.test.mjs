@@ -17,6 +17,8 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/deal-brokers",
   "GET /api/v1/staff/deal-brokers/{id}/exposure-history",
   "GET /api/v1/staff/directory",
+  "POST /api/v1/staff/directory",
+  "POST /api/v1/staff/directory/{id}/password",
   "GET /api/v1/staff/investors",
   "GET /api/v1/staff/investors/hub",
   "GET /api/v1/staff/investors/{id}",
@@ -203,7 +205,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
       assert.ok(staff.has(key),'Previously audited staff operation removed: '+key);
-    assert.equal(staffContractedBaseline.size,108,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 1 export record)');
+    assert.equal(staffContractedBaseline.size,110,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 1 export record)');
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');
@@ -261,7 +263,7 @@ test('listing and funding contracts preserve original snapshots, nullable values
     terms_snapshot:{historical:{amount:'9007199254740993',approved:false}},created_by:id,created_at:date};
   const detail={listing,plan,shipments:[{id,shipment_number:1,name:'Synthetic',planned_start_days:0,
     expected_goods_cost_cents:'100000',expected_sale_cents:'9007199254740993',container_description:null,
-    items:[{id,description:'Goods',quantity:'1.000000',unit:'box'}],steps:[{id,sequence_no:1,name:'Step',owner_kind:'manager',
+    items:[{id,description:'Goods',quantity:'1.000000',unit:'box',product_id:id,product_name:'Synthetic dates'}],steps:[{id,sequence_no:1,name:'Step',owner_kind:'manager',
       planned_duration_days:5,planned_cost_cents:'0',stage_no:null,verification_required:false,status:'pending',requirements:[]}]}],
     parties:[{role_code:'buyer',counterparty_name:null,country_id:null}],evidence:[],
     totals:{calculated_target_cents:'100000',calculated_sale_cents:'9007199254740993',calculated_cycle_days:'5'},

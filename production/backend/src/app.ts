@@ -52,6 +52,7 @@ import {registerFunding} from './funding.js';
 import {registerAdminBatch2ReadModels} from './admin-batch2-read-models.js';
 import {registerTreasury} from './treasury.js';
 import {registerAdminIam} from './admin-iam.js';
+import type {StaffLogins} from './firebase-accounts.js';
 import {registerAdminQueue} from './admin-queue.js';
 import {registerAdminDealBrokers} from './admin-deal-brokers.js';
 import {registerAdminInvestors} from './admin-investors.js';
@@ -63,7 +64,7 @@ const str=(max:number)=>({type:'string',minLength:1,maxLength:max,pattern:'\\S'}
 const body=(properties:Record<string,unknown>,required:string[])=>({type:'object',additionalProperties:false,properties,required});
 const security=[{bearerAuth:[]}];
 const params={type:'object',required:['id'],properties:{id:uuid}};
-export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(config)){
+export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(config),logins?:StaffLogins){
  const app=Fastify({disableRequestLogging:true,genReqId:()=>randomUUID(),requestIdHeader:false,logger:{redact:['req.headers.authorization','req.headers.cookie']},bodyLimit:1024*1024,trustProxy:(_address:string,hop:number)=>hop<(config.trustProxyHops??0),ajv:{customOptions:{removeAdditional:false,coerceTypes:false}}});
  registerRequestTelemetry(app);
  await app.register(helmet);await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
@@ -166,7 +167,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerNotifications(app,pool,verify);
  registerPush(app,pool,verify);
  registerTreasury(app,pool,verify);
- registerAdminIam(app,pool,verify);
+ registerAdminIam(app,pool,verify,config.issuer,logins);
  registerAdminQueue(app,pool,verify);
  registerAdminDealBrokers(app,pool,verify);
  registerAdminInvestors(app,pool,verify);registerStaffInvestments(app,pool,verify);registerStaffExports(app,pool,verify);
