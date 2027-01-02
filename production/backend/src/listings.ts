@@ -56,6 +56,10 @@ export function registerListings(app:FastifyInstance,pool:Pool,verify:Verify){
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.trade_port_options($1,$2) result',[a.id,req.query.countryId])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'manager_required');throw e}
  });
+ app.get('/api/v1/meta/listing-units',{schema:{security}},async(req,reply)=>{
+ const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);reply.header('Cache-Control','no-store');
+ try{return (await pool.query('SELECT public.trade_unit_options($1) result',[a.id])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'manager_required');throw e}
+ });
  app.get<{Querystring:{q?:string}}>('/api/v1/meta/listing-products',{schema:{security,querystring:body({q:{type:'string',maxLength:200}},[])}},async(req,reply)=>{
  const a=await actor(req,pool,verify);permission(a,'listing.create');customer(a);reply.header('Cache-Control','no-store');
  try{return (await pool.query('SELECT public.trade_product_options($1,$2) result',[a.id,req.query.q??null])).rows[0].result}catch(e){if((e as {code?:string}).code==='42501')throw new ApiError(403,'manager_required');throw e}

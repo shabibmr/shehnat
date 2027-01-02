@@ -24,6 +24,11 @@ final class PlanningRepository {
     final data=await api.get('/api/v1/meta/listing-products${q.isEmpty?'':'?q=${Uri.encodeQueryComponent(q)}'}');
     return ProductPage((data['items'] as List).map((v)=>ProductOption.fromJson(Map<String,dynamic>.from(v as Map))).toList(),data['hasMore']==true);
   }
+  /// Active units from the owner's unit list, offered next to the typed unit.
+  Future<List<String>> units()async{
+    final data=await api.get('/api/v1/meta/listing-units');
+    return (data['items'] as List).cast<String>();
+  }
   /// Active ports of one country from the owner's port list.
   Future<List<PortOption>> ports(String countryId)async{
     final data=await api.get('/api/v1/meta/listing-ports?countryId=${planId(countryId)}');

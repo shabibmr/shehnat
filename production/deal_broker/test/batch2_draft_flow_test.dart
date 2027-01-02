@@ -40,7 +40,7 @@ void main(){
       if(request.method=='PUT'){
         expect(path,'$root/plan');expect(writes,0);
         final sent=jsonDecode(request.body) as Map<String,dynamic>;
-        expect(((sent['shipments'] as List).first as Map)['items'],[{'description':'Synthetic dates · A','quantity':'1.25','unit':'carton','productId':other}]);
+        expect(((sent['shipments'] as List).first as Map)['items'],[{'description':'Synthetic dates · A','quantity':'1.25','unit':'Synthetic crate','productId':other}]);
         ((sent['shipments'] as List).first as Map)['items']=((original['shipments'] as List).first as Map)['items'];
         expect(sent.remove('loadingPortId'),other);
         expect(sent,{...original,'version':2});
@@ -61,6 +61,7 @@ void main(){
           '/api/v1/me/listings'=>{'items':[listing()]},
           '/api/v1/meta/countries'=>{'items':[{'id':id,'name':'Origin'},{'id':other,'name':'Destination'}]},
           '/api/v1/meta/categories'=>{'items':[{'id':id,'name':'Trade'}]},
+          '/api/v1/meta/listing-units'=>{'items':['Synthetic crate']},
           '/api/v1/meta/listing-ports'=>{'items':[{'id':other,'name':'Synthetic port','code':'INSYN'}]},
           '/api/v1/meta/listing-products'=>{'items':[{'id':other,'name':'Synthetic dates','grade':'A','unit':'carton'}],'hasMore':false},
           '/api/v1/meta/listing-options'=>{'rules':[{'id':id,'code':'listing_settlement','revision':1,'status':'approved'}],
@@ -85,6 +86,11 @@ void main(){
     await tester.tap(pick);await tester.pumpAndSettle();
     await tester.tap(find.text('Synthetic dates · A'));await tester.pumpAndSettle();
     expect(find.text('Linked to the product list'),findsOneWidget);
+    // The picked product filled the unit; the unit list replaces it.
+    final unit=find.text('Pick a unit');
+    await tester.scrollUntilVisible(unit,300,scrollable:find.byType(Scrollable).first);
+    await tester.tap(unit);await tester.pumpAndSettle();
+    await tester.tap(find.text('Synthetic crate'));await tester.pumpAndSettle();
     // The loading port list comes first on the page.
     final port=find.text('Not set').first;
     await tester.scrollUntilVisible(port,-500,scrollable:find.byType(Scrollable).first);

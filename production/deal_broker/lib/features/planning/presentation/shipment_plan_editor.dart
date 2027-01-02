@@ -26,6 +26,8 @@ class _Editor extends StatefulWidget{
 }
 class _EditorState extends State<_Editor>{
  PlanJson? draft;bool dirty=false,allowPop=false,picking=false;String? error;
+ // Suggestions only: if the list cannot load, the unit is still typed.
+ late final Future<List<String>> units=context.read<PlanningBloc>().repo.units().catchError((Object _)=><String>[]);
  int formGeneration=0;
  String tr(String en,String ar)=>Localizations.localeOf(context).languageCode=='ar'?ar:en;
  void change(VoidCallback f)=>setState((){f();dirty=true;error=null;});
@@ -47,6 +49,12 @@ class _EditorState extends State<_Editor>{
    if(picked==null||!mounted)return;
    // New generation so the description and unit fields rebuild with the picked text.
    change((){row['productId']=picked.id;row['description']=picked.label;row['unit']=picked.unit;formGeneration++;});
+ }
+ Future<void> pickUnit(List<String> names,PlanJson row)async{
+   final picked=await showDialog<String>(context:context,builder:(c)=>SimpleDialog(title:Text(tr('Unit list','قائمة الوحدات')),
+     children:[for(final n in names)SimpleDialogOption(onPressed:()=>Navigator.pop(c,n),child:Text(n))]));
+   if(picked==null||!mounted)return;
+   change((){row['unit']=picked;formGeneration++;});
  }
  Future<void> upload()async{
    if(picking)return;final bloc=context.read<PlanningBloc>();
@@ -134,6 +142,8 @@ class _EditorState extends State<_Editor>{
              if(it['productId']!=null)button(tr('Unlink product','إلغاء ربط المنتج'),enabled?()=>change(()=>it.remove('productId')):null),
            ]),
            field(it,'description',tr('Description','الوصف'),enabled),field(it,'quantity',tr('Quantity','الكمية'),enabled),field(it,'unit',tr('Unit','الوحدة'),enabled),
+           FutureBuilder<List<String>>(future:units,builder:(c,u)=>(u.data?.isEmpty??true)?const SizedBox.shrink()
+             :button(tr('Pick a unit','اختر وحدة'),enabled?()=>pickUnit(u.data!,it):null)),
            button(tr('Remove item','حذف البند'),enabled?()=>change(()=>rows(entry.value,'items').remove(it)):null),
          ])),
          button(tr('Add product','إضافة منتج'),enabled&&rows(entry.value,'items').length<100?()=>change(()=>rows(entry.value,'items').add(item())):null),
