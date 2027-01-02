@@ -57,6 +57,7 @@ import type {StaffLogins} from './firebase-accounts.js';
 import {registerAdminQueue} from './admin-queue.js';
 import {registerAdminDealBrokers} from './admin-deal-brokers.js';
 import {registerAdminInvestors} from './admin-investors.js';
+import {registerAdminBrokerRegistrations} from './admin-broker-registrations.js';
 import {registerStaffInvestments} from './staff-investments.js';
 import {registerStaffExports} from './staff-exports.js';
 import {registerAdminAuditInbox} from './admin-audit-inbox.js';
@@ -170,7 +171,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerTreasury(app,pool,verify);
  registerAdminIam(app,pool,verify,config.issuer,logins);
  registerAdminQueue(app,pool,verify);
- registerAdminDealBrokers(app,pool,verify);
+ registerAdminDealBrokers(app,pool,verify);registerAdminBrokerRegistrations(app,pool,verify);
  registerAdminInvestors(app,pool,verify);registerStaffInvestments(app,pool,verify);registerStaffExports(app,pool,verify);
  registerAdminAuditInbox(app,pool,verify);
  registerSettlementDiagnostics(app,pool,verify);

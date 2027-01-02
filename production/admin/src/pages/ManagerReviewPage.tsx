@@ -22,6 +22,9 @@ const shown = new Set([
   'previousShipmentCount',
   'documentVersionId',
   'acknowledged',
+  'traderType',
+  'licenceVersionId',
+  'agreementVersionId',
 ]);
 
 function extraFields(p: DealBrokerRegistration['profile']): Record<string, unknown> {
@@ -84,21 +87,25 @@ export function ManagerReviewPage() {
   if (q.error) return <Page title="Deal Broker registration"><ErrorNote error={q.error} /></Page>;
   const { profile, documents } = q.data;
   const extra = extraFields(profile);
+  // Only a registration submitted by staff carries the signed agreement.
+  const byStaff = typeof profile.agreementVersionId === 'string';
 
   return (
     <Page title={`Deal Broker registration: ${snapshotText(profile.tradingName) ?? 'Unnamed'}`}>
       <p className="muted">Every view and document download is recorded in the audit log.</p>
+      {byStaff && <p role="note">Staff submitted this for the Deal Broker. Check that the agreement below is signed by this person before you approve.</p>}
       <div className="grid-2">
         <Card title="Submitted details">
           <dl className="details">
             {[
+              ...(byStaff ? [['Trader type', profile.traderType === 'business' ? 'Business' : 'Individual trader']] : []),
               ['Trading name', snapshotText(profile.tradingName) ?? '—'],
               ['Registration country', countryName(snapshotText(profile.registrationCountryId))],
               ['Registration number', snapshotText(profile.registrationNumber) || 'Not given (individual trader)'],
               ['Trading activities', snapshotText(profile.activities) ?? '—'],
               ['Years of experience', snapshotNumber(profile.yearsOfExperience) ?? '—'],
               ['Previous shipments', snapshotNumber(profile.previousShipmentCount) ?? '—'],
-              ['Declaration accepted', profile.acknowledged === true ? 'Yes' : 'No'],
+              [byStaff ? 'Signed agreement attached' : 'Declaration accepted', profile.acknowledged === true ? 'Yes' : 'No'],
             ].map(([label, value]) => (
               <div key={String(label)} className="details-row">
                 <dt>{label}</dt>

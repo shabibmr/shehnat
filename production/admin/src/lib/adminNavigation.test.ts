@@ -15,7 +15,7 @@ describe('Admin app structure', () => {
   });
   it('does not advertise screens for permissions a staff member lacks', () => {
     expect(screens()).toEqual([]);
-    expect(screens({permissions: ['application.review']})).toEqual(['/approvals', '/investors/directory', '/investors/renewals','/investors/new', '/brokers/approvals']);
+    expect(screens({permissions: ['application.review']})).toEqual(['/approvals', '/investors/directory', '/investors/renewals','/investors/new', '/brokers/approvals', '/brokers/registrations', '/brokers/new']);
     expect(screens({permissions: ['listing.review']})).toEqual(['/listings']);
   });
   it('offers bank accounts only with the bank permission', () => {
