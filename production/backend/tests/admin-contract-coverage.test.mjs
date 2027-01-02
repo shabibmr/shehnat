@@ -41,9 +41,19 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/investments/options",
   "GET /api/v1/staff/investments/{id}",
   "GET /api/v1/staff/investments/{id}/consent",
+  "POST /api/v1/staff/exports",
   "POST /api/v1/staff/investments",
   "POST /api/v1/staff/investments/consent",
   "POST /api/v1/staff/investments/{id}/decision",
+  "GET /api/v1/staff/opportunities",
+  "GET /api/v1/staff/active-deals",
+  "GET /api/v1/staff/shipments",
+  "GET /api/v1/staff/deals/{id}",
+  "GET /api/v1/staff/deals/{id}/escrow",
+  "GET /api/v1/staff/deals/{id}/payout",
+  "POST /api/v1/staff/deals/{id}/payout",
+  "POST /api/v1/staff/deals/{id}/payout/decision",
+  "POST /api/v1/staff/deals/{id}/payout/payment",
   "GET /api/v1/staff/identity",
   "GET /api/v1/staff/notifications",
   "PATCH /api/v1/staff/deal-brokers/{id}/exposure",
@@ -66,7 +76,9 @@ const staffContractedBaseline = new Set([
   "GET /api/v1/staff/listings/{id}/waiver-assessment",
   "GET /api/v1/staff/manager-applications/{id}",
   "GET /api/v1/staff/manager-applications/{id}/documents/{documentId}",
+  "GET /api/v1/staff/master-data/ports",
   "GET /api/v1/staff/master-data/products",
+  "GET /api/v1/staff/master-data/units",
   "GET /api/v1/staff/master-data/{kind}",
   "GET /api/v1/staff/overrun/capabilities",
   "GET /api/v1/staff/overrun/commands",
@@ -101,7 +113,9 @@ const staffContractedBaseline = new Set([
   "POST /api/v1/staff/manager-applications/{id}/decision",
   "POST /api/v1/staff/master-data/country-restrictions",
   "POST /api/v1/staff/master-data/country-restrictions/{id}/revoke",
+  "POST /api/v1/staff/master-data/ports",
   "POST /api/v1/staff/master-data/products",
+  "POST /api/v1/staff/master-data/units",
   "POST /api/v1/staff/master-data/prohibited-goods",
   "POST /api/v1/staff/master-data/{kind}/categories",
   "POST /api/v1/staff/overrun-requests/{id}/decision",
@@ -210,7 +224,7 @@ test('staff and Admin shared API operation counts reconcile without coverage reg
     // Every previously audited staff method/path must remain registered.
     for(const key of [...staffContractedBaseline,...staffOutstanding])
       assert.ok(staff.has(key),'Previously audited staff operation removed: '+key);
-    assert.equal(staffContractedBaseline.size,115,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 6 Deal Broker profile reads)');
+    assert.equal(staffContractedBaseline.size,129,'Combined staff baseline (82 accepted + 4 BE-20 + 19 investor workspace + 2 product master + 2 staff logins + 1 export record + 2 unit master + 9 deals and payout + 2 port master + 6 Deal Broker profile reads)');
     const a=checkScope(operations,staff,staffOutstanding,'ADM-010 staff success contracts');
     const b=checkScope(operations,commonAdmin,new Set(),'ADM-010 common session/metadata contracts');
     const c=checkScope(operations,sharedAdmin,sharedOutstanding,'ADM-010 shared Admin-consumed contracts');
@@ -264,7 +278,7 @@ test('listing and funding contracts preserve original snapshots, nullable values
   const listing={id,listing_number:'TEST',status:'in_review',current_revision:1,created_at:date,version:2};
   const plan={id,listing_id:id,revision:1,name:'Synthetic',category_id:id,origin_country_id:id,destination_country_id:id,
     manager_capital_pct:'20.0000',investor_profit_pct:'40.0000',minimum_investment_cents:'1000',funding_target_cents:'100000',
-    expected_sale_cents:'9007199254740993',cycle_days:5,product_certificate:null,financial_rule_version_id:id,
+    expected_sale_cents:'9007199254740993',cycle_days:5,product_certificate:null,loading_port_id:id,discharge_port_id:null,loading_port_name:'Synthetic (INSYN)',discharge_port_name:null,financial_rule_version_id:id,
     terms_snapshot:{historical:{amount:'9007199254740993',approved:false}},created_by:id,created_at:date};
   const detail={listing,plan,shipments:[{id,shipment_number:1,name:'Synthetic',planned_start_days:0,
     expected_goods_cost_cents:'100000',expected_sale_cents:'9007199254740993',container_description:null,

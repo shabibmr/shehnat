@@ -45,6 +45,11 @@ export function ListingPlanView({ detail }: { detail: ListingDetail }) {
             <Row label="Route">
               {countryName(plan.origin_country_id)} → {countryName(plan.destination_country_id)}
             </Row>
+            {(plan.loading_port_name || plan.discharge_port_name) && (
+              <Row label="Ports">
+                {plan.loading_port_name ?? 'Not set'} → {plan.discharge_port_name ?? 'Not set'}
+              </Row>
+            )}
             <Row label="Funding target">{usd(plan.funding_target_cents)}</Row>
             <Row label="Expected sale">{usd(plan.expected_sale_cents)}</Row>
             <Row label="Deal Broker deposit">{pct(plan.manager_capital_pct)} of the funding target</Row>

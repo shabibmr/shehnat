@@ -16,5 +16,5 @@ function Funding({listingId}:{listingId:string}){
  </Card>;
 }
 export function ListingFundingReview({listingId,status}:{listingId:string;status:string}){
- const me=useMe();return me.permissions.includes('treasury.manage')&&['approved','live','cancelled','completed'].includes(status)?<><Funding key={me.id+':'+listingId} listingId={listingId}/><CancellationReviewPanel key={me.id+':cancellation:'+listingId} listingId={listingId}/></>:null;
+ const me=useMe();return me.permissions.includes('treasury.manage')&&['approved','live','cancelled','completed'].includes(status)?<>{me.canReopenRegistrations===true&&<Funding key={me.id+':'+listingId} listingId={listingId}/>}<CancellationReviewPanel key={me.id+':cancellation:'+listingId} listingId={listingId}/></>:null;
 }

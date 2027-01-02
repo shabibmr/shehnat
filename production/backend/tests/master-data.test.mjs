@@ -24,3 +24,33 @@ test('product save passes editable fields only and maps database errors',async()
   for(const bad of [{netWeightKg:'0'},{netWeightKg:'1.2345'},{hsCode:'12'},{certificates:['']}])assert.equal((await request({...valid,...bad})).statusCode,400,JSON.stringify(bad));
  }finally{await app.close()}
 });
+test('unit save passes its fields and maps database errors',async()=>{
+ const id='01900000-0000-7000-8000-000000000001';let failure;let seen;
+ const query=async(sql,args)=>{if(sql.includes('unit_save')){seen=args;throw failure}if(sql==='BEGIN ISOLATION LEVEL READ COMMITTED'||sql==='ROLLBACK')return {};return {rowCount:1,rows:[{id,account_type:'staff',permissions:['settings.manage']}]}};
+ const pool={query,connect:async()=>({query,release(){}})};
+ const app=await buildApp(cfg,pool,async()=>({issuer:cfg.issuer,subject:'test',emailVerified:true}));
+ const request=payload=>app.inject({method:'POST',url:'/api/v1/staff/master-data/units',headers:{authorization:'Bearer test'},payload});
+ const valid={code:'bag',name:'Bag',active:true,reason:'Test'};
+ try{
+  for(const [code,status,error] of [['23505',409,'duplicate_master'],['40001',409,'stale_version'],['22023',400,'invalid_request']]){
+   failure=Object.assign(new Error(''),{code});const r=await request(valid);assert.equal(r.statusCode,status,r.body);assert.equal(r.json().code,error);
+  }
+  assert.deepEqual(seen,[id,null,null,'bag','Bag',true,'Test']);
+  for(const bad of [{code:'Bag'},{name:''},{name:'x'.repeat(41)}])assert.equal((await request({...valid,...bad})).statusCode,400,JSON.stringify(bad));
+ }finally{await app.close()}
+});
+test('port save passes its fields and maps database errors',async()=>{
+ const id='01900000-0000-7000-8000-000000000001';let failure;let seen;
+ const query=async(sql,args)=>{if(sql.includes('port_save')){seen=args;throw failure}if(sql==='BEGIN ISOLATION LEVEL READ COMMITTED'||sql==='ROLLBACK')return {};return {rowCount:1,rows:[{id,account_type:'staff',permissions:['settings.manage']}]}};
+ const pool={query,connect:async()=>({query,release(){}})};
+ const app=await buildApp(cfg,pool,async()=>({issuer:cfg.issuer,subject:'test',emailVerified:true}));
+ const request=payload=>app.inject({method:'POST',url:'/api/v1/staff/master-data/ports',headers:{authorization:'Bearer test'},payload});
+ const valid={code:'INMUN',name:'Mundra',countryId:id,active:true,reason:'Test'};
+ try{
+  for(const [code,message,status,error] of [['23514','port_country_mismatch',422,'port_country_mismatch'],['23505','',409,'duplicate_master']]){
+   failure=Object.assign(new Error(message),{code});const r=await request(valid);assert.equal(r.statusCode,status,r.body);assert.equal(r.json().code,error);
+  }
+  assert.deepEqual(seen,[id,null,null,'INMUN','Mundra',id,true,'Test']);
+  for(const bad of [{code:'inmun'},{code:'INMU'},{name:''}])assert.equal((await request({...valid,...bad})).statusCode,400,JSON.stringify(bad));
+ }finally{await app.close()}
+});

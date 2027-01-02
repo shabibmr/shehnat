@@ -7,6 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api, type Setting } from '../api/endpoints';
 import { Card, Empty, ErrorNote, Loading, Page } from '../components/ui';
 import { humanize } from '../lib/format';
+import { ExportButtons } from '../components/ExportButtons';
+import { settingsReport } from '../lib/reports';
 
 function display(v: unknown): string {
   if (v === null || v === undefined) return '—';
@@ -29,7 +31,7 @@ export function SettingsPage() {
   }
 
   return (
-    <Page title="Settings">
+    <Page title="Settings" actions={<ExportButtons report="settings" name="Settings" build={() => settingsReport()} />}>
       <p className="muted">Owner-managed exposure and configuration settings. Lists are under Masters. Financial rule changes require a separate approval process.</p>
       {owner && q.isSuccess && <ExposureEditor setting={q.data.items.find(s=>s.key==='manager.default_exposure_limit')}/> }
       {owner&&<><ConfigurationCatalogue/><ConfigurationProposals/><ConfigurationTemplates/></>}

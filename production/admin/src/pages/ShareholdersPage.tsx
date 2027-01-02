@@ -5,6 +5,8 @@ import {useMe} from '../auth/auth';
 import {Card,Empty,ErrorNote,Loading,Page,Status} from '../components/ui';
 import {usd} from '../lib/format';
 import {capitalCommand,capitalKinds,type CapitalForm,type CapitalKind} from '../lib/equityCapital';
+import { ExportButtons } from '../components/ExportButtons';
+import { shareholdersReport } from '../lib/reports';
 const blankCapital=():CapitalForm=>({kind:'contribution',direction:'increase',amount:'',date:'',reason:''});
 export function ShareholdersPage(){
  const me=useMe(),owner=me.canReopenRegistrations===true,qc=useQueryClient();
@@ -21,6 +23,7 @@ export function ShareholdersPage(){
  const busy=q.isFetching||mutation.isPending||record.isPending;
  return <Page title="Shareholders"><p className="muted">Manage designation only. No funding or profit rights are activated by this action.</p>
  {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<Card title="Eligible accounts and existing designations">
+ <ExportButtons report="shareholders" name="Shareholders" build={() => shareholdersReport()} />
  <div className="table-wrap"><table className="table"><thead><tr><th>Name</th><th>Designation</th><th>Eligible</th><th>Version</th><th>Action</th></tr></thead><tbody>{q.data.items.map(x=><tr key={x.id}><td>{x.display_name??x.id}</td><td><Status value={x.shareholder_status}/></td><td>{x.eligible?'Yes':'No'}</td><td>{x.version}</td><td><button className="btn btn-secondary btn-sm" disabled={busy||(!x.eligible&&x.shareholder_status!=='active')} onClick={()=>{setSelected(x);setReason('');setCapitalFor(null);}}>{x.shareholder_status==='active'?'Revoke':'Designate'}</button>{x.shareholder_status==='active'&&<>{' '}<button className="btn btn-secondary btn-sm" disabled={busy} onClick={()=>{setCapitalFor(x);setSelected(null);setCapital(blankCapital());setRecorded(null);record.reset();}}>Record capital</button></>}</td></tr>)}</tbody></table></div>
  <button className="btn btn-secondary" disabled={busy||offset===0} onClick={()=>{setSelected(null);setOffset(Math.max(0,offset-100));}}>Previous</button>{' '}<button className="btn btn-secondary" disabled={busy||!q.data.hasMore} onClick={()=>{setSelected(null);setOffset(offset+100);}}>Next</button>
  </Card>}

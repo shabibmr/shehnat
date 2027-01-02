@@ -48,6 +48,7 @@ final class ListingLifecycle {
   ListingLifecycle.fromJson(ReviewJson j): id=reviewId(j['id']), status=j['status'] as String,
     version=reviewVersion(j['version']), revision=j['revision'] as int,
     deadline=j['depositDeadline']==null?null:reviewDate(j['depositDeadline']),
+    walletShort=j['walletShortCents']==null?null:reviewCents(j['walletShortCents']),
     hasMore=j['hasMore'] as bool,
     items=List.unmodifiable((j['items'] as List).map((e)=>LifecycleEntry.fromJson(Map<String,dynamic>.from(e as Map)))) {
     if(revision<0)throw const FormatException('Invalid revision');
@@ -55,6 +56,8 @@ final class ListingLifecycle {
   final String id,status;
   final int version,revision;
   final DateTime? deadline;
+  /// How much the Wallet lacked when approval returned this listing by itself.
+  final String? walletShort;
   final bool hasMore;
   final List<LifecycleEntry> items;
   bool get returned=>status=='returned';

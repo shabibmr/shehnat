@@ -173,6 +173,12 @@ a {
 .card-form > .grid-2 {
   inline-size: 100%;
 }
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
 .investor-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -180,7 +186,7 @@ a {
   margin-block-end: var(--space-2);
 }
 .investor-tabs [aria-current='page'],
-.investor-tabs [aria-current='page']:hover {
+.investor-tabs .btn[aria-current='page']:hover {
   background: var(--emerald);
   color: var(--white);
 }

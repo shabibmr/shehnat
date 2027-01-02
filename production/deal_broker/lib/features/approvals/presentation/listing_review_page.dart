@@ -105,6 +105,7 @@ class _ReviewBodyState extends State<_ReviewBody>{
              '${o.reason}\n${o.capital}% · ${o.profit}% · USD ${reviewMoney(o.minimum)}'):null),
        ]else if(o.decision==null)Text(!o.expires.isAfter(now)?tr('Offer expired — refresh before further action','انتهت صلاحية العرض — حدّث قبل أي إجراء'):tr('Offer no longer actionable','العرض غير متاح للإجراء')),
      ])),
+     if(l.returned&&l.walletShort!=null)ShehnatCallout(message:tr('Your Wallet was USD ${reviewMoney(l.walletShort!)} short of your contribution. Add money, then submit again.','كان رصيد محفظتك أقل من مساهمتك بمقدار ${reviewMoney(l.walletShort!)} دولار. أضف المبلغ ثم أعد الإرسال.')),
      if(l.returned&&!s.hasPendingOffer(now))ShehnatButton(label:tr('Reopen for correction','إعادة فتح للتصحيح'),
        onPressed:enabled?()=>confirm(s,ReviewReopen(s),tr('Reopen listing?','إعادة فتح الصفقة؟'),tr('Reopen changes the server status to draft. A new revision is required before resubmission; planning writes may still be unavailable.','تعود الصفقة إلى المسودة. يلزم حفظ نسخة جديدة قبل إعادة الإرسال؛ قد لا يكون تحرير الخطة متاحاً بعد.')):null),
      if(l.status=='draft'&&enabled)ShehnatButton(label:tr('Open draft editor','فتح محرر المسودة'),onPressed:widget.onEdit),

@@ -10,6 +10,8 @@ import {Page,Card,Empty,Loading,ErrorNote,Status} from '../components/ui';
 import {bytes,dateTime,humanize,usd,usdToCents} from '../lib/format';
 import {createReviewCommandLock} from '../lib/reviewCommandLock';
 import '../styles/deal-brokers.css';
+import {ExportButtons} from '../components/ExportButtons';
+import {exposureHistoryReport} from '../lib/reports';
 
 const tabs={overview:'Overview',documents:'Documents',bank:'Bank accounts',history:'History'} as const;
 type Tab=keyof typeof tabs;
@@ -163,12 +165,13 @@ function reviewPath(type:string,status:string,id:string){
  return type==='manager_registration'?`/deal-broker-registrations/${id}`:type==='identity_kyc'?`/kyc/${id}`:null;
 }
 
-function History({partyId}:{partyId:string}){
+function History({partyId,name}:{partyId:string;name:string}){
  return <>
   <Card title="Applications"><Paged name="broker-applications" partyId={partyId} load={c=>brokerApplications(partyId,c)} empty="No applications.">{items=><Table head={['Number','Type','Status','Revision','Submitted','Decided','Decision reason']}>
    {items.map(a=>{const path=reviewPath(a.applicationType,a.status,a.id);return <tr key={a.id}><td>{path?<Link to={path}><bdi>{a.applicationNumber}</bdi></Link>:<bdi>{a.applicationNumber}</bdi>}</td><td>{humanize(a.applicationType)}</td><td><Status value={a.status}/></td><td>{a.revision}</td><td>{dateTime(a.submittedAt)}</td><td>{dateTime(a.decidedAt)}</td><td className="broker-wrap">{a.decisionReason??'—'}</td></tr>;})}
   </Table>}</Paged></Card>
   <Card title="Exposure history">
+   <ExportButtons report="exposure-history" name="Exposure history" entityId={partyId} build={()=>exposureHistoryReport(partyId,name)}/>
    <p className="muted">Recorded initial approvals and exposure amendments. Older approvals may not record a source or reason; missing information is not inferred.</p>
    <Paged name="broker-exposure-history" partyId={partyId} load={c=>exposureHistory(partyId,c)} empty="No recorded exposure history.">{items=><Table head={['Recorded','Event','Previous limit','New limit','Profile version','Reason','Actor']}>
     {items.map(r=><tr key={r.id}><td>{dateTime(r.createdAt)}</td><td>{r.kind==='amendment'?'Amendment':r.source==='default'?'Initial approval · Default':r.source==='owner_override'?'Initial approval · Owner override':'Initial approval'}</td><td><bdi>{usd(r.previous)}</bdi></td><td><bdi>{usd(r.next)}</bdi></td><td>{r.profileVersion??'—'}</td><td className="broker-wrap">{r.reason??'—'}</td><td className="broker-wrap"><bdi>{r.actorId}</bdi></td></tr>)}
@@ -204,6 +207,6 @@ export function BrokerProfilePage(){
   {current==='overview'&&<Overview profile={profile}/>}
   {current==='documents'&&<Documents partyId={profile.partyId}/>}
   {current==='bank'&&<Bank partyId={profile.partyId}/>}
-  {current==='history'&&<History partyId={profile.partyId}/>}
+  {current==='history'&&<History partyId={profile.partyId} name={profile.trading.name??profile.party.displayName}/>}
  </Page>;
 }

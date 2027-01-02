@@ -8,6 +8,8 @@ import {NewPasswordField} from '../components/NewPasswordField';
 import {Page,Card,Loading,ErrorNote,Empty,Status} from '../components/ui';
 import {humanize} from '../lib/format';
 import '../styles/staff-identity.css';
+import { ExportButtons } from '../components/ExportButtons';
+import { staffReport } from '../lib/reports';
 export function StaffDirectoryPage(){
  const me=useMe();const qc=useQueryClient();
  const identity=useQuery({queryKey:['staff-identity',me.id],queryFn:()=>staffIdentity(me.id),retry:false,staleTime:0});
@@ -26,6 +28,7 @@ export function StaffDirectoryPage(){
  {identity.isPending?<Loading/>:identity.error?<ErrorNote error={identity.error}/>:!owner?<Empty>Owner access required.</Empty>:<>
  <p className="muted"><Link to="/create-staff">Create staff</Link> or manage existing accounts. Owner accounts cannot be changed here. Reassign pending reviews before suspending staff or revoking roles.</p>
  {q.isPending?<Loading/>:q.error?<ErrorNote error={q.error}/>:<Card title="Staff accounts">
+ <ExportButtons report="staff-directory" name="Staff directory" build={() => staffReport()} />
  {q.data.items.length===0?<Empty>No staff accounts on this page.</Empty>:<div className="table-wrap"><table className="table"><thead><tr><th scope="col">Name</th><th scope="col">Signs in with</th><th scope="col">Status</th><th scope="col">Roles</th><th scope="col">Version</th><th scope="col">Actions</th></tr></thead><tbody>
  {q.data.items.map(row=><tr key={row.id}><td className="staff-wrap">{row.displayName??'Not configured'}</td><td className="staff-wrap">{row.username?<bdi>{row.username}</bdi>:<>Google · <bdi>{row.email}</bdi></>}</td><td><Status value={row.status}/></td><td>{row.roles.length?row.roles.map(humanize).join(', '):'None'}</td><td>{row.version}</td><td><button type="button" className="btn btn-secondary btn-sm" disabled={busy||row.id===me.id||row.roles.includes('owner')} onClick={()=>{setSelected(row);setAction('display_name');setValue(row.displayName??'');setReason('');setDone('');}}>Manage</button></td></tr>)}
  </tbody></table></div>}

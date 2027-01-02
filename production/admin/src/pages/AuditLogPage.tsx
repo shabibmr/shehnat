@@ -7,6 +7,9 @@ import {captureApiSession} from '../api/client';
 import {normalizeAuditFilters,canExportAuditInterval} from '../lib/auditSearch';
 import {Page,Card,Loading,Empty,ErrorNote} from '../components/ui';
 import {dateTime,humanize} from '../lib/format';
+import {ExportButtons} from '../components/ExportButtons';
+import type {ExportStamp} from '../lib/exportReport';
+import {auditReport} from '../lib/reports';
 import '../styles/admin-audit-inbox.css';
 const initial:AuditFilters={action:'',entityType:'',entityId:'',from:'',to:''};
 export function AuditLogPage(){
@@ -18,6 +21,7 @@ export function AuditLogPage(){
  const q=useQuery({queryKey:['audit-log',me.id,filters,cursor],queryFn:()=>auditPage(filters,cursor),enabled:owner,retry:false});
  const [exportReason,setExportReason]=useState('');
  const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState<unknown>(null),[exported,setExported]=useState(false);
+ const stamp=useRef<ExportStamp|null>(null);
  const generation=useRef(0);const urlRef=useRef<string|null>(null);
  useEffect(()=>()=>{generation.current++;if(urlRef.current)URL.revokeObjectURL(urlRef.current);},[]);
  const set=(key:keyof AuditFilters,value:string)=>setDraft(d=>({...d,[key]:value}));
@@ -65,6 +69,7 @@ export function AuditLogPage(){
  <label className="field"><span className="label">Export audit reason (required)</span><textarea value={exportReason} maxLength={1000} disabled={busy} onChange={e=>setExportReason(e.target.value)}/></label>
  {!bounded&&<p className="muted">Search with both UTC date bounds, up to 31 days, before exporting.</p>}
  <button type="button" className="btn btn-secondary" disabled={!exportAllowed} onClick={()=>void exportPage()}>{exporting?'Preparing export…':'Export matching interval (JSON)'}</button>
+ <ExportButtons report="audit-log" name="Audit log" disabled={!exportAllowed} build={async()=>{const data=await auditExport(filters,exportReason.trim());stamp.current=data;return auditReport(filters,data);}} record={()=>{setExportReason('');return stamp.current!;}}/>
  {exported&&<p role="status">Audit export download requested.</p>}
  {exportError!==null&&<ErrorNote error={exportError}/>}</Card>}
  </Page>;

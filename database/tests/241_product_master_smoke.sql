@@ -7,6 +7,8 @@ BEGIN
  INSERT INTO users(email,password_hash,account_type,status) VALUES(uuidv7()::text||'@example.invalid','!test','staff','active') RETURNING id INTO rev;
  INSERT INTO user_roles(user_id,role_id) SELECT rev,id FROM roles WHERE code='reviewer';
  cat:=(master_category_save(own,'product-categories',NULL,NULL,'adw049_test','Test category',NULL,true,0,'CI')->>'id')::uuid;
+ PERFORM unit_save(own,NULL,NULL,'adw049_bag','bag',true,'CI');
+ PERFORM unit_save(own,NULL,NULL,'adw049_sack','sack',true,'CI');
  f:=jsonb_build_object('code','adw049_rice','name',' Synthetic rice ','categoryId',cat,'unit','bag','grade','A',
   'hsCode','100630','netWeightKg','25.5','certificates',jsonb_build_array('Origin'),'active',true);
 
