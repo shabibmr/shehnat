@@ -4,6 +4,7 @@ import {registerLegalConsent} from './legal-consent.js';
 import {registerStaffApplicationComments} from './staff-application-comments.js';
 import {registerApplicationComments} from './application-comments.js';
 import {registerSettlementDiagnostics} from './settlement-diagnostic-routes.js';
+import {registerAdminDeals} from './admin-deals.js';
 import {registerTreasuryExportJobs} from './treasury-export-jobs.js';
 import {registerOperationalActivityReports} from './operational-activity-reports.js';
 import {registerFinancialActivityReports} from './financial-activity-report.js';
@@ -171,6 +172,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerAdminInvestors(app,pool,verify);registerStaffInvestments(app,pool,verify);
  registerAdminAuditInbox(app,pool,verify);
  registerSettlementDiagnostics(app,pool,verify);
+ registerAdminDeals(app,pool,verify);
  registerManagementReporting(app,pool,verify);
  registerDomainReporting(app,pool,verify);
  registerFinancialReporting(app,pool,verify);

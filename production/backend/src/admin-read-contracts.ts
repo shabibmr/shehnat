@@ -122,7 +122,7 @@ export const adminListingResponses={
  termsOffer:read(object({id:string,approval_request_id:string,listing_version_id:string,proposed_by:string,
   manager_capital_pct:{type:'number'},investor_profit_pct:{type:'number'},minimum_investment_cents:cents,
   reason:string,created_at:string,expires_at:string})),
- decision:read(object({status:string,version:integer,listingStatus:string,listingVersion:integer})),
+ decision:read(object({status:string,version:integer,listingStatus:string,listingVersion:integer,walletShortCents:{...cents,nullable:true}},['status','version','listingStatus','listingVersion'])),
  binary:binaryResponse,
 };
 

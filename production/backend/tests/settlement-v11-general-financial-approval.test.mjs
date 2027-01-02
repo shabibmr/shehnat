@@ -1176,6 +1176,8 @@ test('PostgreSQL typed independent general settlement approval over a fully coll
     .replace(' INSERT INTO sale_receiving_accounts VALUES(account_ref,true);','')
     .replace("'race-one','Synthetic buyer',receipt_doc,'race-one'","'"+bankRef+"','Synthetic buyer',receipt_doc,'race-one'");
    // The fixture closes its temporary gates before commit.
+   // Its approval runs before its wallets are filled, so the Broker contribution must not be collected yet.
+   await owner.query("UPDATE public.system_settings SET value='false'::jsonb WHERE key='finance.internal_funding_enabled'");
    await owner.query(collisionFixture);
    await owner.query("UPDATE public.system_settings SET value='true'::jsonb WHERE key=ANY($1)",[receiptGateKeys]);
    const collision=(await owner.query('SELECT * FROM public.ci_v11_recovery_collision_fixture')).rows[0];

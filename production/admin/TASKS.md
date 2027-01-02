@@ -10,11 +10,12 @@ The owner redefined Admin as an entity-centric business workspace rather than a 
 ### Owner decisions (2027-01-01)
 
 1. Dashboard is the landing page. Each entity has its own menu item, not merely a dashboard card. Investor and Deal Broker workspaces have hub, pending approvals, directory and selected-entity details, transactions and reports.
-2. Separate Open Deals / Listings, Active Deals and Consignments. A Deal may have multiple Consignments (the existing shipment entity); preserve authoritative lifecycle and linkages.
+2. Separate Open Deals / Listings, Active Deals and Consignments. A Consignment is the existing Shipment entity, and a Deal has exactly one (ADR 0027; owner decision 2027-01-02, replacing "multiple Consignments"); preserve authoritative lifecycle and linkages.
 3. Separate Treasury, Accounting, Banks, Master Data, Users & Access and Notifications. Master Data is products and trade references, not a stock control module. Currencies are separate masters; do not change USD transaction currency.
 4. Treasury shortfall queue begins five days before Deal start date if funding is incomplete; no earlier warning. Fully funded deals leave automatically. Transfer Treasury funds to that Deal's escrow only via an authorized approved command; arrival in the queue never moves money.
 5. Authorized Admin can directly create Investor, Deal Broker, Staff User and Deal; upload Investor/Broker KYC and shipment evidence directly; independently add an investment on behalf of an Investor without requiring an Investor or Broker login. Direct entry is not a bypass of existing consent, eligibility, identity, approval, financial, privacy or audit controls.
 6. Do not treat previously proposed features not discussed in this redesign as new active requirements. Mark legacy requirements outside this scope, do not duplicate them, and do not erase already accepted safeguards.
+7. Owner decisions 2027-01-02: approval opens the escrow account and credits the Broker contribution to it (a short Wallet returns the listing, ADR 0026); full funding opens the Shipment automatically; owner, operations and finance see every Opportunity, Shipment and escrow statement, while reviewers see only listings assigned to them.
 
 ## Delivery milestones
 
@@ -89,15 +90,15 @@ M1 establishes navigation and access; M2 and nonconflicting M3 slices may be dev
 #### Open Deals / Listings
 
 - [ ] **ADW-022** — P1 — **Listings Hub and directory.** Separate listings workspace for drafts, pending approval, returned/rejected, approved/open/funding statuses; searchable list and authoritative counts.
-- [ ] **ADW-023** — P1 — **Deal detail and review.** Show broker, terms, funding requirement, purchase/sales evidence, costs, linked consignments and approval history with existing review actions and immutable revisions.
+- [ ] **ADW-023** — P1 — **Deal detail and review.** Show broker, terms, funding requirement, purchase/sales evidence, costs, its consignment and approval history with existing review actions and immutable revisions.
 - [ ] **ADW-024** — P0 — **Create Deal.** Authorized Admin creates draft Deal directly on behalf of authorized broker; capture terms, buyer/supplier, products, estimated costs/prices, funding and start dates; preserve broker consent and existing review/deposit/funding rules.
-- [ ] **ADW-025** — P0 — **Deal consignment planning.** Create/link one or more consignments to a draft Deal, including products, quantities, Step plans, supporting documents and authoritative cost totals; validate existing business constraints.
+- [ ] **ADW-025** — P0 — **Deal consignment planning.** Plan the one consignment of a draft Deal, including products, quantities, Step plans, supporting documents and authoritative cost totals; validate existing business constraints.
 - [ ] **ADW-026** — P0 — **Submit and approve Deal.** Reuse approved listing workflow; display pending review and decisions, preserve maker-checker, review versions, required deposit, approved rule and no premature listing activation.
 
 #### Active Deals
 
 - [ ] **ADW-027** — P1 — **Active Deals Hub.** Separate funding-level workspace for active deals; show current funding target, funded, remaining, start date, status and relevant action counts.
-- [ ] **ADW-028** — P1 — **Active Deal detail.** Show capital contributions and investor/broker/treasury breakdown from authoritative records, linked consignments and financing history; deep-link to independent Add Investment and Treasury shortfall action.
+- [ ] **ADW-028** — P1 — **Active Deal detail.** Show capital contributions and investor/broker/treasury breakdown from authoritative records, its consignment and financing history; deep-link to independent Add Investment and Treasury shortfall action.
 - [ ] **ADW-029** — P1 — **Deal state lifecycle.** Keep draft/review/open/active/funded/completed states distinct based on actual approved lifecycle; don't duplicate records or infer funding from display state.
 
 #### Consignments

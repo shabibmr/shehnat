@@ -33,7 +33,8 @@ const stepRow=object({
  effective_duration_days:integer,effective_owner_kind:owner,effective_sequence_no:integer,
  effective_stage_id:nullableId,effective_cost_cents:integer,effective_owner_user_id:nullableId
 });
-const historyRow=object({id:uuid,shipment_id:uuid,step_id:nullableId,actor_id:uuid,
+// The platform itself opens a fully funded shipment: that row has no actor.
+const historyRow=object({id:uuid,shipment_id:uuid,step_id:nullableId,actor_id:nullableId,
  action:text,version:integer,created_at:text});
 const snapshotStep=object({id:uuid,sequenceNo:integer,ownerKind:owner,ownerUserId:nullableId,
  name:text,verificationRequired:flag,requiredDocuments:array(text),durationDays:integer,

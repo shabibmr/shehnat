@@ -84,7 +84,7 @@ test('B01 shareholder source binds a funded and paid Treasury overrun', {
     const {id: shipment} = await row(client, 'SELECT id FROM public.shipments WHERE listing_version_id=$1', [fixture.version_id]);
     const runStep = (actor, step, version, action) => command(client,
       "SELECT public.shipment_execute($1,$2,$3,$4,$5,'[]') result", [actor, shipment, step, version, action]);
-    let progress = await runStep(fixture.checker_id, null, 0, 'activate');
+    let progress = {version: 1}; // The last funding opened the shipment (migration 252).
     const {rows: steps} = await client.query(
       'SELECT id,verification_required FROM public.shipment_steps WHERE shipment_id=$1 ORDER BY sequence_no', [shipment]);
     assert.equal(steps.length, 5);
