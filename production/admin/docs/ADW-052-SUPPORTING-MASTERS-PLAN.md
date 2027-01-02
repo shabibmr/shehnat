@@ -1,6 +1,6 @@
 # ADW-052 — Supporting masters plan
 
-Written 2027-01-02 from a source read of the `admin` branch at `d1b63d07`. **Phases 1 (units) and 3 (ports) are built (2027-01-02), not deployed.** Checked locally: `database/validate.sh` on PostgreSQL 17, Admin tests, typecheck, build and API drift check, and a browser run. Deal Broker tests and analysis pass. Backend tests pass except two in `a09-scanner-execution.test.mjs`, which this work does not touch. Phase 2 is not built.
+Written 2027-01-02 from a source read of the `admin` branch at `d1b63d07`. **All three phases are built (2027-01-02), not deployed.** Checked locally: `database/validate.sh` on PostgreSQL 17, Admin tests, typecheck, build and API drift check, and a browser run. Deal Broker tests and analysis pass. Backend tests pass except two in `a09-scanner-execution.test.mjs`, which this work does not touch.
 Task: [ADW-052](../TASKS.md): product categories, units of measurement (UOM) and ports.
 
 ## Before phase 1
@@ -32,7 +32,7 @@ No unit conversions and no stock quantities.
 - Owner only, with an audit reason and a version check on edit. No delete.
 - A product's unit must be an active unit. A product keeps a unit that is later deactivated until someone changes it.
 - Products and Listing lines keep storing the name as text, so renaming a unit changes no saved record.
-- Listing lines: the Deal Broker may pick a unit or type one, the same choice the owner made for products. Confirm before phase 2.
+- Listing lines: the Deal Broker may pick a unit or type one, the same choice the owner made for products.
 
 ### Work
 
@@ -44,7 +44,7 @@ The starting list is entered by the owner. No unit list exists in the repository
 
 ## Phase 2 — Units on Listing lines
 
-`trade_unit_options` for the Deal Broker, `GET /api/v1/meta/listing-units`, and unit suggestions in `shipment_plan_editor.dart`. Typed text stays allowed.
+`trade_unit_options` for the Deal Broker (`259_listing_unit_options.sql`), `GET /api/v1/meta/listing-units`, and a "Pick a unit" list beside the unit field in `shipment_plan_editor.dart`. Typed text stays allowed, so nothing checks a line's unit on save. Admin needs no change. The route moves with the other Listing routes.
 
 ## Phase 3 — Ports
 
