@@ -20,8 +20,8 @@ export function decodeStaffIdentity(v:unknown,actorId:string):IdentityResponse{
  return {id:v.id,email:v.email,username:v.username,displayName:v.displayName,roles:v.roles,roleNames:v.roleNames};
 }
 function decodeRow(v:unknown){
- if(!record(v)||!uuid(v.id)||typeof v.email!=='string'||!nullableText(v.username)||!nullableText(v.display_name)||typeof v.status!=='string'||typeof v.version!=='number'||!Number.isSafeInteger(v.version)||v.version<1||!roles(v.roles))return invalid();
- return {id:v.id,email:v.email,username:v.username,displayName:v.display_name,status:v.status,version:v.version,roles:v.roles};
+ if(!record(v)||!uuid(v.id)||typeof v.email!=='string'||!nullableText(v.username)||!nullableText(v.display_name)||typeof v.status!=='string'||typeof v.version!=='number'||!Number.isSafeInteger(v.version)||v.version<1||!roles(v.roles)||typeof v.can_manage!=='boolean')return invalid();
+ return {id:v.id,email:v.email,username:v.username,displayName:v.display_name,status:v.status,version:v.version,roles:v.roles,canManage:v.can_manage};
 }
 export function decodeStaffDirectory(v:unknown):{items:StaffRow[];hasMore:DirectoryResponse['hasMore'];nextCursor:DirectoryResponse['nextCursor']}{
  if(!record(v)||!Array.isArray(v.items)||v.items.length>100||typeof v.hasMore!=='boolean'||!(v.nextCursor===null||uuid(v.nextCursor)))return invalid();
@@ -59,8 +59,8 @@ export async function staffRoleList():Promise<Role[]>{
  const v=await request<unknown>('GET','/api/v1/staff/roles');
  if(!record(v)||!Array.isArray(v.items))return invalid();
  return v.items.map((r:unknown)=>{
-  if(!record(r)||!uuid(r.id)||typeof r.code!=='string'||typeof r.name!=='string'||typeof r.system!=='boolean'||typeof r.active!=='boolean'||typeof r.version!=='number'||!Number.isSafeInteger(r.version)||r.version<1||!roles(r.permissions)||typeof r.holders!=='number')return invalid();
-  return {id:r.id,code:r.code,name:r.name,system:r.system,active:r.active,version:r.version,permissions:r.permissions,holders:r.holders};
+  if(!record(r)||!uuid(r.id)||typeof r.code!=='string'||typeof r.name!=='string'||typeof r.system!=='boolean'||typeof r.active!=='boolean'||typeof r.version!=='number'||!Number.isSafeInteger(r.version)||r.version<1||!roles(r.permissions)||typeof r.holders!=='number'||typeof r.canEdit!=='boolean'||typeof r.canAssign!=='boolean')return invalid();
+  return {id:r.id,code:r.code,name:r.name,system:r.system,active:r.active,version:r.version,permissions:r.permissions,holders:r.holders,canEdit:r.canEdit,canAssign:r.canAssign};
  });
 }
 export async function createRole(body:NewRole){

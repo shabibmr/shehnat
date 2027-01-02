@@ -16110,6 +16110,7 @@ export interface paths {
                         "application/json": {
                             hasMore: boolean;
                             items: {
+                                can_manage: boolean;
                                 display_name: string | null;
                                 email: string;
                                 id: string;
@@ -31201,6 +31202,8 @@ export interface paths {
                         "application/json": {
                             items: {
                                 active: boolean;
+                                canAssign: boolean;
+                                canEdit: boolean;
                                 code: string;
                                 holders: number;
                                 id: string;
@@ -31322,7 +31325,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
-                        permissions: ("application.review" | "application.approve" | "listing.review" | "listing.approve" | "bank.verify" | "treasury.manage" | "shipment.operate")[];
+                        permissions: ("application.review" | "application.approve" | "listing.review" | "listing.approve" | "bank.verify" | "treasury.manage" | "shipment.operate" | "staff.manage")[];
                         reason: string;
                     };
                 };
@@ -31471,7 +31474,7 @@ export interface paths {
                     "application/json": {
                         active: boolean;
                         name: string;
-                        permissions: ("application.review" | "application.approve" | "listing.review" | "listing.approve" | "bank.verify" | "treasury.manage" | "shipment.operate")[];
+                        permissions: ("application.review" | "application.approve" | "listing.review" | "listing.approve" | "bank.verify" | "treasury.manage" | "shipment.operate" | "staff.manage")[];
                         reason: string;
                         version: number;
                     };

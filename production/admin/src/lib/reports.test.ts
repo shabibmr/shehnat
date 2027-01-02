@@ -70,8 +70,8 @@ it('never puts audit details in the file', () => {
 });
 
 it('shows how staff sign in, never the hidden address behind a username', async () => {
-  const row = (n: number, email: string, username: string | null) => ({ id: id(n), email, username, display_name: `S${n}`, status: 'active', version: 1, roles: ['reviewer', 'custom_1'] });
-  const role = (n: number, code: string, name: string, system: boolean) => ({ id: id(n), code, name, system, active: true, version: 1, permissions: [], holders: 2 });
+  const row = (n: number, email: string, username: string | null) => ({ id: id(n), email, username, display_name: `S${n}`, status: 'active', version: 1, roles: ['reviewer', 'custom_1'], can_manage: true });
+  const role = (n: number, code: string, name: string, system: boolean) => ({ id: id(n), code, name, system, active: true, version: 1, permissions: [], holders: 2, canEdit: !system, canAssign: true });
   serve((path) => (path.endsWith('/staff/roles')
     ? { items: [role(8, 'reviewer', 'reviewer', true), role(9, 'custom_1', 'Junior Reviewer', false)] }
     : { items: [row(1, 'a@example.invalid', null), row(2, 'amina@staff.shehnat.invalid', 'amina')], hasMore: false, nextCursor: null }));

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRole, saveRole, staffRoleList, type Role } from '../api/staffIdentity';
 import { useMe } from '../auth/auth';
 import { Card, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
-import { permissionLabel, roleLabel, ticks, toggleTick, type Tick } from '../lib/roles';
+import { permissionLabel, roleLabel, tickBlocked, ticks, toggleTick, type Tick } from '../lib/roles';
 import { useAdmin } from './SectionPage';
 import '../styles/staff-identity.css';
 
@@ -13,7 +13,10 @@ export function RolesPage() {
   const me = useMe();
   const qc = useQueryClient();
   const { pending, ownerRole } = useAdmin();
-  const q = useQuery({ queryKey: ['staff-roles', me.id], queryFn: staffRoleList, enabled: ownerRole, retry: false });
+  const allowed = ownerRole || me.permissions.includes('staff.manage');
+  // A staff manager can only tick what they hold; the server refuses anything else.
+  const offered = ticks.filter((t) => ownerRole || me.permissions.includes(t.code));
+  const q = useQuery({ queryKey: ['staff-roles', me.id], queryFn: staffRoleList, enabled: allowed, retry: false });
   const [editing, setEditing] = useState<Role | null>(null);
   const [form, setForm] = useState(empty);
   const [done, setDone] = useState('');
@@ -37,10 +40,15 @@ export function RolesPage() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['staff-roles', me.id] }),
   });
   if (pending) return <Page title="Roles"><Loading /></Page>;
-  if (!ownerRole) return <Page title="Roles"><Empty>Owner access required.</Empty></Page>;
+  if (!allowed) return <Page title="Roles"><Empty>You need Manage staff access.</Empty></Page>;
   return (
     <Page title="Roles">
       <p className="muted">A role is a set of ticks, and a person may hold several. Built-in roles cannot be changed; make a new role to vary one. A change applies from the person’s next request.</p>
+      <p className="muted">
+        {ownerRole
+          ? 'Manage staff lets someone run staff accounts and roles within their own access. It cannot be combined with approving, bank, Treasury or Shipment access.'
+          : 'You can make and change roles that hold only ticks you have. Roles you hold, and roles used by people with wider access than yours, are for the owner.'}
+      </p>
       {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : (
         <Card title="Staff roles">
           <div className="table-wrap">
@@ -49,12 +57,12 @@ export function RolesPage() {
               <tbody>
                 {q.data.map((role) => (
                   <tr key={role.id}>
-                    <td className="staff-wrap">{roleLabel(role)}</td>
+                    <td>{roleLabel(role)}</td>
                     <td>{role.system ? 'Built-in' : 'Custom'}</td>
                     <td className="staff-wrap">{role.permissions.length ? role.permissions.map(permissionLabel).join(', ') : 'Nothing to tick'}</td>
                     <td>{role.holders}</td>
                     <td><Status value={role.active ? 'active' : 'inactive'} /></td>
-                    <td>{role.system ? '—' : <button type="button" className="btn btn-secondary btn-sm" disabled={save.isPending} onClick={() => start(role)}>Edit</button>}</td>
+                    <td>{!role.canEdit ? '—' : <button type="button" className="btn btn-secondary btn-sm" disabled={save.isPending} onClick={() => start(role)}>Edit</button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -79,9 +87,9 @@ export function RolesPage() {
           </label>
           <fieldset>
             <legend>Can do</legend>
-            {ticks.map((t) => (
+            {offered.map((t) => (
               <label className="checkbox" key={t.code}>
-                <input type="checkbox" checked={form.permissions.includes(t.code)} onChange={(e) => setForm({ ...form, permissions: toggleTick(form.permissions, t.code, e.target.checked) })} />
+                <input type="checkbox" checked={form.permissions.includes(t.code)} disabled={!form.permissions.includes(t.code) && tickBlocked(form.permissions, t.code)} onChange={(e) => setForm({ ...form, permissions: toggleTick(form.permissions, t.code, e.target.checked) })} />
                 {t.label}
               </label>
             ))}

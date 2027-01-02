@@ -8,6 +8,11 @@ describe('staff identity response',()=>{
   expect(()=>decodeStaffIdentity(identity,'other')).toThrow();
   expect(()=>decodeStaffIdentity({...identity,roles:[1]},id)).toThrow();
  });
+ it('takes who can be managed from the server',()=>{
+  const row={id,email:'staff@example.invalid',username:null,display_name:null,status:'active',version:1,roles:['reviewer']};
+  expect(decodeStaffDirectory({items:[{...row,can_manage:false}],hasMore:false,nextCursor:null}).items[0]?.canManage).toBe(false);
+  expect(()=>decodeStaffDirectory({items:[row],hasMore:false,nextCursor:null})).toThrow();
+ });
  it('rejects inconsistent directory cursor',()=>{
   expect(()=>decodeStaffDirectory({items:[],hasMore:true,nextCursor:id})).toThrow();
  });
