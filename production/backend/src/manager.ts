@@ -23,7 +23,10 @@ export function registerManager(app:FastifyInstance,pool:Pool,verify:Verify){
 
  app.get('/api/v1/me/manager-profile',{schema:{security}},async(req,reply)=>{
  const a=await actor(req,pool,verify);const p=customer(a);reply.header('Cache-Control','no-store');
- return {profile:(await pool.query('SELECT trading_name,registration_country_id,registration_number,trading_activities,years_of_experience,previous_shipment_count,exposure_limit,approved_at,version FROM manager_profiles WHERE party_id=$1',[p])).rows[0]??null,role:(await pool.query("SELECT status FROM party_roles WHERE party_id=$1 AND role_code='manager'",[p])).rows[0]?.status??null};
+ const profile=(await pool.query('SELECT trading_name,registration_country_id,registration_number,trading_activities,years_of_experience,previous_shipment_count,exposure_limit,approved_at,version FROM manager_profiles WHERE party_id=$1',[p])).rows[0]??null;
+ const role=(await pool.query("SELECT status FROM party_roles WHERE party_id=$1 AND role_code='manager'",[p])).rows[0]?.status??null;
+ const eligibility=(await pool.query('SELECT public.broker_submission_eligibility($1) result',[a.id])).rows[0]?.result??null;
+ return {profile,role,eligibility};
  });
  app.post<{Params:{id:string};Body:Profile}>('/api/v1/me/manager-applications/:id/submit',{schema:{security,params,body:body({version,tradingName:str(200),registrationCountryId:uuid,registrationNumber:str(100),activities:str(1500),yearsOfExperience:{type:'integer',minimum:0,maximum:100},previousShipmentCount:{type:'integer',minimum:0,maximum:100000},documentVersionId:uuid,acknowledged:{type:'boolean',const:true}},['version','tradingName','registrationCountryId','activities','yearsOfExperience','previousShipmentCount','documentVersionId','acknowledged'])}},async req=>{
  const a=await actor(req,pool,verify);permission(a,'application.submit');customer(a);const b=req.body,enc=encryptSnapshot(b);

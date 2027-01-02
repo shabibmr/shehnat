@@ -249,7 +249,8 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
       greatest(v.funding_target_cents-s.raised_cents+s.refunded_cents,0)::text AS remaining_cents,
       fr.code AS financial_rule_code,fr.revision AS financial_rule_revision,
       coalesce(sd.shareholder_listing,false) AS shareholder_listing,coalesce(sd.deposit_waived,false) AS deposit_waived,
-      sd.stand_in_cents,sd.stand_in_bps,sd.shareholder_share_bps,sd.reserve_share_bps
+      sd.stand_in_cents,sd.stand_in_bps,sd.shareholder_share_bps,sd.reserve_share_bps,
+      v.estimated_stage_dates AS estimated_stage_dates
       FROM listings l JOIN listing_versions v ON v.id=l.approved_version_id
       JOIN countries o ON o.id=v.origin_country_id JOIN countries d ON d.id=v.destination_country_id
       JOIN financial_rule_versions fr ON fr.id=v.financial_rule_version_id
@@ -266,6 +267,20 @@ export function registerInvestorRead(app: FastifyInstance, pool: Pool, verify: V
     if (!result.rowCount) throw new ApiError(404, 'not_found');
     return result.rows[0];
     },{readOnlySnapshot:true});
+  });
+
+  app.get<{Params: {id: string}}>('/api/v1/listings/:id/documents', {schema: {security, params}}, async (req, reply) => {
+    const a = await actor(req, pool, verify);
+    customer(a);
+    reply.header('Cache-Control', 'no-store');
+    try {
+      return (await pool.query('SELECT public.investor_listing_documents($1,$2) result', [a.id, req.params.id])).rows[0].result;
+    } catch (e) {
+      const code = (e as {code?: string}).code;
+      if (code === 'P0002') throw new ApiError(404, 'not_found');
+      if (code === '42501') throw new ApiError(403, 'forbidden');
+      throw e;
+    }
   });
 
   app.get<{Querystring:Page}>('/api/v1/me/portfolio', {schema: {security,querystring:pagination}}, async (req, reply) => {
