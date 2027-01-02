@@ -57,6 +57,8 @@ void main() {
       'applications': () => api.applications(),
       'createApplication': () => api.createApplication('identity_kyc'),
       'submitKyc': () => api.submitKyc(_id, {}),
+      'kycRenewal': () => api.kycRenewal(),
+      'submitKycRenewal': () => api.submitKycRenewal({}),
       'documents': () => api.documents(),
       'uploadDocument': () => api.uploadDocument({}),
       'listings': () => api.listings(),

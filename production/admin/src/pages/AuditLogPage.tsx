@@ -1,5 +1,6 @@
 import {useState,useRef,useEffect} from 'react';
 import {useQuery} from '@tanstack/react-query';
+import {useSearchParams} from 'react-router';
 import {auditPage,auditExport,type AuditCursor,type AuditFilters} from '../api/auditInbox';
 import {useMe} from '../auth/auth';
 import {captureApiSession} from '../api/client';
@@ -10,7 +11,9 @@ import '../styles/admin-audit-inbox.css';
 const initial:AuditFilters={action:'',entityType:'',entityId:'',from:'',to:''};
 export function AuditLogPage(){
  const me=useMe(),owner=me.canReopenRegistrations===true;
- const [draft,setDraft]=useState(initial),[filters,setFilters]=useState(initial),[cursors,setCursors]=useState<(AuditCursor|null)[]>([null]);
+ // ?entityId= lets a record's page open its own audit trail.
+ const linked=normalizeAuditFilters({...initial,entityId:useSearchParams()[0].get('entityId')??''})??initial;
+ const [draft,setDraft]=useState(linked),[filters,setFilters]=useState(linked),[cursors,setCursors]=useState<(AuditCursor|null)[]>([null]);
  const cursor=cursors.at(-1)??null;
  const q=useQuery({queryKey:['audit-log',me.id,filters,cursor],queryFn:()=>auditPage(filters,cursor),enabled:owner,retry:false});
  const [exportReason,setExportReason]=useState('');

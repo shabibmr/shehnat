@@ -4,6 +4,7 @@ import 'package:shehnat_investor/api/api_client.dart';
 import 'package:shehnat_investor/models/records.dart';
 import 'package:shehnat_investor/registration/legal_documents.dart';
 import '../domain/kyc_data.dart';
+import '../domain/kyc_renewal.dart';
 
 class KycRepository {
   KycRepository(this.api);
@@ -64,5 +65,10 @@ class KycRepository {
         result['version'] is! int||result['version']!=((body['version'] as int)+1)) {
       throw StateError('Unconfirmed submission');
     }
+  }
+  Future<KycRenewal> renewal() async=>KycRenewal.fromJson(await api.kycRenewal());
+  Future<void> submitRenewal(Map<String,dynamic> body) async {
+    final result=await api.submitKycRenewal(body);
+    if(result['status']!='submitted') throw StateError('Unconfirmed submission');
   }
 }

@@ -7,7 +7,7 @@ import type { paths } from './schema';
 type ReadPath = '/api/v1/me' | '/api/v1/staff/approvals' |
   '/api/v1/staff/approvals/{id}/reviewers' | '/api/v1/meta/countries' |
   '/api/v1/meta/categories' | '/api/v1/staff/registrations/rejected' |
-  '/api/v1/staff/master-data/{kind}' | '/api/v1/staff/shareholder-candidates' |
+  '/api/v1/staff/master-data/{kind}' | '/api/v1/staff/master-data/products' | '/api/v1/staff/shareholder-candidates' |
   '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/kyc/{id}' |
   '/api/v1/staff/manager-applications/{id}' | '/api/v1/staff/listings' | '/api/v1/staff/listing-reviews/{id}';
 type ReadResponse<P extends ReadPath> = paths[P]['get']['responses'][200]['content']['application/json'];
@@ -15,7 +15,7 @@ type PostPath = '/api/v1/staff/approvals/{id}/actions' | '/api/v1/staff/registra
   '/api/v1/staff/kyc/{id}/checks' | '/api/v1/staff/kyc/{id}/decision' |
   '/api/v1/staff/manager-applications/{id}/decision' |
   '/api/v1/staff/listing-reviews/{id}/shareholder' | '/api/v1/staff/shareholders/{id}/capital' | '/api/v1/staff/master-data/{kind}/categories' |
-  '/api/v1/staff/master-data/prohibited-goods' | '/api/v1/staff/master-data/country-restrictions' |
+  '/api/v1/staff/master-data/products' | '/api/v1/staff/master-data/prohibited-goods' | '/api/v1/staff/master-data/country-restrictions' |
   '/api/v1/staff/master-data/country-restrictions/{id}/revoke' |
   '/api/v1/staff/listing-reviews/{id}/assessment' | '/api/v1/staff/listing-reviews/{id}/decision';
 type PostResponse<P extends PostPath> = paths[P]['post']['responses'][200]['content']['application/json'];
@@ -77,6 +77,8 @@ export type RejectedRegistration = ReadResponse<'/api/v1/staff/registrations/rej
 export type CategoryKind = 'product-categories' | 'expense-categories';
 export type MasterKind = 'country-restrictions' | 'prohibited-goods' | CategoryKind;
 export type MasterRow = ReadResponse<'/api/v1/staff/master-data/{kind}'>['items'][number];
+export type Product = ReadResponse<'/api/v1/staff/master-data/products'>['items'][number];
+export type ProductSave = PostBody<'/api/v1/staff/master-data/products'>;
 export interface MasterEdit {id?:string;version?:number;name:string;active:boolean;reason:string}
 export type ShareholderCandidate = ReadResponse<'/api/v1/staff/shareholder-candidates'>['items'][number];
 export type ShareholderReview = ReadResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>;
@@ -88,6 +90,8 @@ export const api = {
   shareholderReview:(id:string)=>request<ReadResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>>('GET',`/api/v1/staff/listing-reviews/${id}/shareholder`),
   saveShareholderReview:(id:string,body:PostBody<'/api/v1/staff/listing-reviews/{id}/shareholder'>)=>request<PostResponse<'/api/v1/staff/listing-reviews/{id}/shareholder'>>('POST',`/api/v1/staff/listing-reviews/${id}/shareholder`,body),
   masterData: (kind:MasterKind,offset:number) => request<ReadResponse<'/api/v1/staff/master-data/{kind}'>>('GET',`/api/v1/staff/master-data/${kind}?offset=${offset}`),
+  products: (q:string,categoryId:string,offset:number) => request<ReadResponse<'/api/v1/staff/master-data/products'>>('GET',`/api/v1/staff/master-data/products?${new URLSearchParams({offset:String(offset),...(q?{q}:{}),...(categoryId?{categoryId}:{})})}`),
+  saveProduct: (body:ProductSave) => request<PostResponse<'/api/v1/staff/master-data/products'>>('POST','/api/v1/staff/master-data/products',body),
   saveGoods: (body:PostBody<'/api/v1/staff/master-data/prohibited-goods'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/prohibited-goods'>>('POST','/api/v1/staff/master-data/prohibited-goods',body),
   saveCategory: (body:PostBody<'/api/v1/staff/master-data/{kind}/categories'>,kind:CategoryKind='product-categories'):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/{kind}/categories'>>('POST',`/api/v1/staff/master-data/${kind}/categories`,body),
   blockCountry: (body:PostBody<'/api/v1/staff/master-data/country-restrictions'>):Promise<MasterRow> => request<PostResponse<'/api/v1/staff/master-data/country-restrictions'>>('POST','/api/v1/staff/master-data/country-restrictions',body),
@@ -164,6 +168,7 @@ export function subjectLabel(t: SubjectType): string {
 export function reviewPath(r: Pick<ApprovalRequest, 'id' | 'subject_type'>): string | null {
   switch (r.subject_type) {
     case 'identity_kyc':
+    case 'kyc_renewal':
       return `/kyc/${r.id}`;
     case 'manager_registration':
       return `/deal-broker-registrations/${r.id}`;

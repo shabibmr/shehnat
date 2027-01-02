@@ -54,6 +54,8 @@ import {registerTreasury} from './treasury.js';
 import {registerAdminIam} from './admin-iam.js';
 import {registerAdminQueue} from './admin-queue.js';
 import {registerAdminDealBrokers} from './admin-deal-brokers.js';
+import {registerAdminInvestors} from './admin-investors.js';
+import {registerStaffInvestments} from './staff-investments.js';
 import {registerAdminAuditInbox} from './admin-audit-inbox.js';
 const uuid={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const str=(max:number)=>({type:'string',minLength:1,maxLength:max,pattern:'\\S'});
@@ -166,6 +168,7 @@ export async function buildApp(config:Config,pool:Pool,verify:Verify=verifier(co
  registerAdminIam(app,pool,verify);
  registerAdminQueue(app,pool,verify);
  registerAdminDealBrokers(app,pool,verify);
+ registerAdminInvestors(app,pool,verify);registerStaffInvestments(app,pool,verify);
  registerAdminAuditInbox(app,pool,verify);
  registerSettlementDiagnostics(app,pool,verify);
  registerManagementReporting(app,pool,verify);

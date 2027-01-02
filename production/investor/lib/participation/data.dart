@@ -781,6 +781,7 @@ String participationError(Object error) {
       'investment_review_changed' => const InvestorStrings().theApprovedTermsChangedRefresh,
       'investment_review_required' => const InvestorStrings().thisOlderRequestHasNo,
       'idempotency_conflict' => const InvestorStrings().theSavedRequestDoesNot,
+      'id_expired' => const InvestorStrings().renewalExpired,
       'funding_rejected' => const InvestorStrings().theContributionCouldNotBe,
       'rate_limited' => const InvestorStrings().tooManyRequestsWaitA,
       _ => const InvestorStrings().weCouldNotConfirmThe,

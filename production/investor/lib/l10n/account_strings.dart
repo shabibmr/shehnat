@@ -226,6 +226,30 @@ mixin AccountStrings {
       'Enter the ID expiry date as DD-MM-YYYY.';
   String get thisIdHasExpired =>
       'This ID has expired. Use an ID that is still valid.';
+  String get renewalTitle => 'ID renewal';
+  String renewalIdValidUntil(String date) => 'ID valid until $date';
+  String get renewalDue =>
+      'Renew your ID before it expires to keep investing.';
+  String get renewalExpired =>
+      'Your ID has expired. Renew it to make new investments. Your current investments, returns and withdrawals continue.';
+  String get renewalInReview =>
+      'Your renewal is being reviewed. No action is needed now.';
+  String get renewalRefused =>
+      'Your renewal was not accepted. Correct it and submit again.';
+  String get renewalStart => 'Renew your ID';
+  String get renewalSubmit => 'Submit renewal';
+  String get renewalGuide =>
+      'Give the details of your new ID, and upload it with a recent proof of address.';
+  String get renewalPrepared =>
+      'Shehnat staff added files for you. Check their names, or upload your own instead.';
+  String get renewalNeedsBothFiles =>
+      'Upload your new ID and a proof of address.';
+  String get renewalDateNotLater =>
+      'This ID does not last longer than the one we have. Use your new ID.';
+  String get renewalUploadFailed =>
+      'The file was not uploaded. Try again.';
+  String get renewalNotConfirmed =>
+      'We could not confirm your renewal. Check the status here before you try again.';
   String get mobileNumber => 'Mobile number';
   String get addressLine => 'Address line 1';
   String get addressLine2 => 'Address line 2';

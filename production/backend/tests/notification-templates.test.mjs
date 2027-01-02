@@ -4,8 +4,8 @@ test('known historical templates are fixed, unknown templates refused',()=>{asse
 test('provider port fails closed without configured adapter; same ID yields same durable key',async()=>{const request={notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:'withdrawal.approved'};const signal=new AbortController().signal;await assert.rejects(deliverThroughProvider(request,new Map(),signal),/not configured/);const calls=[];const provider={channel:'email',async send(input){calls.push(input);return {status:'accepted',reference:'synthetic-receipt'}}};const map=new Map([['email',provider]]);await deliverThroughProvider(request,map,signal);await deliverThroughProvider(request,map,signal);assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].idempotencyKey,'shehnat-notification:'+id);assert.equal(Object.keys(calls[0]).sort().join(','),'body,destinationRef,idempotencyKey,title')});
 
 test('new transactional notices are in-app only and use fixed copy',async()=>{
- assert.equal(inAppNotificationTemplateCodes.length,38);
- for(const code of ['shipment.amendment_applied','shipment.delay_reported','shipment.delay_resolved','application.comment']){
+ assert.equal(inAppNotificationTemplateCodes.length,40);
+ for(const code of ['shipment.amendment_applied','shipment.delay_reported','shipment.delay_resolved','application.comment','kyc.renewal_due','listing.staff_funded']){
   assert.match(renderInAppNotificationTemplate(code).body,/current details/);
   assert.throws(()=>renderNotificationTemplate(code),/unsupported/);
   await assert.rejects(deliverThroughProvider({notificationId:id,channel:'email',destinationRef:'opaque:1',templateCode:code},new Map([['email',{channel:'email',async send(){assert.fail('external send must not occur')}}]]),new AbortController().signal),/unsupported/);

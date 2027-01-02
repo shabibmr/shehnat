@@ -44,6 +44,7 @@ import 'package:shehnat_investor/features/authentication/presentation/bloc/auth_
 import 'package:shehnat_investor/router/screens.dart';
 import 'package:shehnat_investor/screens/scaffold_page.dart';
 import 'package:shehnat_investor/widgets/shared.dart';
+import 'package:shehnat_investor/features/kyc/presentation/kyc_renewal_section.dart';
 import 'package:shehnat_investor/features/kyc/presentation/verification_status_card.dart';
 import 'package:shehnat_investor/models/records.dart';
 
@@ -105,6 +106,9 @@ class _KycStatusView extends StatelessWidget {
                   },
                   onOpenApplication: () => context.push('/kyc'),
                 ),
+                if (value.party.status == 'active' &&
+                    value.party.kycStatus == 'approved')
+                  KycRenewalSection(api: context.read<InvestorApi>()),
                 if (value.applications.isEmpty)
                   ShehnatEmptyState(
                     title: InvestorStrings.of(context)

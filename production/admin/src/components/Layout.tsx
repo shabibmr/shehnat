@@ -42,7 +42,7 @@ export function Layout() {
           <ul>
             {sections.map((section) => (
               <li key={section.to}>
-                <NavLink to={section.to} className={linkClass}>
+                <NavLink to={section.to} end className={linkClass}>
                   {section.label}{section.to==='/notifications'&&unread!==null&&unread!=='0'&&<span className="staff-nav-unread"> · {unread} unread</span>}
                 </NavLink>
                 {section.items.length > 0 && (

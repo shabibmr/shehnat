@@ -33,6 +33,7 @@ const knownFields = new Set([
   'idNumber',
   'documentVersionIds',
   'acknowledged',
+  'applicationType',
 ]);
 
 function extraFields(s: KycSubmission): Record<string, unknown> {
@@ -78,11 +79,18 @@ export function KycReviewPage() {
   if (q.isPending) return <Page title="Identity review"><Loading /></Page>;
   if (q.error) return <Page title="Identity review"><ErrorNote error={q.error} /></Page>;
   const k = q.data;
+  const renewal = k.submission.applicationType === 'kyc_renewal';
   const checkPending = addCheck.isPending || decide.isPending || q.isFetching;
   const checkDisabled = !hasCheckDetails || checkPending;
 
   return (
-    <Page title={`Identity review: ${k.displayName ?? 'Unnamed applicant'}`}>
+    <Page title={`${renewal ? 'KYC renewal' : 'Identity review'}: ${k.displayName ?? 'Unnamed applicant'}`}>
+      {renewal && (
+        <p className="muted">
+          The ID expired or is about to. Check the new ID and proof of address; the other details are the ones already approved.
+          Returning or rejecting keeps the current approval, and the investor can submit again.
+        </p>
+      )}
       <p className="muted">
         Application revision {k.revision}. Every view and document download is recorded in the audit log.
       </p>
@@ -97,7 +105,8 @@ export function KycReviewPage() {
               ['Source of funds', snapshotText(k.submission.sourceOfFunds) ?? '—'],
               ['ID type', idTypes[snapshotText(k.submission.idType) ?? ''] ?? humanize(snapshotText(k.submission.idType))],
               ['ID number', snapshotText(k.submission.idNumber) ?? '—'],
-              ['Declaration accepted', k.submission.acknowledged === true ? 'Yes' : 'No'],
+              // A renewal asks for no new declaration.
+              ...(renewal ? [] : [['Declaration accepted', k.submission.acknowledged === true ? 'Yes' : 'No']]),
             ].map(([label, value]) => (
               <div key={label} className="details-row">
                 <dt>{label}</dt>

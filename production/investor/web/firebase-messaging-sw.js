@@ -15,7 +15,7 @@ function destination({ notice = '', recordId = '' }) {
   const record = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(recordId);
   const forRecord = (base) => (record ? `${base}/${recordId}` : 'profile/notifications');
   if (notice === 'listing.approved' || notice === 'listing.review_closed') return forRecord('opportunities');
-  if (notice === 'listing.funded' || notice === 'listing.withdrawn') return forRecord('portfolio');
+  if (['listing.funded', 'listing.staff_funded', 'listing.withdrawn'].includes(notice)) return forRecord('portfolio');
   if (notice === 'contribution.refunded') return 'wallet';
   const family = notice.split('.')[0];
   if (['kyc', 'manager', 'registration'].includes(family)) return 'kyc/status';
