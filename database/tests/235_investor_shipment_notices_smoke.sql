@@ -34,6 +34,7 @@ BEGIN
  INSERT INTO public.notifications(recipient_user_id,channel,template_code,payload,dedupe_key,status,delivered_at)
   VALUES(broker,'in_app','shipment.start',body,'outbox-domain:'||(body->>'eventId'),'delivered',clock_timestamp());
  IF (SELECT array_agg(recipient_user_id ORDER BY recipient_user_id) FROM public.notifications WHERE payload=body)
-  IS DISTINCT FROM ARRAY[broker,investor] THEN RAISE EXCEPTION 'wrong shipment notice recipients'; END IF;
+  IS DISTINCT FROM (SELECT array_agg(x ORDER BY x) FROM unnest(ARRAY[broker,investor]) AS x)
+  THEN RAISE EXCEPTION 'wrong shipment notice recipients'; END IF;
 END $$;
 ROLLBACK;
