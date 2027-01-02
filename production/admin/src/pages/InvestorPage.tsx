@@ -6,6 +6,8 @@ import { useMe } from '../auth/auth';
 import { InvestorTabs, Rows, Table } from '../components/InvestorMoney';
 import { Card, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { dateTime, humanize, usd } from '../lib/format';
+import { ExportButtons } from '../components/ExportButtons';
+import { investorProfileReport } from '../lib/reports';
 
 /** The server sends null for a group this staff member may not see. */
 const NoAccess = () => <Empty>Your role cannot see this.</Empty>;
@@ -126,7 +128,12 @@ export function InvestorPage() {
     >
       <p><Link to="/investors/directory">Back to the directory</Link></p>
       <InvestorTabs id={id} />
-      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : <InvestorDetails data={q.data} />}
+      {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : (
+        <>
+          <ExportButtons report="investor-profile" name="Investor profile" entityId={id} build={() => investorProfileReport(id)} />
+          <InvestorDetails data={q.data} />
+        </>
+      )}
     </Page>
   );
 }

@@ -5,6 +5,8 @@ import {sales,type Proceeds,type Reconciliation} from '../api/sales';
 import {Card,Page,Loading,ErrorNote,Status} from '../components/ui';
 import {CommandForm,EvidenceDownload,SalesRecovery,decisionActions,ReservationEvidence} from './SalesCommands';
 import {usd} from '../lib/format';
+import { ExportButtons } from '../components/ExportButtons';
+import { salesReport } from '../lib/reports';
 export function ProceedsAmounts({data}:{data:Proceeds}){
  return <Card title="Sale proceeds reconciliation"><dl className="details">{[['Received',data.receivedCents],['Reserved',data.reservedCents],['Consumed',data.consumedCents],['Available',data.availableCents],['Capital committed',data.capitalCommittedCents],['Expected escrow',data.expectedEscrowCents],['Actual escrow',data.actualEscrowCents]].map(([label,value])=><div className="details-row" key={label}><dt>{label}</dt><dd>{usd(value)}</dd></div>)}</dl><Status value={data.reconciliationStatus}/><p>{data.executionEnabled?'Proceeds release gates enabled':'Proceeds approval and execution disabled'}</p></Card>
 }
@@ -22,6 +24,7 @@ export function SalesProceedsPage(){
  const [exceptionPage,setExceptionPage]=useState(0);
  const exceptions=useQuery({queryKey:['sales-exceptions',saleId,exceptionPage],queryFn:()=>sales.exceptions(saleId,exceptionPage),enabled:allowed&&cap.data?.finance===true&&uuid(saleId)});
  const expenses=useQuery({queryKey:['sales-expenses',shipment],queryFn:()=>overrun.expenses(shipment),enabled:allowed&&uuid(shipment)});
+ const [shipmentName,setShipmentName]=useState('');
  const [source,setSource]=useState(''),[expense,setExpense]=useState('');
  const receipts=useQuery({queryKey:['sales-receipts',saleId,receiptPage],queryFn:()=>sales.receipts(saleId,receiptPage),enabled:allowed&&uuid(saleId)});
  const shortfalls=useQuery({queryKey:['sales-shortfalls',saleId,shortfallPage],queryFn:()=>sales.shortfalls(saleId,shortfallPage),enabled:allowed&&uuid(saleId)});
@@ -29,7 +32,8 @@ export function SalesProceedsPage(){
  const recon=useQuery({queryKey:['sales-recon',listing],queryFn:()=>sales.reconciliation(listing),enabled:allowed&&uuid(listing)});
  if(cap.isPending)return <Page title="Sales and proceeds"><Loading/></Page>;
  if(!allowed)return <Page title="Sales and proceeds"><p role="alert">Sales and proceeds access unavailable.</p>{cap.error&&<ErrorNote error={cap.error}/>}</Page>;
- return <Page title="Sales and proceeds"><SalesRecovery/><Card title="Approved listing and shipment"><label className="field">Shipment<select value={shipment} onChange={e=>{const item=discovery.data?.items.find(x=>x.shipment_id===e.target.value);setShipment(item?.shipment_id??'');setListing(item?.listing_id??'');setPage(0);setSource('');setExpense('');setReceiptPage(0);setShortfallPage(0);setExceptionPage(0)}}><option value="">Select shipment</option>{discovery.data?.items.map(x=><option key={x.shipment_id} value={x.shipment_id}>{x.listing_number} · {x.listing_name} · {x.shipment_name}</option>)}</select></label><button disabled={offset===0||discovery.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous shipments</button><button disabled={!discovery.data?.hasMore||discovery.isFetching||offset>=100000} onClick={()=>setOffset(offset+100)}>Next shipments</button></Card>
+ return <Page title="Sales and proceeds"><SalesRecovery/><Card title="Approved listing and shipment"><label className="field">Shipment<select value={shipment} onChange={e=>{const item=discovery.data?.items.find(x=>x.shipment_id===e.target.value);setShipmentName(item?`${item.listing_number} · ${item.listing_name} · ${item.shipment_name}`:'');setShipment(item?.shipment_id??'');setListing(item?.listing_id??'');setPage(0);setSource('');setExpense('');setReceiptPage(0);setShortfallPage(0);setExceptionPage(0)}}><option value="">Select shipment</option>{discovery.data?.items.map(x=><option key={x.shipment_id} value={x.shipment_id}>{x.listing_number} · {x.listing_name} · {x.shipment_name}</option>)}</select></label><button disabled={offset===0||discovery.isFetching} onClick={()=>setOffset(Math.max(0,offset-100))}>Previous shipments</button><button disabled={!discovery.data?.hasMore||discovery.isFetching||offset>=100000} onClick={()=>setOffset(offset+100)}>Next shipments</button></Card>
+ {uuid(shipment)&&uuid(listing)&&<ExportButtons report="sales-proceeds" name="Sales and proceeds" entityId={listing} build={() => salesReport(listing, shipment, shipmentName, cap.data?.finance===true)} />}
  {[discovery,sale,receipts,shortfalls,proceeds,recon,accounts,exceptions].map((q,i)=>q.error?<ErrorNote key={i} error={q.error}/>:q.isFetching?<Loading key={i}/>:null)}
  {sale.data&&<Card title="Shipment sale">{sale.data.sale?<><Status value={sale.data.sale.status}/><p>Invoice {sale.data.sale.invoiceReference} · {sale.data.sale.invoiceDate}</p><p>Invoice {usd(sale.data.sale.invoiceAmountCents)} · Received {usd(sale.data.sale.receivedCents)} · Approved shortfall {usd(sale.data.sale.approvedShortfallCents)} · Outstanding {usd(sale.data.sale.outstandingCents)}</p><Status value={sale.data.sale.collectionStatus}/></>:<p>No original sale recorded.</p>}<p>{sale.data.executionEnabled?'Receipt posting gates enabled':'Receipt posting disabled'}</p></Card>}
 

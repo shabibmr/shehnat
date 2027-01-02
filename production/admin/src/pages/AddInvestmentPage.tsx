@@ -10,6 +10,8 @@ import { Rows, Table } from '../components/InvestorMoney';
 import { Card, Empty, ErrorNote, Loading, Page, Status } from '../components/ui';
 import { dateTime, usd, usdToCents } from '../lib/format';
 import { base64, isProofType, validProof } from '../lib/proofFile';
+import { ExportButtons } from '../components/ExportButtons';
+import { staffInvestmentsReport } from '../lib/reports';
 
 type Deal = InvestmentOptions['deals'][number];
 
@@ -164,6 +166,7 @@ function Entries() {
             <option value="pending">Waiting for approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
           </select>
         </label>
+        <ExportButtons report="staff-investments" name="Investments added by staff" build={() => staffInvestmentsReport(status)} />
         {q.isPending ? <Loading /> : q.error ? <ErrorNote error={q.error} /> : (
           <>
             <Table

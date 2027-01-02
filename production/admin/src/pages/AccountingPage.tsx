@@ -4,6 +4,8 @@ import { useMe } from '../auth/auth';
 import { Card, Empty, ErrorNote, Loading, Status } from '../components/ui';
 import { dateTime, humanize, usd } from '../lib/format';
 import { SectionPage } from './SectionPage';
+import { ExportButtons } from '../components/ExportButtons';
+import { ledgerBalancesReport } from '../lib/reports';
 
 function Balances() {
   const q = useQuery({ queryKey: ['financial-overview'], queryFn: financialOverview.financial, retry: false });
@@ -16,6 +18,7 @@ function Balances() {
         <ErrorNote error={q.error} />
       ) : (
         <>
+          <ExportButtons report="ledger-balances" name="Ledger balances" build={() => ledgerBalancesReport()} />
           <p className="muted">
             As of {dateTime(q.data.asOf)} · <Status value={q.data.reconciliationStatus} />. External clearing is excluded, so
             this is not a trial balance.
