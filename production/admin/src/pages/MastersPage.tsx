@@ -5,6 +5,8 @@ import { useMe } from '../auth/auth';
 import { MasterDataEditor } from '../components/MasterDataEditor';
 import { Card, Empty, ErrorNote, Loading } from '../components/ui';
 import { SectionPage } from './SectionPage';
+import { ExportButtons } from '../components/ExportButtons';
+import { countriesReport } from '../lib/reports';
 
 function Countries() {
   const q = useQuery({ queryKey: ['meta', 'countries'], queryFn: api.countries });
@@ -18,6 +20,7 @@ function Countries() {
         <ErrorNote error={q.error} />
       ) : (
         <>
+          <ExportButtons report="countries" name="Countries" build={() => countriesReport(search)} />
           <label className="field">
             <span className="label">Search countries</span>
             <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />

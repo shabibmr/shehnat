@@ -3,6 +3,8 @@ import { api } from '../api/endpoints';
 import { Card, Empty, ErrorNote, Loading } from '../components/ui';
 import { dateTime, humanize } from '../lib/format';
 import { SectionPage, useAdmin } from './SectionPage';
+import { ExportButtons } from '../components/ExportButtons';
+import { platformReport } from '../lib/reports';
 
 function Counts({ title, values }: { title: string; values: Record<string, string> }) {
   const entries = Object.entries(values);
@@ -31,6 +33,7 @@ function Overview() {
   if (q.error) return <ErrorNote error={q.error} />;
   return (
     <>
+      <ExportButtons report="platform-overview" name="Platform overview" build={() => platformReport()} />
       <p className="muted">As of {dateTime(q.data.asOf)}</p>
       <Counts title="Listings" values={q.data.listingStatuses} />
       <Counts title="Applications" values={q.data.applicationStatuses} />

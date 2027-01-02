@@ -12,6 +12,8 @@ BEGIN
  INSERT INTO users(email,password_hash,account_type,status) VALUES('owner-'||uuidv7()||'@example.invalid','test','staff','active') RETURNING id INTO owner_id;
  INSERT INTO user_roles(user_id,role_id) SELECT owner_id,id FROM roles WHERE code='owner';
  SELECT id INTO cat FROM product_categories WHERE code='food';
+ PERFORM unit_save(owner_id,NULL,NULL,'adw049_carton','carton',true,'CI');
+ PERFORM unit_save(owner_id,NULL,NULL,'adw049_bag','bag',true,'CI');
  prod:=(product_save(owner_id,NULL,NULL,jsonb_build_object('code','adw049_pick','name','Synthetic dates','grade','A','categoryId',cat,'unit','carton','active',true),'CI')->>'id')::uuid;
  other:=(product_save(owner_id,NULL,NULL,jsonb_build_object('code','adw049_off','name','Synthetic off','categoryId',cat,'unit','bag','active',false),'CI')->>'id')::uuid;
  x:=trade_product_options(uid,'synthetic');
