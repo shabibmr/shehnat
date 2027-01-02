@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import '../../../core/ui/broker_ledger.dart';
 import '../data/listings_repository.dart';
 import '../domain/listings.dart';
 import 'bloc/listings_bloc.dart';
@@ -94,21 +95,57 @@ class _ListingsBodyState extends State<_ListingsBody> {
         const SizedBox(height: ShehnatSpace.space2),
         if (items.isEmpty) const ShehnatEmptyState(title: 'No matching listings'),
         for (final item in items)
-          Padding(padding: const EdgeInsets.only(bottom: ShehnatSpace.space2),
-            child: ShehnatPanel(title: item.title, child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(item.reference),
-                const SizedBox(height: ShehnatSpace.space1),
-                ListingStatusLabel(status: item.status),
-                if (item.targetCents != null) ...[
-                  const SizedBox(height: ShehnatSpace.space1),
-                  Text('Funding target: USD ${formatListingCents(item.targetCents)}'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: ShehnatSpace.space2),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: ShehnatTokens.of(context).surface,
+                border: Border.all(color: BrokerLedgerColors.line),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          item.reference,
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: ShehnatTokens.of(context).inkMuted,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                        ),
+                      ),
+                      ListingStatusLabel(status: item.status),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    item.title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  if (item.targetCents != null) ...[
+                    const SizedBox(height: ShehnatSpace.space1),
+                    BrokerKvRow(
+                      label: 'Funding target',
+                      value: 'USD ${formatListingCents(item.targetCents)}',
+                      showDivider: false,
+                    ),
+                  ],
+                  const SizedBox(height: ShehnatSpace.space2),
+                  ShehnatButton(
+                    label: item.canEdit ? 'Edit draft' : 'View listing',
+                    variant: ShehnatButtonVariant.secondary,
+                    onPressed: () => widget.onOpen(item),
+                  ),
                 ],
-                const SizedBox(height: ShehnatSpace.space2),
-                ShehnatButton(label: item.canEdit ? 'Edit draft' : 'View listing',
-                  variant: ShehnatButtonVariant.secondary, onPressed: () => widget.onOpen(item)),
-              ],
-            ))),
+              ),
+            ),
+          ),
       ]);
     },
   );

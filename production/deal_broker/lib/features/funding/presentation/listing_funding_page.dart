@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shehnat_ui/shehnat_ui.dart';
+import '../../../core/ui/broker_ledger.dart';
 import '../domain/funding.dart';
 import '../data/funding_repository.dart';
 import 'bloc/funding_bloc.dart';
@@ -54,9 +55,35 @@ class _FundingBodyState extends State<_FundingBody>{
      ShehnatDocHeader(title:tr('Capital and funding','رأس المال والتمويل'),subtitle:f.status),
      if(!bloc.repo.allowWrites)ShehnatCallout(message:tr('Read-only funding. Deposit execution is not enabled.','تمويل للقراءة فقط. تنفيذ الإيداع غير متاح.')),
      if(state.busy)const LinearProgressIndicator(),
-     ShehnatKpiCard(label:tr('Net funding raised','صافي التمويل'),value:fundingMoney(f.raised),currency:'USD',asOf:asOf,source:'Server funding summary'),
+     BrokerHeroCard(
+       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Row(children:[
+           Expanded(child:Text(tr('Net funding raised','صافي التمويل'),
+             style:Theme.of(context).textTheme.bodySmall?.copyWith(color:Colors.white.withValues(alpha:0.82)))),
+           Text('${(f.progress*100).round()}%',
+             style:Theme.of(context).textTheme.titleMedium?.copyWith(color:BrokerLedgerColors.goldOnBrand,fontWeight:FontWeight.w700,fontFeatures:const [FontFeature.tabularFigures()])),
+         ]),
+         const SizedBox(height:4),
+         Text('USD ${fundingMoney(f.raised)}',
+           style:Theme.of(context).textTheme.headlineSmall?.copyWith(color:Colors.white,fontWeight:FontWeight.w700,fontFeatures:const [FontFeature.tabularFigures()])),
+         const SizedBox(height:10),
+         ClipRRect(
+           borderRadius:BorderRadius.circular(999),
+           child:LinearProgressIndicator(
+             value:f.progress,
+             minHeight:8,
+             backgroundColor:Colors.white.withValues(alpha:0.18),
+             valueColor:const AlwaysStoppedAnimation<Color>(BrokerLedgerColors.goldOnBrand),
+             semanticsLabel:tr('Funding progress','تقدم التمويل'),
+           ),
+         ),
+         const SizedBox(height:8),
+         Text('Target: USD ${fundingMoney(f.target)}',
+           style:Theme.of(context).textTheme.labelSmall?.copyWith(color:Colors.white.withValues(alpha:0.78),fontFeatures:const [FontFeature.tabularFigures()])),
+       ]),
+     ),
+     const SizedBox(height:ShehnatSpace.space2),
      ShehnatPanel(title:tr('Funding progress','تقدم التمويل'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       LinearProgressIndicator(value:f.progress,semanticsLabel:tr('Funding progress','تقدم التمويل')),
        for(final e in {tr('Target','الهدف'):f.target,tr('Remaining','المتبقي'):f.remaining,tr('Required manager deposit','إيداع المدير المطلوب'):f.deposit}.entries)
          ShehnatMoneyRow(label:e.key,amount:fundingMoney(e.value),currency:'USD',asOf:asOf,source:'Server'),
        Text(f.status=='live'?tr('Published — live','منشورة — نشطة'):tr('Server listing status: ','حالة الصفقة: ')+f.status),
